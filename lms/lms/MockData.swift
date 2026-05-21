@@ -32,7 +32,7 @@ enum MockData {
     }()
 
     // MARK: - Loan Type Display Items (bound to LoanType enum)
-    struct LoanTypeItem: Identifiable {
+    struct LoanTypeItem: Identifiable, Equatable {
         let id = UUID()
         let systemImage: String
         let name: String
@@ -54,7 +54,7 @@ enum MockData {
             type: .home,
             defaultInterestRate: 8.5,
             maxAmount: 5_000_000,
-            tenureOptions: [60, 120, 180, 240]
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
         LoanTypeItem(
             systemImage: "person.fill",
@@ -64,7 +64,7 @@ enum MockData {
             type: .personal,
             defaultInterestRate: 11.5,
             maxAmount: 1_000_000,
-            tenureOptions: [6, 12, 18, 24, 36]
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
         LoanTypeItem(
             systemImage: "car.fill",
@@ -74,7 +74,7 @@ enum MockData {
             type: .vehicle,
             defaultInterestRate: 9.75,
             maxAmount: 2_000_000,
-            tenureOptions: [12, 24, 36, 48, 60]
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
         LoanTypeItem(
             systemImage: "graduationcap.fill",
@@ -84,7 +84,7 @@ enum MockData {
             type: .education,
             defaultInterestRate: 10.0,
             maxAmount: 1_500_000,
-            tenureOptions: [12, 24, 36, 48, 60, 84]
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
         LoanTypeItem(
             systemImage: "briefcase.fill",
@@ -94,7 +94,57 @@ enum MockData {
             type: .business,
             defaultInterestRate: 13.0,
             maxAmount: 3_000_000,
-            tenureOptions: [12, 24, 36, 48, 60]
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
+        ),
+        LoanTypeItem(
+            systemImage: "crown.fill",
+            name: "Gold Loan",
+            subtitle: "Up to ₹25L",
+            iconBg: "FFE8FD", iconFg: "C05090",
+            type: .gold,
+            defaultInterestRate: 7.9,
+            maxAmount: 2_500_000,
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
+        ),
+        LoanTypeItem(
+            systemImage: "shield.fill",
+            name: "Insurance Loan",
+            subtitle: "Up to ₹12L",
+            iconBg: "E3F9ED", iconFg: "1A9A52",
+            type: .insurance,
+            defaultInterestRate: 9.0,
+            maxAmount: 1_200_000,
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
+        ),
+        LoanTypeItem(
+            systemImage: "percent",
+            name: "Taxation Loan",
+            subtitle: "Up to ₹8L",
+            iconBg: "EDE8FD", iconFg: "7E58F4",
+            type: .taxation,
+            defaultInterestRate: 10.5,
+            maxAmount: 800_000,
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
+        ),
+        LoanTypeItem(
+            systemImage: "bolt.fill",
+            name: "Quick Loan",
+            subtitle: "Up to ₹5L",
+            iconBg: "FFF8DC", iconFg: "B8860B",
+            type: .quick,
+            defaultInterestRate: 14.5,
+            maxAmount: 500_000,
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
+        ),
+        LoanTypeItem(
+            systemImage: "building.columns.fill",
+            name: "Government Loan",
+            subtitle: "Up to ₹40L",
+            iconBg: "E8F4FF", iconFg: "1565C0",
+            type: .government,
+            defaultInterestRate: 6.5,
+            maxAmount: 4_000_000,
+            tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         )
     ]
 
@@ -170,30 +220,54 @@ enum MockData {
         session.isOnboardingComplete = true
         session.kycProfile = approvedKYCProfile
 
-        var app = LoanApplication(
+        var app1 = LoanApplication(
             borrowerId: profile.id,
             loanProductId: UUID(),
             loanType: .personal,
             requestedAmount: 300_000,
             tenureMonths: 24
         )
-        app.status      = .disbursed
-        app.interestRate = 11.5
-        app.applicationDate = Calendar.current.date(byAdding: .month, value: -9, to: Date())!
-        app.approvalDate  = Calendar.current.date(byAdding: .month, value: -9, to: Date())
-        app.disbursementDate = Calendar.current.date(byAdding: .month, value: -8, to: Date())
-        session.applications = [app]
+        app1.status      = .disbursed
+        app1.interestRate = 11.5
+        app1.applicationDate = Calendar.current.date(byAdding: .month, value: -9, to: Date())!
+        app1.approvalDate  = Calendar.current.date(byAdding: .month, value: -9, to: Date())
+        app1.disbursementDate = Calendar.current.date(byAdding: .month, value: -8, to: Date())
 
-        let activeLoan = makeSampleActiveLoan(
-            applicationId: app.id,
+        let activeLoan1 = makeSampleActiveLoan(
+            applicationId: app1.id,
             borrowerId: profile.id,
             principal: 300_000,
-            emiAmount: app.calculatedEMI,
+            emiAmount: app1.calculatedEMI,
             totalEmis: 24,
             paidCount: 8,
             disbursedMonthsAgo: 8
         )
-        session.activeLoans    = [activeLoan]
+
+        var app2 = LoanApplication(
+            borrowerId: profile.id,
+            loanProductId: UUID(),
+            loanType: .vehicle,
+            requestedAmount: 400_000,
+            tenureMonths: 36
+        )
+        app2.status      = .disbursed
+        app2.interestRate = 9.75
+        app2.applicationDate = Calendar.current.date(byAdding: .month, value: -11, to: Date())!
+        app2.approvalDate  = Calendar.current.date(byAdding: .month, value: -11, to: Date())
+        app2.disbursementDate = Calendar.current.date(byAdding: .month, value: -10, to: Date())
+
+        let activeLoan2 = makeSampleActiveLoan(
+            applicationId: app2.id,
+            borrowerId: profile.id,
+            principal: 400_000,
+            emiAmount: app2.calculatedEMI,
+            totalEmis: 36,
+            paidCount: 10,
+            disbursedMonthsAgo: 10
+        )
+
+        session.applications = [app1, app2]
+        session.activeLoans    = [activeLoan1, activeLoan2]
         session.notifications  = activeLoanNotifications
         return session
     }()
