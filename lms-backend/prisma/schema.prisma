@@ -7,13 +7,549 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum OnboardingStep {
+  openApp
+  register
+  verifyOTP
+  setUpProfile
+  uploadKYCDocs
+  kycVerification
+  kycApproved
+  reuploadDocs
+}
+
+enum KYCProfileStatus {
+  pending
+  submitted
+  verified
+  rejected
+  reupload_required
+}
+
+enum KYCDocumentStatus {
+  pending
+  approved
+  rejected
+}
+
+enum LoanType {
+  personal
+  home
+  vehicle
+  business
+  education
+  gold
+  insurance
+  taxation
+  quick
+  government
+}
+
+enum ApplicationStatus {
+  draft
+  submitted
+  under_review
+  approved
+  rejected
+  disbursed
+  active
+  closed
+}
+
+enum ActiveLoanStatus {
+  active
+  prepaid
+  closed
+  npa
+}
+
+enum EMIStatus {
+  upcoming
+  paid
+  overdue
+  partial
+}
+
+enum SanctionLetterStatus {
+  generated
+  sent
+  accepted
+  rejected
+  expired
+}
+
+enum MessageType {
+  text
+  photo
+  document
+}
+
+enum FormFieldType {
+  text
+  number
+  select
+  date
+  checkbox
+  textarea
+  document
+}
+
+enum NotificationType {
+  general
+  emi_reminder
+  loan_update
+  approval
+  rejection
+  disbursement
+}
+
+// ==========================================
+// MODELS
+// ==========================================
+
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String           @id @default(uuid()) @db.Uuid
+  email           String           @unique
+  password        String
+  name            String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   
+  borrowerProfile BorrowerProfile?
+  supportTickets  SupportTicket[]
+  loanMessages    LoanMessage[]
+  notifications   Notification[]
+  loanDocuments   LoanDocument[]
+
   @@map("users")
+}
+
+model BankEmployee {
+  id                    String            @id @default(uuid()) @db.Uuid
+  name                  String
+  email                 String            @unique
+  role                  String            // "officer" | "manager" | "admin"
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  
+  borrowers             BorrowerProfile[] @relation("BorrowerOfficer")
+  kycProfiles           KYCProfile[]      @relation("KYCOfficer")
+  kycDocuments          KYCDocument[]     @relation("KYCDocVerifier")
+  officerApplications   LoanApplication[] @relation("LoanOfficer")
+  managerApplications   LoanApplication[] @relation("LoanManager")
+  verifiedLoanDocuments LoanDocument[]    @relation("LoanDocVerifier")
+
+  @@map("bank_employees")
+}
+
+model BorrowerProfile {
+  id                    String            @id @default(uuid()) @db.Uuid
+  userId                String            @unique @db.Uuid
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  firstName             String
+  lastName              String
+  gender                String?
+  dateOfBirth           DateTime?
+  
+  panNumber             String?           @unique
+  aadharNumber          String?           @unique
+  
+  occupation            String?
+  companyName           String?
+  
+  monthlyIncome         Float?
+  yearlyIncome          Float?
+  existingDebts         Float?
+  creditScore           Int?
+  
+  addressLine1          String?
+  addressLine2          String?
+  city                  String?
+  state                 String?
+  pincode               String?
+  country               String?
+  
+  assignedLoanOfficerId String?           @db.Uuid
+  assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
+  
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  sessions              BorrowerSession[]
+  kycProfile            KYCProfile?
+  loanApplications      LoanApplication[]
+  activeLoans           ActiveLoan[]
+  sanctionLetters       SanctionLetter[]
+
+  @@map("borrower_profiles")
+}
+
+model SupportTicket {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String
+  screenshots String[]
+  resolved    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("support_tickets")
+}
+
+model BorrowerSession {
+  id                    String          @id @default(uuid()) @db.Uuid
+  borrowerId            String          @db.Uuid
+  borrower              BorrowerProfile @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  
+  deviceId              String
+  sessionToken          String?
+  isLoggedIn            Boolean         @default(false)
+  
+  currentOnboardingStep OnboardingStep?
+  isOnboardingComplete  Boolean         @default(false)
+  
+  createdAt             DateTime        @default(now())
+  lastActivityAt        DateTime        @updatedAt
+  expiresAt             DateTime?
+
+  @@map("borrower_sessions")
+}
+
+model KYCProfile {
+  id                String            @id @default(uuid()) @db.Uuid
+  borrowerId        String            @unique @db.Uuid
+  borrower          BorrowerProfile   @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  
+  overallStatus     KYCProfileStatus  @default(pending)
+  verifiedAt        DateTime?
+  
+  officerAssignedId String?           @db.Uuid
+  officerAssigned   BankEmployee?     @relation("KYCOfficer", fields: [officerAssignedId], references: [id])
+  
+  documents         KYCDocument[]
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@map("kyc_profiles")
+}
+
+model KYCDocument {
+  id                 String            @id @default(uuid()) @db.Uuid
+  kycProfileId       String            @db.Uuid
+  kycProfile         KYCProfile        @relation(fields: [kycProfileId], references: [id], onDelete: Cascade)
+  
+  documentType       String            // "pan" | "aadhaar" | "salary_slip" etc.
+  documentUrl        String
+  uploadedAt         DateTime          @default(now())
+  
+  verificationStatus KYCDocumentStatus @default(pending)
+  verifiedBy         String?           @db.Uuid
+  verifiedOfficer    BankEmployee?     @relation("KYCDocVerifier", fields: [verifiedBy], references: [id])
+  
+  officerNotes       String?
+  reuploadRequired   Boolean           @default(false)
+  verifiedAt         DateTime?
+
+  @@map("kyc_documents")
+}
+
+model LoanProduct {
+  id                 String                @id @default(uuid()) @db.Uuid
+  name               String
+  loanType           LoanType
+  description        String
+  
+  minimumAmount      Float
+  maximumAmount      Float
+  minimumTenure      Int
+  maximumTenure      Int
+  interestRate       Float
+  processingFee      Float
+  penaltyRate        Float
+  
+  minimumSalary      Float
+  minimumCreditScore Int
+  
+  featuresJson       String?               // JSON string
+  isActive           Boolean               @default(true)
+  
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  requiredDocuments  LoanProductDocument[]
+  formTemplate       LoanFormTemplate?
+  applications       LoanApplication[]
+
+  @@map("loan_products")
+}
+
+model LoanProductDocument {
+  id            String      @id @default(uuid()) @db.Uuid
+  loanProductId String      @db.Uuid
+  loanProduct   LoanProduct @relation(fields: [loanProductId], references: [id], onDelete: Cascade)
+  
+  documentType  String
+  isMandatory   Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+
+  @@map("loan_product_documents")
+}
+
+model LoanFormTemplate {
+  id            String         @id @default(uuid()) @db.Uuid
+  loanProductId String         @unique @db.Uuid
+  loanProduct   LoanProduct    @relation(fields: [loanProductId], references: [id], onDelete: Cascade)
+  
+  title         String
+  loanType      LoanType
+  pages         LoanFormPage[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("loan_form_templates")
+}
+
+model LoanFormPage {
+  id          String            @id @default(uuid()) @db.Uuid
+  templateId  String            @db.Uuid
+  template    LoanFormTemplate  @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String?
+  pageNumber  Int
+  fields      LoanFormField[]
+  createdAt   DateTime          @default(now())
+
+  @@map("loan_form_pages")
+}
+
+model LoanFormField {
+  id           String        @id @default(uuid()) @db.Uuid
+  pageId       String        @db.Uuid
+  page         LoanFormPage  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  
+  label        String
+  fieldKey     String
+  fieldType    FormFieldType
+  isRequired   Boolean       @default(true)
+  placeholder  String?
+  optionsJson  String?       // JSON array of string
+  defaultValue String?
+  helpText     String?
+  fieldOrder   Int
+  createdAt    DateTime      @default(now())
+
+  @@map("loan_form_fields")
+}
+
+model LoanApplication {
+  id                 String            @id @default(uuid()) @db.Uuid
+  borrowerId         String            @db.Uuid
+  borrower           BorrowerProfile   @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  
+  loanProductId      String            @db.Uuid
+  loanProduct        LoanProduct       @relation(fields: [loanProductId], references: [id], onDelete: Cascade)
+  
+  loanType           LoanType
+  status             ApplicationStatus @default(draft)
+  
+  assignedOfficerId  String?           @db.Uuid
+  assignedOfficer    BankEmployee?     @relation("LoanOfficer", fields: [assignedOfficerId], references: [id])
+  
+  assignedManagerId  String?           @db.Uuid
+  assignedManager    BankEmployee?     @relation("LoanManager", fields: [assignedManagerId], references: [id])
+  
+  requestedAmount    Float
+  tenureMonths       Int
+  
+  approvedAmount     Float?
+  disbursedAmount    Float?
+  interestRate       Float?
+  emiAmount          Float?
+  totalInterest      Float?
+  totalRepayment     Float?
+  outstandingBalance Float?
+  
+  rejectionReason    String?
+  remarks            String?
+  
+  documents          LoanDocument[]
+  pageValues         LoanPageValue[]
+  messages           LoanMessage[]
+  activeLoans        ActiveLoan[]
+  sanctionLetters    SanctionLetter[]
+  
+  applicationDate    DateTime          @default(now())
+  approvalDate       DateTime?
+  disbursementDate   DateTime?
+  closureDate        DateTime?
+  
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@map("loan_applications")
+}
+
+model LoanPageValue {
+  id            String            @id @default(uuid()) @db.Uuid
+  applicationId String            @db.Uuid
+  application   LoanApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  pageId        String            @db.Uuid
+  fieldValues   LoanFieldValue[]
+  createdAt     DateTime          @default(now())
+
+  @@map("loan_page_values")
+}
+
+model LoanFieldValue {
+  id              String        @id @default(uuid()) @db.Uuid
+  loanPageValueId String        @db.Uuid
+  loanPageValue   LoanPageValue @relation(fields: [loanPageValueId], references: [id], onDelete: Cascade)
+  
+  fieldId         String        @db.Uuid
+  value           String
+  isDocument      Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+
+  @@map("loan_field_values")
+}
+
+model LoanDocument {
+  id            String          @id @default(uuid()) @db.Uuid
+  applicationId String          @db.Uuid
+  application   LoanApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  documentType  String
+  name          String
+  documentUrl   String
+  
+  uploadedBy    String          @db.Uuid
+  user          User            @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  
+  uploadedAt    DateTime        @default(now())
+  
+  verified      Boolean         @default(false)
+  verifiedBy    String?         @db.Uuid
+  verifiedOfficer BankEmployee?   @relation("LoanDocVerifier", fields: [verifiedBy], references: [id])
+  remarks       String?
+
+  @@map("loan_documents")
+}
+
+model LoanMessage {
+  id             String          @id @default(uuid()) @db.Uuid
+  applicationId  String          @db.Uuid
+  application    LoanApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  senderId       String          @db.Uuid
+  sender         User            @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  
+  senderRole     String          // "borrower" | "officer" | "manager" | "admin"
+  messageType    MessageType
+  message        String
+  attachmentUrls String[]
+  
+  createdAt      DateTime        @default(now())
+
+  @@map("loan_messages")
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @db.Uuid
+  recipient   User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  
+  type        NotificationType
+  title       String
+  message     String
+  
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  actionUrl   String?
+  metadata    Json?            // Flat key-value using Json type in prisma
+  
+  createdAt   DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+model ActiveLoan {
+  id                  String           @id @default(uuid()) @db.Uuid
+  applicationId       String           @db.Uuid
+  application         LoanApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  borrowerId          String           @db.Uuid
+  borrower            BorrowerProfile  @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  
+  loanStatus          ActiveLoanStatus @default(active)
+  disbursedAmount     Float
+  disbursedDate       DateTime
+  expectedClosureDate DateTime?
+  actualClosureDate   DateTime?
+  totalRepaidAmount   Float            @default(0)
+  
+  emiSchedule         EMIEntry[]
+  createdAt           DateTime         @default(now())
+
+  @@map("active_loans")
+}
+
+model EMIEntry {
+  id              String      @id @default(uuid()) @db.Uuid
+  loanId          String      @db.Uuid
+  loan            ActiveLoan  @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  
+  emiNumber       Int
+  dueDate         DateTime
+  amount          Float
+  principalAmount Float
+  interestAmount  Float
+  
+  paidAmount      Float       @default(0)
+  pendingAmount   Float
+  paidDate        DateTime?
+  transactionId   String?
+  status          EMIStatus   @default(upcoming)
+  lateFee         Float       @default(0)
+  
+  createdAt       DateTime    @default(now())
+
+  @@map("emi_entries")
+}
+
+model SanctionLetter {
+  id                   String               @id @default(uuid()) @db.Uuid
+  applicationId        String               @db.Uuid
+  application          LoanApplication      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  
+  borrowerId           String               @db.Uuid
+  borrower             BorrowerProfile      @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  
+  sanctionAmount       Float
+  sanctionInterestRate Float
+  tenureMonths         Int
+  monthlyEmi           Float
+  totalRepayableAmount Float
+  processingFee        Float
+  
+  sanctionDate         DateTime
+  validUntilDate       DateTime
+  
+  status               SanctionLetterStatus
+  pdfUrl               String?
+  sentAt               DateTime?
+  acceptedAt           DateTime?
+  
+  createdAt            DateTime             @default(now())
+
+  @@map("sanction_letters")
 }
