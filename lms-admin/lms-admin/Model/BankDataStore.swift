@@ -7,278 +7,493 @@
 
 import Foundation
 
-// MARK: - Mock Data Store
+// MARK: - Bank Employee Session
 
-@Observable
-final class MockBankDataStore {
+struct BankEmployeeSession: Codable, Identifiable {
+	let id: UUID
+	let employeeId: UUID
 	
-	// MARK: - Shared Singleton
+	// Employee info
+	var employee: BankEmployee
 	
-	static let shared = MockBankDataStore()
+	// Session metadata
+	var deviceId: String?
+	var sessionToken: String?
+	var isLoggedIn: Bool = false
 	
-	private init() {
-		seedMockData()
+	var createdAt: Date
+	var lastActivityAt: Date
+	var expiresAt: Date
+	
+	// Assigned applications
+	var assignedApplicationIds: [UUID] = []
+	var taskIds: [UUID] = []
+	
+	// Dashboard data
+	var assignedApplications: [ApplicationSummary] = []
+	var recentComments: [OfficerComment] = []
+	
+	init(employee: BankEmployee) {
+		self.id = UUID()
+		self.employeeId = employee.id
+		self.employee = employee
+		self.createdAt = Date()
+		self.lastActivityAt = Date()
+		self.expiresAt = Calendar.current.date(byAdding: .hour, value: 8, to: Date()) ?? Date()
 	}
 	
-	// MARK: - Employees
+	var isSessionExpired: Bool {
+		expiresAt < Date()
+	}
 	
-	var employees: [BankEmployee] = []
-	
-	// MARK: - Applications
-	
-	var applications: [BankLoanApplication] = []
-	
-	// MARK: - Officer Reviews
-	
-	var officerReviews: [LoanOfficerReview] = []
-	
-	// MARK: - Manager Reviews
-	
-	var managerReviews: [ManagerReview] = []
-	
-	// MARK: - Loan Configurations
-	
-	var loanConfigurations: [LoanConfiguration] = []
-	
-	// MARK: - Audit Logs
-	
-	var auditLogs: [AuditLog] = []
-	
-	// MARK: - Portfolio Analytics
-	
-	var portfolioAnalytics = PortfolioAnalytics(
-		totalApplications: 120,
-		approvedLoans: 92,
-		rejectedLoans: 18,
-		totalDisbursedAmount: 2_40_00_000,
-		pendingCollections: 12_00_000,
-		npaRatio: 2.8,
-		collectionEfficiency: 94.2
-	)
+	mutating func updateActivity() {
+		self.lastActivityAt = Date()
+	}
 }
 
-// MARK: - Mock Seeder
 
-private extension MockBankDataStore {
+// MARK: - Bank Data Store
+
+@Observable
+final class BankDataStore {
+	// Core data structures
+	var employees: [BankEmployee] = []
+	var permissions: [Permission] = []
+	var employeePermissions: [EmployeePermission] = []
 	
-	func seedMockData() {
+	// Loan processing data
+	var applications: [ApplicationSummary] = []
+	var kycVerifications: [KYCVerification] = []
+	var riskAssessments: [RiskAssessment] = []
+	
+	var officerReviews: [OfficerReview] = []
+	var managerReviews: [ManagerReview] = []
+	var sanctionLetters: [SanctionLetter] = []
+	
+	var officerComments: [OfficerComment] = []
+	var loanProcessingTasks: [LoanProcessingTask] = []
+	
+	// Analytics & Reporting
+	var portfolioAnalytics: [PortfolioAnalytics] = []
+	var auditLogs: [AuditLog] = []
+	
+	// Session management
+	var currentSession: BankEmployeeSession?
+	
+	// MARK: - Employee Management
+	
+	func addEmployee(_ employee: BankEmployee) throws {
+		guard !employees.contains(where: { $0.employeeCode == employee.employeeCode }) else {
+			throw BankDataStoreError.employeeAlreadyExists
+		}
+		employees.append(employee)
+	}
+	
+	func getEmployee(id: UUID) -> BankEmployee? {
+		employees.first(where: { $0.id == id })
+	}
+	
+	func getEmployeesByRole(_ role: EmployeeRole) -> [BankEmployee] {
+		employees.filter { $0.role == role }
+	}
+	
+	func getEmployeesByBranch(_ branchId: String) -> [BankEmployee] {
+		employees.filter { $0.branchId == branchId }
+	}
+	
+	func updateEmployeeStatus(employeeId: UUID, status: EmployeeStatus) throws {
+		guard let index = employees.firstIndex(where: { $0.id == employeeId }) else {
+			throw BankDataStoreError.employeeNotFound
+		}
+		employees[index].status = status
+	}
+	
+	// MARK: - Permission Management
+	
+	func grantPermission(employeeId: UUID, permissionId: UUID) throws {
+		let permission = EmployeePermission(employeeId: employeeId, permissionId: permissionId)
+		employeePermissions.append(permission)
+	}
+	
+	func revokePermission(employeeId: UUID, permissionId: UUID) throws {
+		employeePermissions.removeAll(where: { $0.employeeId == employeeId && $0.permissionId == permissionId })
+	}
+	
+	func getEmployeePermissions(_ employeeId: UUID) -> [Permission] {
+		let permissionIds = employeePermissions
+			.filter { $0.employeeId == employeeId }
+			.map { $0.permissionId }
 		
-		// MARK: Employees
+		return permissions.filter { permissionIds.contains($0.id) }
+	}
+	
+	func hasPermission(employeeId: UUID, permissionName: String) -> Bool {
+		let perms = getEmployeePermissions(employeeId)
+		return perms.contains { $0.name == permissionName }
+	}
+	
+	// MARK: - KYC Management
+	
+	func createKYCVerification(borrowerId: UUID) -> KYCVerification {
+		let kyc = KYCVerification(borrowerId: borrowerId)
+		kycVerifications.append(kyc)
+		return kyc
+	}
+	
+	func addKYCDocument(to kycId: UUID, document: KYCVerificationDocument) throws {
+		guard let index = kycVerifications.firstIndex(where: { $0.id == kycId }) else {
+			throw BankDataStoreError.kycNotFound
+		}
+		kycVerifications[index].documents.append(document)
+	}
+	
+	func approveKYCDocument(kycId: UUID, documentId: UUID, officerId: UUID) throws {
+		guard let kycIndex = kycVerifications.firstIndex(where: { $0.id == kycId }) else {
+			throw BankDataStoreError.kycNotFound
+		}
 		
-		let officer = BankEmployee(
-			employeeCode: "OFF-1001",
-			firstName: "Arjun",
-			lastName: "Rao",
-			email: "arjun.rao@bank.com",
-			phoneNumber: "+91-9876543210",
-			branchName: "Bangalore Main Branch",
-			region: "South Zone",
-			role: .loanOfficer
+		guard let docIndex = kycVerifications[kycIndex].documents.firstIndex(where: { $0.id == documentId }) else {
+			throw BankDataStoreError.documentNotFound
+		}
+		
+		kycVerifications[kycIndex].documents[docIndex].verificationStatus = .approved
+		kycVerifications[kycIndex].documents[docIndex].verifiedBy = officerId
+		kycVerifications[kycIndex].documents[docIndex].verifiedAt = Date()
+	}
+	
+	func rejectKYCDocument(kycId: UUID, documentId: UUID, reason: String, officerId: UUID) throws {
+		guard let kycIndex = kycVerifications.firstIndex(where: { $0.id == kycId }) else {
+			throw BankDataStoreError.kycNotFound
+		}
+		
+		guard let docIndex = kycVerifications[kycIndex].documents.firstIndex(where: { $0.id == documentId }) else {
+			throw BankDataStoreError.documentNotFound
+		}
+		
+		kycVerifications[kycIndex].documents[docIndex].verificationStatus = .rejected
+		kycVerifications[kycIndex].documents[docIndex].verifiedBy = officerId
+		kycVerifications[kycIndex].documents[docIndex].officerNotes = reason
+		kycVerifications[kycIndex].documents[docIndex].reuploadRequired = true
+		kycVerifications[kycIndex].documents[docIndex].verifiedAt = Date()
+	}
+	
+	func completeKYCVerification(_ kycId: UUID, status: KYCVerificationStatus, officerId: UUID) throws {
+		guard let index = kycVerifications.firstIndex(where: { $0.id == kycId }) else {
+			throw BankDataStoreError.kycNotFound
+		}
+		
+		kycVerifications[index].overallStatus = status
+		kycVerifications[index].officerAssignedId = officerId
+		kycVerifications[index].verifiedAt = Date()
+	}
+	
+	// MARK: - Risk Assessment
+	
+	func createRiskAssessment(
+		applicationId: UUID,
+		borrowerId: UUID,
+		creditScore: Int,
+		existingLoans: Int,
+		monthlyIncome: Double,
+		existingDebts: Double
+	) -> RiskAssessment {
+		var assessment = RiskAssessment(
+			applicationId: applicationId,
+			borrowerId: borrowerId,
+			creditScore: creditScore,
+			existingLoans: existingLoans,
+			monthlyIncome: monthlyIncome,
+			existingDebts: existingDebts
 		)
-		
-		let manager = BankEmployee(
-			employeeCode: "MGR-2001",
-			firstName: "Priya",
-			lastName: "Sharma",
-			email: "priya.sharma@bank.com",
-			phoneNumber: "+91-9999999999",
-			branchName: "Bangalore Main Branch",
-			region: "South Zone",
-			role: .manager
+		assessment.calculateRiskLevel()
+		riskAssessments.append(assessment)
+		return assessment
+	}
+	
+	func getRiskAssessment(applicationId: UUID) -> RiskAssessment? {
+		riskAssessments.first(where: { $0.applicationId == applicationId })
+	}
+	
+	// MARK: - Officer Review Management
+	
+	func createOfficerReview(
+		applicationId: UUID,
+		officerId: UUID,
+		riskAssessmentId: UUID,
+		recommendedAmount: Double,
+		recommendedInterestRate: Double,
+		recommendedTenureMonths: Int
+	) -> OfficerReview {
+		let review = OfficerReview(
+			applicationId: applicationId,
+			officerId: officerId,
+			riskAssessmentId: riskAssessmentId,
+			recommendedAmount: recommendedAmount,
+			recommendedInterestRate: recommendedInterestRate,
+			recommendedTenureMonths: recommendedTenureMonths
 		)
-		
-		let admin = BankEmployee(
-			employeeCode: "ADM-3001",
-			firstName: "Karan",
-			lastName: "Mehta",
-			email: "karan.mehta@bank.com",
-			phoneNumber: "+91-8888888888",
-			branchName: "Head Office",
-			region: "India",
-			role: .admin
+		officerReviews.append(review)
+		return review
+	}
+	
+	func getOfficerReview(applicationId: UUID) -> OfficerReview? {
+		officerReviews.first(where: { $0.applicationId == applicationId })
+	}
+	
+	func updateOfficerReview(
+		reviewId: UUID,
+		status: ReviewStatus,
+		notes: String?
+	) throws {
+		guard let index = officerReviews.firstIndex(where: { $0.id == reviewId }) else {
+			throw BankDataStoreError.reviewNotFound
+		}
+		officerReviews[index].status = status
+		officerReviews[index].officerNotes = notes
+		officerReviews[index].reviewedAt = Date()
+	}
+	
+	// MARK: - Manager Review Management
+	
+	func createManagerReview(
+		applicationId: UUID,
+		managerId: UUID,
+		officerReviewId: UUID,
+		approvedAmount: Double,
+		approvedInterestRate: Double,
+		approvedTenureMonths: Int
+	) -> ManagerReview {
+		let review = ManagerReview(
+			applicationId: applicationId,
+			managerId: managerId,
+			officerReviewId: officerReviewId,
+			approvedAmount: approvedAmount,
+			approvedInterestRate: approvedInterestRate,
+			approvedTenureMonths: approvedTenureMonths
 		)
-		
-		employees = [
-			officer,
-			manager,
-			admin
-		]
-		
-		// MARK: Borrowers
-		
-		let borrower1 = BorrowerSnapshot(
-			borrowerId: UUID(),
-			fullName: "Rahul Kumar",
-			phoneNumber: "+91-9000000001",
-			creditScore: 765,
-			monthlyIncome: 85_000
+		managerReviews.append(review)
+		return review
+	}
+	
+	func getManagerReview(applicationId: UUID) -> ManagerReview? {
+		managerReviews.first(where: { $0.applicationId == applicationId })
+	}
+	
+	func updateManagerReview(
+		reviewId: UUID,
+		decision: ReviewStatus,
+		remarks: String?
+	) throws {
+		guard let index = managerReviews.firstIndex(where: { $0.id == reviewId }) else {
+			throw BankDataStoreError.reviewNotFound
+		}
+		managerReviews[index].decision = decision
+		managerReviews[index].remarks = remarks
+		managerReviews[index].reviewedAt = Date()
+	}
+	
+	// MARK: - Sanction Letter Management
+	
+	func createSanctionLetter(
+		applicationId: UUID,
+		borrowerId: UUID,
+		sanctionAmount: Double,
+		sanctionInterestRate: Double,
+		tenureMonths: Int,
+		monthlyEmi: Double,
+		totalRepayableAmount: Double,
+		processingFee: Double
+	) -> SanctionLetter {
+		let letter = SanctionLetter(
+			applicationId: applicationId,
+			borrowerId: borrowerId,
+			sanctionAmount: sanctionAmount,
+			sanctionInterestRate: sanctionInterestRate,
+			tenureMonths: tenureMonths,
+			monthlyEmi: monthlyEmi,
+			totalRepayableAmount: totalRepayableAmount,
+			processingFee: processingFee
 		)
-		
-		let borrower2 = BorrowerSnapshot(
-			borrowerId: UUID(),
-			fullName: "Sneha Patel",
-			phoneNumber: "+91-9000000002",
-			creditScore: 689,
-			monthlyIncome: 52_000
+		sanctionLetters.append(letter)
+		return letter
+	}
+	
+	func getSanctionLetter(applicationId: UUID) -> SanctionLetter? {
+		sanctionLetters.first(where: { $0.applicationId == applicationId })
+	}
+	
+	func updateSanctionLetterStatus(
+		letterId: UUID,
+		status: SanctionLetterStatus,
+		pdfUrl: URL? = nil
+	) throws {
+		guard let index = sanctionLetters.firstIndex(where: { $0.id == letterId }) else {
+			throw BankDataStoreError.sanctionLetterNotFound
+		}
+		sanctionLetters[index].status = status
+		if let pdfUrl = pdfUrl {
+			sanctionLetters[index].pdfUrl = pdfUrl
+		}
+		sanctionLetters[index].updatedAt = Date()
+	}
+	
+	// MARK: - Comments & Communication
+	
+	func addOfficerComment(officerId: UUID, applicationId: UUID, comment: String) {
+		let officerComment = OfficerComment(
+			officerId: officerId,
+			applicationId: applicationId,
+			comment: comment
 		)
-		
-		// MARK: Applications
-		
-		var application1 = BankLoanApplication(
-			borrower: borrower1,
-			loanType: "Home Loan",
-			requestedAmount: 45_00_000,
-			tenureInMonths: 240,
-			interestRate: 8.5
+		officerComments.append(officerComment)
+	}
+	
+	func getApplicationComments(applicationId: UUID) -> [OfficerComment] {
+		officerComments.filter { $0.applicationId == applicationId }
+	}
+	
+	// MARK: - Task Management
+	
+	func createTask(
+		applicationId: UUID,
+		assignedToId: UUID,
+		assignedById: UUID,
+		taskType: LoanProcessingTask.TaskType
+	) -> LoanProcessingTask {
+		let task = LoanProcessingTask(
+			applicationId: applicationId,
+			assignedToId: assignedToId,
+			assignedById: assignedById,
+			taskType: taskType
 		)
-		
-		application1.assignedOfficerId = officer.id
-		
-		var application2 = BankLoanApplication(
-			borrower: borrower2,
-			loanType: "Personal Loan",
-			requestedAmount: 6_00_000,
-			tenureInMonths: 48,
-			interestRate: 12.5
+		loanProcessingTasks.append(task)
+		return task
+	}
+	
+	func getAssignedTasks(employeeId: UUID) -> [LoanProcessingTask] {
+		loanProcessingTasks.filter { $0.assignedToId == employeeId }
+	}
+	
+	func getPendingTasks(employeeId: UUID) -> [LoanProcessingTask] {
+		getAssignedTasks(employeeId: employeeId)
+			.filter { $0.status == "pending" }
+	}
+	
+	func completeTask(_ taskId: UUID) throws {
+		guard let index = loanProcessingTasks.firstIndex(where: { $0.id == taskId }) else {
+			throw BankDataStoreError.taskNotFound
+		}
+		loanProcessingTasks[index].status = "completed"
+		loanProcessingTasks[index].completedAt = Date()
+	}
+	
+	// MARK: - Analytics
+	
+	func createPortfolioAnalytics(
+		branchId: String,
+		region: String,
+		totalApplications: Int,
+		approvedLoans: Int,
+		rejectedLoans: Int,
+		totalDisbursedAmount: Double,
+		totalRecoveredAmount: Double,
+		pendingCollections: Double
+	) -> PortfolioAnalytics {
+		let analytics = PortfolioAnalytics(
+			branchId: branchId,
+			region: region,
+			totalApplications: totalApplications,
+			approvedLoans: approvedLoans,
+			rejectedLoans: rejectedLoans,
+			totalDisbursedAmount: totalDisbursedAmount,
+			totalRecoveredAmount: totalRecoveredAmount,
+			pendingCollections: pendingCollections
 		)
-		
-		application2.assignedOfficerId = officer.id
-		
-		applications = [
-			application1,
-			application2
-		]
-		
-		// MARK: Risk Assessment
-		
-		let assessment = RiskAssessment(
-			creditScore: 765,
-			existingLoans: 2_50_000,
-			monthlyIncome: 85_000,
-			eligibilityScore: 91.4,
-			riskLevel: .low,
-			assessedAt: Date()
+		portfolioAnalytics.append(analytics)
+		return analytics
+	}
+	
+	// MARK: - Audit Logging
+	
+	func logAction(
+		actorId: UUID,
+		actorRole: EmployeeRole,
+		action: String,
+		entityType: String,
+		entityId: UUID,
+		changes: [String: String]? = nil
+	) {
+		let log = AuditLog(
+			actorId: actorId,
+			actorRole: actorRole,
+			action: action,
+			entityType: entityType,
+			entityId: entityId
 		)
-		
-		// MARK: Officer Reviews
-		
-		var review1 = LoanOfficerReview(
-			applicationId: application1.id,
-			officerId: officer.id
-		)
-		
-		review1.status = .recommended
-		
-		review1.riskAssessment = assessment
-		
-		review1.recommendedAmount = 42_00_000
-		review1.recommendedInterestRate = 8.35
-		
-		review1.comments = [
-			OfficerComment(
-				officerId: officer.id,
-				applicationId: application1.id,
-				comment: "Stable income and strong repayment history."
-			)
-		]
-		
-		review1.reviewedAt = Date()
-		
-		var review2 = LoanOfficerReview(
-			applicationId: application2.id,
-			officerId: officer.id
-		)
-		
-		review2.status = .documentsRequested
-		
-		review2.requestedDocuments = [
-			RequestedDocument(
-				documentName: "Salary Slips",
-				reason: "Latest 3 months salary slips required."
-			)
-		]
-		
-		review2.comments = [
-			OfficerComment(
-				officerId: officer.id,
-				applicationId: application2.id,
-				comment: "Need updated salary proof before proceeding."
-			)
-		]
-		
-		officerReviews = [
-			review1,
-			review2
-		]
-		
-		// MARK: Manager Reviews
-		
-		var managerReview = ManagerReview(
-			applicationId: application1.id,
-			managerId: manager.id,
-			officerReviewId: review1.id
-		)
-		
-		managerReview.decision = .approved
-		managerReview.approvedAmount = 40_00_000
-		managerReview.approvedInterestRate = 8.4
-		managerReview.remarks = "Approved based on strong profile."
-		managerReview.reviewedAt = Date()
-		
-		managerReviews = [
-			managerReview
-		]
-		
-		// MARK: Loan Configurations
-		
-		let homeLoan = LoanConfiguration(
-			loanType: "Home Loan",
-			minimumAmount: 5_00_000,
-			maximumAmount: 1_00_00_000,
-			minimumInterestRate: 8.2,
-			maximumInterestRate: 10.5,
-			processingFeePercentage: 1.2,
-			eligibilityCriteria: "Minimum salary ₹40,000/month"
-		)
-		
-		let personalLoan = LoanConfiguration(
-			loanType: "Personal Loan",
-			minimumAmount: 50_000,
-			maximumAmount: 20_00_000,
-			minimumInterestRate: 10.5,
-			maximumInterestRate: 18.0,
-			processingFeePercentage: 2.0,
-			eligibilityCriteria: "Minimum salary ₹25,000/month"
-		)
-		
-		loanConfigurations = [
-			homeLoan,
-			personalLoan
-		]
-		
-		// MARK: Audit Logs
-		
-		auditLogs = [
-			AuditLog(
-				actorId: admin.id,
-				actorRole: .admin,
-				action: "Created Loan Configuration",
-				entityId: homeLoan.id
-			),
-			
-			AuditLog(
-				actorId: officer.id,
-				actorRole: .loanOfficer,
-				action: "Recommended Loan Application",
-				entityId: application1.id
-			),
-			
-			AuditLog(
-				actorId: manager.id,
-				actorRole: .manager,
-				action: "Approved Loan",
-				entityId: application1.id
-			)
-		]
+		var updatedLog = log
+		updatedLog.changes = changes
+		auditLogs.append(updatedLog)
+	}
+	
+	func getAuditLogs(entityId: UUID) -> [AuditLog] {
+		auditLogs.filter { $0.entityId == entityId }
+	}
+	
+	// MARK: - Session Management
+	
+	func createSession(employee: BankEmployee) {
+		var session = BankEmployeeSession(employee: employee)
+		session.sessionToken = UUID().uuidString
+		session.isLoggedIn = true
+		self.currentSession = session
+	}
+	
+	func endSession() {
+		currentSession = nil
+	}
+	
+	func isSessionValid() -> Bool {
+		guard let session = currentSession else { return false }
+		return !session.isSessionExpired && session.isLoggedIn
+	}
+}
+
+// MARK: - Data Store Errors
+
+enum BankDataStoreError: LocalizedError {
+	case employeeAlreadyExists
+	case employeeNotFound
+	case kycNotFound
+	case documentNotFound
+	case reviewNotFound
+	case sanctionLetterNotFound
+	case taskNotFound
+	case permissionNotFound
+	case invalidOperation
+	case dataCorruption
+	
+	var errorDescription: String? {
+		switch self {
+		case .employeeAlreadyExists:
+			return "Employee with this code already exists."
+		case .employeeNotFound:
+			return "Employee not found."
+		case .kycNotFound:
+			return "KYC verification record not found."
+		case .documentNotFound:
+			return "Document not found."
+		case .reviewNotFound:
+			return "Review record not found."
+		case .sanctionLetterNotFound:
+			return "Sanction letter not found."
+		case .taskNotFound:
+			return "Task not found."
+		case .permissionNotFound:
+			return "Permission not found."
+		case .invalidOperation:
+			return "This operation cannot be performed."
+		case .dataCorruption:
+			return "Data corruption detected."
+		}
 	}
 }
