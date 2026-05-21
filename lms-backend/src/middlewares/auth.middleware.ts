@@ -28,17 +28,38 @@ export const authenticate = asyncHandler(
 
       const user = await prisma.user.findUnique({
         where: { id: decoded.userId },
-        select: { id: true, email: true },
+        select: { id: true, email: true, name: true },
       });
 
       if (!user) {
         throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'User not found');
       }
 
-      req.user = { userId: user.id, id: user.id, email: user.email };
+      req.user = {
+        userId: user.id,
+        id: user.id,
+        email: user.email,
+        role: decoded.role,
+        image: decoded.image,
+        name: user.name,
+      };
       next();
     } catch (error) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid or expired token');
     }
   }
 );
+
+export const authorize = (roles: ('borrower' | 'officer' | 'manager' | 'admin')[]) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return next(new ApiError(HTTP_CODES.UNAUTHORIZED, 'Authentication required'));
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return next(new ApiError(HTTP_CODES.FORBIDDEN, 'You do not have permission to access this resource'));
+    }
+
+    next();
+  };
+};
