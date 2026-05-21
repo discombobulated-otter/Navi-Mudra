@@ -1,0 +1,88 @@
+import Foundation
+
+// MARK: - Loan Product  (Read-only — defined by bank admins)
+// Matches: loan_products table
+// Borrower reads this to browse and select a product; never writes.
+
+public struct LoanProduct: Codable, Identifiable {
+    public let id: UUID
+    public let name: String
+    public let loanType: LoanType
+    public let description: String
+
+    public let minimumAmount: Double
+    public let maximumAmount: Double
+    public let minimumTenure: Int    // months
+    public let maximumTenure: Int    // months
+    public let interestRate: Double  // annual %
+    public let processingFee: Double // flat or %
+    public let penaltyRate: Double
+
+    public let minimumSalary: Double
+    public let minimumCreditScore: Int
+
+    public let featuresJson: String? // JSON blob — parse client-side as needed
+    public let isActive: Bool
+
+    public let createdAt: Date
+    public let updatedAt: Date
+
+    // Nested for convenience after fetch — not stored in this table
+    public var formTemplate: LoanFormTemplate?
+    public var requiredDocuments: [LoanProductDocument] = []
+}
+
+public struct LoanProductDocument: Codable, Identifiable {
+    public let id: UUID
+    public let loanProductId: UUID   // FK → loan_products.id
+    public let documentType: String
+    public let isMandatory: Bool
+    public let createdAt: Date
+}
+
+// MARK: - Loan Form Template  (Read-only — defined by bank admins)
+// Matches: loan_form_templates table
+// Borrower reads to render the dynamic application form.
+
+public struct LoanFormTemplate: Codable, Identifiable {
+    public let id: UUID
+    public let loanProductId: UUID   // FK → loan_products.id — unique
+    public let title: String
+    public let loanType: LoanType
+    public var pages: [LoanFormPage] = []
+    public let createdAt: Date
+    public let updatedAt: Date
+}
+
+public struct LoanFormPage: Codable, Identifiable {
+    public let id: UUID
+    public let templateId: UUID      // FK → loan_form_templates.id
+    public let title: String
+    public let description: String?
+    public let pageNumber: Int
+    public var fields: [LoanFormField] = []
+    public let createdAt: Date
+}
+
+public struct LoanFormField: Codable, Identifiable {
+    public let id: UUID
+    public let pageId: UUID          // FK → loan_form_pages.id
+    public let label: String
+    public let fieldKey: String
+    public let fieldType: FormFieldType
+    public let isRequired: Bool
+    public let placeholder: String?
+    public let optionsJson: String?  // JSON array string for `select` fields
+    public let defaultValue: String?
+    public let helpText: String?
+    public let fieldOrder: Int
+    public let createdAt: Date
+
+    /// Convenience decoder for select options
+    public var options: [String]? {
+        guard let json = optionsJson,
+              let data = json.data(using: .utf8),
+              let arr = try? JSONDecoder().decode([String].self, from: data) else { return nil }
+        return arr
+    }
+}
