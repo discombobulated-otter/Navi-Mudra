@@ -1,0 +1,115 @@
+// AppTheme.swift
+// lms
+//
+// Design tokens for the LMS Borrower App.
+// Add this file to: lms/lms/AppTheme.swift
+
+import SwiftUI
+
+// MARK: - Hex Color Extension
+extension Color {
+    init(hex: String) {
+        let hex = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var int: UInt64 = 0
+        Scanner(string: hex).scanHexInt64(&int)
+        let a, r, g, b: UInt64
+        switch hex.count {
+        case 3:
+            (a, r, g, b) = (255, (int >> 8) * 17, (int >> 4 & 0xF) * 17, (int & 0xF) * 17)
+        case 6:
+            (a, r, g, b) = (255, int >> 16, int >> 8 & 0xFF, int & 0xFF)
+        case 8:
+            (a, r, g, b) = (int >> 24, int >> 16 & 0xFF, int >> 8 & 0xFF, int & 0xFF)
+        default:
+            (a, r, g, b) = (255, 0, 0, 0)
+        }
+        self.init(
+            .sRGB,
+            red: Double(r) / 255,
+            green: Double(g) / 255,
+            blue: Double(b) / 255,
+            opacity: Double(a) / 255
+        )
+    }
+}
+
+// MARK: - App Theme Namespace
+enum AppTheme {
+
+    // MARK: Colors
+    enum Colors {
+        /// #7E58F4 — Indigo Twilight (primary brand)
+        static let primary       = Color(hex: "7E58F4")
+        /// #F0EDFF — Lavender Mist (page background)
+        static let background    = Color(hex: "F0EDFF")
+        /// #FFFFFF — White (card / surface)
+        static let surface       = Color.white
+        /// #1A1A1A — Jet Black (primary text)
+        static let textPrimary   = Color(hex: "1A1A1A")
+        /// #767676 — Dim Gray (secondary text)
+        static let textSecondary = Color(hex: "767676")
+        /// Success green
+        static let success       = Color(hex: "1A9A52")
+        /// Warning amber
+        static let warning       = Color(hex: "E07B00")
+        /// Danger red
+        static let danger        = Color(hex: "E05050")
+        /// Light purple tint for icon backgrounds
+        static let primaryLight  = Color(hex: "EDE8FD")
+        /// Light green tint
+        static let successLight  = Color(hex: "E3F9ED")
+        /// Light amber tint
+        static let warningLight  = Color(hex: "FFF3E0")
+    }
+
+    // MARK: Corner Radius
+    enum Radius {
+        static let small:  CGFloat = 10
+        static let medium: CGFloat = 14
+        static let large:  CGFloat = 20
+        static let card:   CGFloat = 18
+        static let pill:   CGFloat = 28
+    }
+
+    // MARK: Font Sizes (using system fonts to stay Apple-native)
+    enum Font {
+        static let caption2 = SwiftUI.Font.system(size: 10, weight: .regular)
+        static let caption   = SwiftUI.Font.system(size: 11, weight: .regular)
+        static let footnote  = SwiftUI.Font.system(size: 12, weight: .regular)
+        static let subhead   = SwiftUI.Font.system(size: 13, weight: .regular)
+        static let body      = SwiftUI.Font.system(size: 15, weight: .regular)
+        static let callout   = SwiftUI.Font.system(size: 16, weight: .regular)
+        static let title3    = SwiftUI.Font.system(size: 20, weight: .semibold)
+        static let title2    = SwiftUI.Font.system(size: 22, weight: .bold)
+        static let title     = SwiftUI.Font.system(size: 28, weight: .bold)
+        static let largeTitle = SwiftUI.Font.system(size: 34, weight: .bold)
+    }
+}
+
+// MARK: - Reusable Card Modifier
+struct CardStyle: ViewModifier {
+    var padding: CGFloat = 16
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background(AppTheme.Colors.surface)
+            .cornerRadius(AppTheme.Radius.card)
+    }
+}
+
+extension View {
+    func cardStyle(padding: CGFloat = 16) -> some View {
+        modifier(CardStyle(padding: padding))
+    }
+}
+
+// MARK: - Section Label
+struct SectionLabel: View {
+    let text: String
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .bold))
+            .foregroundColor(AppTheme.Colors.primary)
+            .kerning(1.2)
+    }
+}

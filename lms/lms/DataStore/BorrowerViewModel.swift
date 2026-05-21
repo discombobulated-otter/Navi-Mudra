@@ -97,6 +97,20 @@ public final class BorrowerViewModel {
         return application
     }
     
+    public func createNewLoanApplication(
+        loanType: LoanType,
+        amount: Double,
+        duration: Int,
+        interestRate: Double
+    ) throws -> LoanApplication {
+        guard let product = dataStore.products.first(where: { $0.loanType == loanType }) else {
+            throw BorrowerError.cannotApplyForLoan
+        }
+        var app = try createNewLoanApplication(productId: product.id, requestedAmount: amount, tenureMonths: duration)
+        app.interestRate = interestRate
+        return app
+    }
+    
     public func saveDraftApplication(_ application: LoanApplication) async throws {
         var appToSave = application
         appToSave.status = .draft

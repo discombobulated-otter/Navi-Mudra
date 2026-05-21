@@ -1,0 +1,379 @@
+// HistoryView.swift
+// lms
+//
+// History tab — Payment history and Loan history segments.
+// Reads from BorrowerSession exclusively — no local data or hardcoded values.
+// Covers: completed EMIs, overdue EMIs, active + closed loans.
+
+import SwiftUI
+
+struct HistoryView: View {
+
+    var viewModel: BorrowerViewModel
+    @State private var selectedSegment: HistorySegment = .payment
+
+    enum HistorySegment: String, CaseIterable {
+        case payment = "Payments"
+        case loan    = "Loans"
+    }
+
+    // All paid/overdue EMIs sorted by paid date descending
+    private var allEMIHistory: [(emi: EMIEntry, loan: ActiveLoan, application: LoanApplication?)] {
+        let allLoans = viewModel.session.activeLoans
+        return allLoans.flatMap { loan -> [(emi: EMIEntry, loan: ActiveLoan, application: LoanApplication?)] in
+            let app = viewModel.session.applications.first { $0.id == loan.applicationId }
+            return loan.emiSchedule
+                .filter { $0.status == .paid || $0.status == .overdue }
+                .sorted { ($0.paidDate ?? $0.dueDate) > ($1.paidDate ?? $1.dueDate) }
+                .map { (emi: $0, loan: loan, application: app) }
+        }
+    }
+
+    // All applications that are disbursed/active/approved/closed + active loans
+    private var loanHistory: [(application: LoanApplication, activeLoan: ActiveLoan?)] {
+        let relevantStatuses: Set<ApplicationStatus> = [.disbursed, .active, .approved, .closed, .rejected]
+        return viewModel.session.applications
+            .filter { relevantStatuses.contains($0.status) }
+            .sorted { $0.applicationDate > $1.applicationDate }
+            .map { app in
+                let loan = viewModel.session.activeLoans
+                    .first { $0.applicationId == app.id }
+                return (application: app, activeLoan: loan)
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                // ── Segment control
+                Picker("", selection: $selectedSegment) {
+                    ForEach(HistorySegment.allCases, id: \.self) { seg in
+                        Text(seg.rawValue).tag(seg)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+
+                // ── Content
+                ScrollView {
+                    VStack(spacing: 10) {
+                        switch selectedSegment {
+                        case .payment:
+                            PaymentHistorySection(items: allEMIHistory)
+                        case .loan:
+                            LoanHistorySection(items: loanHistory)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 32)
+                }
+            }
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("History")
+            .navigationBarTitleDisplayMode(.large)
+        }
+    }
+}
+
+// MARK: - Payment History Section
+private struct PaymentHistorySection: View {
+    let items: [(emi: EMIEntry, loan: ActiveLoan, application: LoanApplication?)]
+
+    var body: some View {
+        if items.isEmpty {
+            EmptyHistoryView(
+                icon: "indianrupeesign.circle",
+                title: "No payments yet",
+                subtitle: "Your EMI payment history will appear here."
+            )
+        } else {
+            // Summary row
+            let totalPaid = items.filter { $0.emi.status == .paid }.reduce(0.0) { $0 + $1.emi.amount }
+            HistorySummaryRow(
+                label: "Total Paid",
+                value: "₹\(Int(totalPaid).formatted())",
+                count: items.filter { $0.emi.status == .paid }.count,
+                unit: "EMI"
+            )
+
+            ForEach(items, id: \.emi.id) { item in
+                PaymentRow(emi: item.emi, application: item.application)
+            }
+        }
+    }
+}
+
+private struct PaymentRow: View {
+    let emi: EMIEntry
+    let application: LoanApplication?
+
+    private var loanTypeName: String {
+        (application?.loanType.rawValue.capitalized ?? "Loan") + " EMI"
+    }
+
+    private var monthLabel: String {
+        let f = DateFormatter(); f.dateFormat = "MMMM yyyy"
+        return f.string(from: emi.dueDate)
+    }
+
+    private var paidLabel: String {
+        guard let d = emi.paidDate else { return emi.status == .overdue ? "Overdue" : "—" }
+        let f = DateFormatter(); f.dateFormat = "MMM d, yyyy"
+        return "Paid on \(f.string(from: d))"
+    }
+
+    private var displayAmount: Double {
+        emi.amount + emi.lateFee
+    }
+
+    private var isOverdue: Bool { emi.status == .overdue }
+
+    var body: some View {
+        HStack {
+            // Status icon
+            ZStack {
+                Circle()
+                    .fill(isOverdue ? AppTheme.Colors.warningLight : AppTheme.Colors.successLight)
+                    .frame(width: 36, height: 36)
+                Image(systemName: isOverdue ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundColor(isOverdue ? AppTheme.Colors.warning : AppTheme.Colors.success)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(loanTypeName) #\(emi.emiNumber) · \(monthLabel)")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(paidLabel)
+                    .font(.system(size: 11))
+                    .foregroundColor(isOverdue ? AppTheme.Colors.warning : AppTheme.Colors.textSecondary)
+                if emi.lateFee > 0 {
+                    Text("Penalty: ₹\(Int(emi.lateFee).formatted())")
+                        .font(.system(size: 10))
+                        .foregroundColor(AppTheme.Colors.danger)
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("₹\(Int(displayAmount).formatted())")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.success)
+                // Principal / Interest breakdown
+                Text("P: ₹\(Int(emi.principalAmount).formatted())")
+                    .font(.system(size: 10))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+        }
+        .cardStyle()
+    }
+}
+
+// MARK: - Loan History Section
+private struct LoanHistorySection: View {
+    let items: [(application: LoanApplication, activeLoan: ActiveLoan?)]
+
+    var body: some View {
+        if items.isEmpty {
+            EmptyHistoryView(
+                icon: "doc.text",
+                title: "No loans yet",
+                subtitle: "Your loan applications and history will appear here."
+            )
+        } else {
+            HistorySummaryRow(
+                label: "Total Borrowed",
+                value: "₹\(Int(items.reduce(0.0) { $0 + $1.application.requestedAmount }).formatted())",
+                count: items.count,
+                unit: "Loan"
+            )
+
+            ForEach(items, id: \.application.id) { item in
+                LoanRow(application: item.application, activeLoan: item.activeLoan)
+            }
+        }
+    }
+}
+
+private struct LoanRow: View {
+    let application: LoanApplication
+    let activeLoan: ActiveLoan?
+
+    private var disbursedDate: String {
+        guard let d = application.disbursementDate else { return "—" }
+        let f = DateFormatter(); f.dateFormat = "MMM yyyy"
+        return f.string(from: d)
+    }
+
+    private var closedDate: String {
+        guard let d = activeLoan?.actualClosureDate else { return "—" }
+        let f = DateFormatter(); f.dateFormat = "MMM yyyy"
+        return f.string(from: d)
+    }
+
+    private var statusColor: Color {
+        switch application.status {
+        case .disbursed, .active: return AppTheme.Colors.success
+        case .approved:           return AppTheme.Colors.primary
+        case .rejected:           return AppTheme.Colors.danger
+        case .closed:             return AppTheme.Colors.textSecondary
+        default:                  return AppTheme.Colors.warning
+        }
+    }
+
+    private var statusLabel: String {
+        if activeLoan?.loanStatus == .closed { return "Closed" }
+        return application.status.rawValue.capitalized
+    }
+
+    private var emiProgress: String? {
+        guard let loan = activeLoan, loan.loanStatus == .active else { return nil }
+        return "\(loan.totalEMIsPaid)/\(loan.emiSchedule.count) EMIs paid"
+    }
+
+    var body: some View {
+        HStack {
+            // Loan type icon
+            ZStack {
+                Circle()
+                    .fill(AppTheme.Colors.primaryLight)
+                    .frame(width: 40, height: 40)
+                Image(systemName: loanTypeIcon(application.loanType))
+                    .font(.system(size: 16))
+                    .foregroundColor(AppTheme.Colors.primary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("\(application.loanType.rawValue.capitalized) Loan")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                    // Status badge
+                    Text(statusLabel)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(statusColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(statusColor.opacity(0.12))
+                        .cornerRadius(6)
+                }
+                Text("#LMS-\(application.id.uuidString.prefix(8).uppercased())")
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                if let progress = emiProgress {
+                    Text(progress)
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.primary)
+                }
+                if activeLoan?.loanStatus == .closed {
+                    Text("Closed \(closedDate)")
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("₹\(Int(application.requestedAmount).formatted())")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(disbursedDate)
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(String(format: "%.1f%% p.a.", application.interestRate ?? 11.5))
+                    .font(.system(size: 10))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+        }
+        .cardStyle()
+    }
+
+    private func loanTypeIcon(_ type: LoanType) -> String {
+        switch type {
+        case .home:      return "house.fill"
+        case .personal:  return "person.fill"
+        case .vehicle:   return "car.fill"
+        case .education: return "graduationcap.fill"
+        case .business:  return "briefcase.fill"
+        default:         return "indianrupeesign.circle"
+        }
+    }
+}
+
+// MARK: - Summary Row
+private struct HistorySummaryRow: View {
+    let label: String
+    let value: String
+    let count: Int
+    let unit: String
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(value)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+            }
+            Spacer()
+            Text("\(count) \(unit)\(count == 1 ? "" : "s")")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(AppTheme.Colors.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(AppTheme.Colors.primaryLight)
+                .cornerRadius(AppTheme.Radius.pill)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// MARK: - Empty State
+private struct EmptyHistoryView: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Spacer(minLength: 80)
+            Image(systemName: icon)
+                .font(.system(size: 40))
+                .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(AppTheme.Colors.textPrimary)
+            Text(subtitle)
+                .font(.system(size: 13))
+                .foregroundColor(AppTheme.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+            Spacer(minLength: 80)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Previews
+#Preview("Empty — New User") {
+    HistoryView(viewModel: .previewNewUser)
+}
+
+#Preview("Active Loan — Payments") {
+    HistoryView(viewModel: .previewActiveLoanUser)
+}
+
+#Preview("Multiple Loans — Full History") {
+    HistoryView(viewModel: .previewMultiLoan)
+}
+
+#Preview("Loan Tab — Active Loan") {
+    var vm = BorrowerViewModel.previewActiveLoanUser
+    return HistoryView(viewModel: vm)
+        .onAppear { }
+}
