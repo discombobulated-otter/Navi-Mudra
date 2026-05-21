@@ -9,6 +9,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   JWT_ACCESS_SECRET: z.string().min(1),
   JWT_REFRESH_SECRET: z.string().min(1),
+  JWT_REFRESH_EXPIRES_IN: z.string().default('3d'),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   EMAIL_USER: z.string().min(1),
   EMAIL_PASS: z.string().min(1),
