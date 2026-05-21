@@ -1,0 +1,497 @@
+//
+//  IndividualLoanDetailedView.swift
+//  lms
+//
+//  Created by Sumit Kumar on 21/05/26.
+//
+
+import SwiftUI
+
+struct IndividualLoanDetailedView: View {
+    let loanId: UUID
+    var viewModel: BorrowerViewModel
+    
+    @Environment(\.dismiss) private var dismiss
+    @State private var copiedToClipboard = false
+    @State private var payingEmiNumber: Int? = nil
+
+    private var loan: ActiveLoan? {
+        viewModel.session.activeLoans.first { $0.id == loanId }
+    }
+
+    private var application: LoanApplication? {
+        guard let l = loan else { return nil }
+        return viewModel.session.applications.first { $0.id == l.applicationId }
+    }
+
+    private var loanTypeName: String {
+        guard let app = application else { return "Active Loan" }
+        return (app.loanType.rawValue.capitalized) + " Loan"
+    }
+
+    private var progressFraction: Double {
+        guard let l = loan, l.emiSchedule.count > 0 else { return 0 }
+        return Double(l.totalEMIsPaid) / Double(l.emiSchedule.count)
+    }
+
+    var body: some View {
+        Group {
+            if let loan = loan {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        
+                        // ── Loan Header Card
+                        headerCard(loan: loan)
+
+                        // ── Financial Parameters Grid
+                        financialMetricsGrid(loan: loan)
+
+                        // ── Repayment Progress Card
+                        repaymentProgressCard(loan: loan)
+
+                        // ── EMI Timeline List
+                        timelineSection(loan: loan)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 40)
+                }
+                .background(AppTheme.Colors.background.ignoresSafeArea())
+            } else {
+                VStack(spacing: 14) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.system(size: 44))
+                        .foregroundColor(AppTheme.Colors.danger)
+                    Text("Loan details not found")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(AppTheme.Colors.background.ignoresSafeArea())
+            }
+        }
+        .navigationTitle("Loan Details")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Header Card
+    @ViewBuilder
+    private func headerCard(loan: ActiveLoan) -> some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(AppTheme.Colors.primaryLight)
+                        .frame(width: 46, height: 46)
+                    Image(systemName: iconForType(application?.loanType))
+                        .font(.system(size: 20))
+                        .foregroundColor(AppTheme.Colors.primary)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(loanTypeName)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                    Text("Disbursed on \(formatDate(loan.disbursedDate, format: "MMMM d, yyyy"))")
+                        .font(.system(size: 12))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+                Spacer()
+                statusBadge(status: loan.loanStatus)
+            }
+
+            Divider()
+
+            // Loan ID Row with Copy action
+            HStack {
+                Text("LOAN ID:")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .kerning(0.5)
+                
+                Text(loan.id.uuidString)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                
+                Spacer()
+                
+                Button {
+                    UIPasteboard.general.string = loan.id.uuidString
+                    withAnimation(.spring()) {
+                        copiedToClipboard = true
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                        withAnimation {
+                            copiedToClipboard = false
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: copiedToClipboard ? "checkmark.circle.fill" : "doc.on.doc")
+                            .font(.system(size: 11))
+                        if copiedToClipboard {
+                            Text("Copied")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                    }
+                    .foregroundColor(copiedToClipboard ? AppTheme.Colors.success : AppTheme.Colors.primary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        (copiedToClipboard ? AppTheme.Colors.successLight : AppTheme.Colors.primaryLight)
+                    )
+                    .cornerRadius(8)
+                }
+            }
+        }
+        .padding(16)
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+    }
+
+    // MARK: - Financial Metrics Grid
+    @ViewBuilder
+    private func financialMetricsGrid(loan: ActiveLoan) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 0) {
+                metricGridCell(label: "DISBURSED AMOUNT", value: "₹\(Int(loan.disbursedAmount).formatted())")
+                verticalDivider
+                metricGridCell(label: "CURRENT OUTSTANDING", value: "₹\(Int(loan.totalOutstandingAmount).formatted())")
+            }
+            Divider()
+            HStack(spacing: 0) {
+                metricGridCell(label: "INTEREST RATE", value: String(format: "%.1f%% p.a.", application?.interestRate ?? 8.5))
+                verticalDivider
+                metricGridCell(label: "LOAN TENURE", value: "\(application?.tenureMonths ?? loan.emiSchedule.count) Months")
+            }
+            Divider()
+            HStack(spacing: 0) {
+                metricGridCell(label: "MONTHLY EMI", value: "₹\(Int(application?.emiAmount ?? (loan.emiSchedule.first?.amount ?? 0)).formatted())")
+                verticalDivider
+                metricGridCell(label: "TOTAL REPAID", value: "₹\(Int(loan.totalRepaidAmount).formatted())", valueColor: AppTheme.Colors.success)
+            }
+        }
+        .padding(16)
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+    }
+
+    // MARK: - Repayment Progress Card
+    @ViewBuilder
+    private func repaymentProgressCard(loan: ActiveLoan) -> some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("REPAYMENT PROGRESS")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .kerning(0.5)
+                Spacer()
+                Text(String(format: "%.0f%% Paid", progressFraction * 100))
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.primary)
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(AppTheme.Colors.background)
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(
+                            LinearGradient(
+                                colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: geo.size.width * CGFloat(progressFraction))
+                }
+            }
+            .frame(height: 10)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("EMIs PAID")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    Text("\(loan.totalEMIsPaid) EMIs")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("EMIs REMAINING")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    Text("\(loan.totalEMIsPending) EMIs")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                }
+            }
+        }
+        .padding(16)
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+    }
+
+    // MARK: - Timeline Section
+    @ViewBuilder
+    private func timelineSection(loan: ActiveLoan) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Repayment Timeline")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(AppTheme.Colors.textPrimary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                ForEach(Array(loan.emiSchedule.enumerated()), id: \.element.id) { index, emi in
+                    timelineRow(emi: emi, isLast: index == loan.emiSchedule.count - 1)
+                }
+            }
+            .padding(.vertical, 8)
+            .background(AppTheme.Colors.surface)
+            .cornerRadius(AppTheme.Radius.card)
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    // MARK: - Timeline Row
+    @ViewBuilder
+    private func timelineRow(emi: EMIEntry, isLast: Bool) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            
+            // Left node and line container
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(emiColor(for: emi))
+                    .frame(width: 24, height: 24)
+                    .overlay {
+                        Image(systemName: emiIcon(for: emi))
+                            .font(.system(size: 10, weight: .black))
+                            .foregroundColor(.white)
+                    }
+
+                if !isLast {
+                    Rectangle()
+                        .fill(Color.gray.opacity(0.18))
+                        .frame(width: 2)
+                        .frame(minHeight: 44)
+                }
+            }
+
+            // Right content
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("EMI #\(emi.emiNumber)")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        
+                        Group {
+                            switch emi.status {
+                            case .paid:
+                                if let paidDate = emi.paidDate {
+                                    Text("Paid on \(formatDate(paidDate))")
+                                } else {
+                                    Text("Paid")
+                                }
+                            case .overdue:
+                                Text("Overdue since \(formatDate(emi.dueDate))")
+                            default:
+                                Text("Due on \(formatDate(emi.dueDate))")
+                            }
+                        }
+                        .font(.system(size: 11))
+                        .foregroundColor(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.textSecondary)
+                    }
+
+                    Spacer()
+
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text("₹\(Int(emi.amount).formatted())")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        
+                        if emi.lateFee > 0 {
+                            Text("+₹\(Int(emi.lateFee)) Late Fee")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(AppTheme.Colors.danger)
+                        }
+                    }
+                    
+                    // Inline pay button if actionable
+                    if shouldShowPayButton(emi) {
+                        Button {
+                            payEMI(emi)
+                        } label: {
+                            if payingEmiNumber == emi.emiNumber {
+                                ProgressView()
+                                    .scaleEffect(0.7)
+                                    .frame(width: 64, height: 28)
+                            } else {
+                                Text("Pay")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .frame(width: 64, height: 28)
+                                    .background(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                                    .cornerRadius(14)
+                            }
+                        }
+                        .disabled(payingEmiNumber != nil)
+                        .padding(.leading, 8)
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Text("Principal: ₹\(Int(emi.principalAmount).formatted()) · Interest: ₹\(Int(emi.interestAmount).formatted())")
+                    .font(.system(size: 10))
+                    .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.85))
+                    .padding(.bottom, 12)
+            }
+            .padding(.top, 2)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    // MARK: - Helpers
+    private var verticalDivider: some View {
+        Rectangle()
+            .fill(Color.gray.opacity(0.15))
+            .frame(width: 1, height: 32)
+    }
+
+    private func metricGridCell(label: String, value: String, valueColor: Color = AppTheme.Colors.textPrimary) -> some View {
+        VStack(spacing: 3) {
+            Text(label)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(AppTheme.Colors.textSecondary)
+                .kerning(0.5)
+            Text(value)
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(valueColor)
+                .minimumScaleFactor(0.8)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func statusBadge(status: ActiveLoanStatus) -> some View {
+        let label: String
+        let color: Color
+        switch status {
+        case .active:
+            label = "Active"
+            color = AppTheme.Colors.success
+        case .closed:
+            label = "Closed"
+            color = AppTheme.Colors.textSecondary
+        case .prepaid:
+            label = "Prepaid"
+            color = AppTheme.Colors.primary
+        case .npa:
+            label = "NPA"
+            color = AppTheme.Colors.danger
+        }
+
+        return Text(label)
+            .font(.system(size: 11, weight: .bold))
+            .foregroundColor(color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(color.opacity(0.12))
+            .cornerRadius(12)
+    }
+
+    private func iconForType(_ type: LoanType?) -> String {
+        switch type {
+        case .home:      return "house.fill"
+        case .vehicle:   return "car.fill"
+        case .education: return "graduationcap.fill"
+        case .business:  return "briefcase.fill"
+        case .gold:      return "crown.fill"
+        default:         return "person.fill"
+        }
+    }
+
+    private func formatDate(_ date: Date, format: String = "MMM d, yyyy") -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+
+    private func emiColor(for emi: EMIEntry) -> Color {
+        switch emi.status {
+        case .paid:
+            return AppTheme.Colors.success
+        case .overdue:
+            return AppTheme.Colors.danger
+        default:
+            // Check if this is the next upcoming EMI
+            if let loan = loan, loan.nextDueEMI?.id == emi.id {
+                return AppTheme.Colors.primary
+            }
+            return Color.gray.opacity(0.35)
+        }
+    }
+
+    private func emiIcon(for emi: EMIEntry) -> String {
+        switch emi.status {
+        case .paid:
+            return "checkmark"
+        case .overdue:
+            return "exclamationmark"
+        default:
+            if let loan = loan, loan.nextDueEMI?.id == emi.id {
+                return "clock.fill"
+            }
+            return "calendar"
+        }
+    }
+
+    private func shouldShowPayButton(_ emi: EMIEntry) -> Bool {
+        guard emi.status != .paid else { return false }
+        // Only allow paying the next due/overdue EMI
+        guard let loan = loan else { return false }
+        return loan.nextDueEMI?.id == emi.id
+    }
+
+    private func payEMI(_ emi: EMIEntry) {
+        payingEmiNumber = emi.emiNumber
+        Task {
+            do {
+                try await viewModel.payEMI(loanId: loanId, emiNumber: emi.emiNumber, amount: emi.totalAmountDue)
+                withAnimation {
+                    payingEmiNumber = nil
+                }
+            } catch {
+                print("Failed to pay EMI: \(error.localizedDescription)")
+                withAnimation {
+                    payingEmiNumber = nil
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Previews
+#Preview("Active Loan Detailed") {
+    NavigationStack {
+        IndividualLoanDetailedView(
+            loanId: BorrowerViewModel.previewActiveLoanUser.session.activeLoans.first?.id ?? UUID(),
+            viewModel: .previewActiveLoanUser
+        )
+    }
+}
+
+#Preview("Multiple Loans - Detailed View") {
+    NavigationStack {
+        IndividualLoanDetailedView(
+            loanId: BorrowerViewModel.previewMultiLoan.session.activeLoans.first?.id ?? UUID(),
+            viewModel: .previewMultiLoan
+        )
+    }
+}
