@@ -10,7 +10,7 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
-    private let dataStore: BorrowerDataStore
+    public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
         self.dataStore = dataStore
