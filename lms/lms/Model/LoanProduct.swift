@@ -26,6 +26,8 @@ public struct LoanProduct: Codable, Identifiable {
 
     public let createdAt: Date
     public let updatedAt: Date
+    public var closureDate: Date?
+    public let isClosed: Bool
 
     // Nested for convenience after fetch — not stored in this table
     public var formTemplate: LoanFormTemplate?
