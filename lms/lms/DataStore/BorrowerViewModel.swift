@@ -1,0 +1,276 @@
+import Foundation
+import SwiftUI
+import Combine
+
+// MARK: - Observable Borrower ViewModel
+
+@Observable
+public final class BorrowerViewModel {
+    public var session: BorrowerSession
+    public var isLoading: Bool = false
+    public var error: BorrowerError?
+    
+    private let dataStore: BorrowerDataStore
+    
+    public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
+        self.dataStore = dataStore
+        let existingSession = try? dataStore.startSession(borrowerId: borrower.id, deviceId: "default-device-id")
+        self.session = existingSession ?? BorrowerSession(borrowerId: borrower.id, deviceId: "default-device-id")
+    }
+    
+    // MARK: - Onboarding Flow
+    
+    public func completeOnboarding() async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        // Validate KYC is complete
+        guard let kyc = session.kycProfile, kyc.isVerified else {
+            throw BorrowerError.kycNotComplete
+        }
+        
+        session.completeOnboarding()
+        try await saveSession()
+    }
+    
+    // MARK: - KYC Management
+    
+    public func uploadKYCDocument(documentType: String, documentUrl: URL) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        _ = try dataStore.addKYCDocument(borrowerId: session.borrowerId, documentType: documentType, documentUrl: documentUrl)
+        
+        // Refresh session
+        if let updatedSession = dataStore.currentSession {
+            self.session = updatedSession
+        }
+        
+        try await saveSession()
+    }
+    
+    public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        guard var kyc = session.kycProfile else {
+            throw BorrowerError.kycNotComplete
+        }
+        
+        guard let index = kyc.documents.firstIndex(where: { $0.id == documentId }) else {
+            throw BorrowerError.documentNotFound
+        }
+        
+        let doc = KYCDocument(kycProfileId: kyc.id, documentType: documentType, documentUrl: documentUrl)
+        kyc.documents[index] = doc
+        kyc.overallStatus = .submitted
+        kyc.updatedAt = Date()
+        
+        session.kycProfile = kyc
+        if let idx = dataStore.kycProfiles.firstIndex(where: { $0.id == kyc.id }) {
+            dataStore.kycProfiles[idx] = kyc
+        }
+        dataStore.syncSession()
+        
+        try await saveSession()
+    }
+    
+    // MARK: - Loan Application Flow
+    
+    public func createNewLoanApplication(
+        productId: UUID,
+        requestedAmount: Double,
+        tenureMonths: Int
+    ) throws -> LoanApplication {
+        guard session.canApplyForLoan else {
+            throw BorrowerError.cannotApplyForLoan
+        }
+        
+        let application = try dataStore.createLoanApplication(
+            borrowerId: session.borrowerId,
+            productId: productId,
+            requestedAmount: requestedAmount,
+            tenureMonths: tenureMonths
+        )
+        
+        session.applications = dataStore.applications.filter { $0.borrowerId == session.borrowerId }
+        return application
+    }
+    
+    public func saveDraftApplication(_ application: LoanApplication) async throws {
+        var appToSave = application
+        appToSave.status = .draft
+        
+        try dataStore.updateLoanApplication(appToSave)
+        
+        session.applications = dataStore.applications.filter { $0.borrowerId == session.borrowerId }
+        session.lastActivityAt = Date()
+        try await saveSession()
+    }
+    
+    public func submitLoanApplication(_ application: LoanApplication) async throws {
+        guard BorrowerFlowValidator.canSubmitApplication(application) else {
+            throw BorrowerError.applicationIncomplete
+        }
+        
+        var appToSubmit = application
+        appToSubmit.status = .submitted
+        appToSubmit.applicationDate = Date()
+        
+        try dataStore.updateLoanApplication(appToSubmit)
+        
+        session.applications = dataStore.applications.filter { $0.borrowerId == session.borrowerId }
+        session.lastActivityAt = Date()
+        try await saveSession()
+        
+        dataStore.addNotification(
+            recipientId: session.profile?.userId ?? session.borrowerId,
+            type: .loanUpdate,
+            title: "Application Submitted",
+            message: "Your \(application.loanType.rawValue) loan application has been submitted for review.",
+            metadata: ["applicationId": application.id.uuidString]
+        )
+        
+        session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
+    }
+    
+    public func addDocumentToApplication(_ document: LoanDocument, applicationId: UUID) async throws {
+        guard let index = session.applications.firstIndex(where: { $0.id == applicationId }) else {
+            throw BorrowerError.applicationNotFound
+        }
+        
+        var app = session.applications[index]
+        app.documents.append(document)
+        
+        try dataStore.updateLoanApplication(app)
+        session.applications[index] = app
+        session.lastActivityAt = Date()
+        try await saveSession()
+    }
+    
+    // MARK: - EMI Management
+    
+    public func payEMI(loanId: UUID, emiNumber: Int, amount: Double) async throws {
+        guard let loanIndex = session.activeLoans.firstIndex(where: { $0.id == loanId }) else {
+            throw BorrowerError.loanNotFound
+        }
+        
+        var loan = session.activeLoans[loanIndex]
+        guard let emiIndex = loan.emiSchedule.firstIndex(where: { $0.emiNumber == emiNumber }) else {
+            throw BorrowerError.emiNotFound
+        }
+        
+        let emi = loan.emiSchedule[emiIndex]
+        guard BorrowerFlowValidator.canPayEMI(emi) else {
+            throw BorrowerError.emiCannotBePaid
+        }
+        
+        loan.emiSchedule[emiIndex].status = .paid
+        loan.emiSchedule[emiIndex].paidDate = Date()
+        loan.emiSchedule[emiIndex].pendingAmount = 0
+        loan.totalRepaidAmount += amount
+        
+        if loan.totalEMIsPending == 0 {
+            loan.loanStatus = .closed
+            loan.actualClosureDate = Date()
+        }
+        
+        if let idx = dataStore.activeLoans.firstIndex(where: { $0.id == loanId }) {
+            dataStore.activeLoans[idx] = loan
+        }
+        session.activeLoans[loanIndex] = loan
+        session.lastActivityAt = Date()
+        try await saveSession()
+        
+        dataStore.addNotification(
+            recipientId: session.profile?.userId ?? session.borrowerId,
+            type: .emiReminder,
+            title: "EMI Payment Successful",
+            message: "Your EMI #\(emiNumber) of ₹\(Int(amount)) has been paid successfully.",
+            metadata: ["loanId": loanId.uuidString, "emiNumber": String(emiNumber)]
+        )
+        
+        session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
+    }
+    
+    public func getEMISchedule(loanId: UUID) -> [EMIEntry]? {
+        session.activeLoans.first(where: { $0.id == loanId })?.emiSchedule
+    }
+    
+    public func getNextDueEMI(loanId: UUID) -> EMIEntry? {
+        session.activeLoans.first(where: { $0.id == loanId })?.nextDueEMI
+    }
+    
+    // MARK: - Notification Management
+    
+    public func markNotificationAsRead(_ notificationId: UUID) async throws {
+        session.markNotificationRead(notificationId)
+        dataStore.syncSession()
+        try await saveSession()
+    }
+    
+    public func clearAllNotifications() {
+        session.notifications.removeAll()
+        dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
+    }
+    
+    // MARK: - Data Persistence
+    
+    private func saveSession() async throws {
+        try? await Task.sleep(nanoseconds: 100_000_000) // Simulate network delay
+    }
+}
+
+// MARK: - Error Handling
+
+public enum BorrowerError: LocalizedError {
+    case kycNotComplete
+    case cannotApplyForLoan
+    case applicationIncomplete
+    case applicationNotFound
+    case documentNotFound
+    case loanNotFound
+    case emiNotFound
+    case emiCannotBePaid
+    case networkError
+    case unknownError
+    
+    public var errorDescription: String? {
+        switch self {
+        case .kycNotComplete:
+            return "KYC verification is not complete. Please complete your KYC first."
+        case .cannotApplyForLoan:
+            return "You cannot apply for a loan at this time. Please complete onboarding and KYC."
+        case .applicationIncomplete:
+            return "Please fill all required fields and attach necessary documents."
+        case .applicationNotFound:
+            return "The application could not be found."
+        case .documentNotFound:
+            return "The document could not be found."
+        case .loanNotFound:
+            return "The loan record could not be found."
+        case .emiNotFound:
+            return "The EMI record could not be found."
+        case .emiCannotBePaid:
+            return "This EMI cannot be paid at this time."
+        case .networkError:
+            return "A network error occurred. Please try again."
+        case .unknownError:
+            return "An unknown error occurred."
+        }
+    }
+}
+
+// MARK: - Sample Usage
+
+extension BorrowerViewModel {
+    public static func createSampleBorrower(dataStore: BorrowerDataStore) -> BorrowerViewModel {
+        let profile = BorrowerProfile(
+            userId: UUID(),
+            firstName: "Rajesh",
+            lastName: "Kumar"
+        )
+        _ = dataStore.createBorrowerProfile(userId: profile.userId, firstName: profile.firstName, lastName: profile.lastName)
+        return BorrowerViewModel(borrower: profile, dataStore: dataStore)
+    }
+}
