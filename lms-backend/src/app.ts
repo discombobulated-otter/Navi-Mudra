@@ -39,10 +39,6 @@ app.use(
   })
 );
 
-// Body Parsing
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
-
 // Rate Limiting
 app.use('/api', apiLimiter);
 

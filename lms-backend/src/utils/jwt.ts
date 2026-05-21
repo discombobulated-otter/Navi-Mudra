@@ -3,6 +3,10 @@ import { env } from '../config/env';
 
 export interface JwtPayload {
   userId: string;
+  role: 'borrower' | 'officer' | 'manager' | 'admin';
+  image: string | null;
+  name: string | null;
+  email: string;
 }
 
 export const generateAccessToken = (payload: JwtPayload): string => {
