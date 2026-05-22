@@ -40,7 +40,7 @@ app.use(
 );
 
 // Rate Limiting
-app.use('/api', apiLimiter);
+// app.use('/api', apiLimiter);
 
 // Root Route
 app.get('/', (req: Request, res: Response) => {
