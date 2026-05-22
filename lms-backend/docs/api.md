@@ -21,7 +21,7 @@ Authorization: Bearer <access_token>
 ## 📋 Endpoints
 
 ### 1️⃣ Borrower Registration (OTP Generation)
-- **URL**: `/auth/borrower/register`
+- **URL**: `/borrower/register`
 - **Method**: `POST`
 - **Body**:
   ```json
@@ -47,7 +47,7 @@ Authorization: Bearer <access_token>
 - **Error Responses**: `400` (validation), `409` (user already exists).
 
 ### 2️⃣ Verify Registration OTP & Create Account
-- **URL**: `/auth/borrower/verify-otp`
+- **URL**: `/borrower/verify-otp`
 - **Method**: `POST`
 - **Body**:
   ```json
@@ -75,7 +75,7 @@ Authorization: Bearer <access_token>
 - **Errors**: `400` (invalid/expired OTP).
 
 ### 3️⃣ Borrower Login
-- **URL**: `/auth/borrower/login`
+- **URL**: `/borrower/login`
 - **Method**: `POST`
 - **Body**:
   ```json
@@ -85,14 +85,14 @@ Authorization: Bearer <access_token>
 - **Errors**: `401` (invalid credentials).
 
 ### 4️⃣ Employee Login
-- **URL**: `/auth/employee/login`
+- **URL**: `/employee/login`
 - **Method**: `POST`
 - **Body**: Same as borrower login.
 - **Success Response** (`200`): Returns employee user payload with role (`officer`,`manager`,`admin`).
 - **Errors**: `401`.
 
 ### 5️⃣ Refresh Token
-- **URL**: `/auth/auth/refresh`
+- **URL**: `/auth/refresh`
 - **Method**: `POST`
 - **Body**:
   ```json
@@ -105,7 +105,7 @@ Authorization: Bearer <access_token>
 - **Errors**: `401` (invalid/expired refresh token).
 
 ### 6️⃣ Logout
-- **URL**: `/auth/auth/logout`
+- **URL**: `/auth/logout`
 - **Method**: `POST`
 - **Headers**: `Authorization: Bearer <access_token>`
 - **Description**: No server‑side state is stored; the client should discard the tokens.
