@@ -9,13 +9,23 @@ struct KYCFormView: View {
     var viewModel: BorrowerViewModel
 
     // Form inputs
-    @State private var occupation:   String = ""
-    @State private var companyName:  String = ""
-    @State private var pincode:      String = ""
-    @State private var addressLine1: String = ""
-    @State private var addressLine2: String = ""
-    @State private var city:         String = ""
-    @State private var state:        String = ""
+    @State private var occupation: String = ""
+    @State private var companyName: String = ""
+
+    // Permanent Address
+    @State private var permanentAddressLine1: String = ""
+    @State private var permanentAddressLine2: String = ""
+    @State private var permanentCity:         String = ""
+    @State private var permanentState:        String = ""
+    @State private var permanentPincode:      String = ""
+
+    // Current Address
+    @State private var currentAddressLine1:   String = ""
+    @State private var currentAddressLine2:   String = ""
+    @State private var currentCity:           String = ""
+    @State private var currentState:          String = ""
+    @State private var currentPincode:        String = ""
+    @State private var isCurrentSameAsPermanent: Bool = false
 
     // PhotosPicker items
     @State private var aadhaarFrontItem: PhotosPickerItem? = nil
@@ -61,10 +71,23 @@ struct KYCFormView: View {
     // MARK: - Validation
     private var isFormValid: Bool {
         let validOccupation = !occupation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let validPincode    = pincode.count == 6 && Int(pincode) != nil
-        let validAddress    = !addressLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                              !city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                              !state.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        
+        // Validate permanent address
+        let validPermanentPincode = permanentPincode.count == 6 && Int(permanentPincode) != nil
+        let validPermanentAddress = !permanentAddressLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                                    !permanentCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                                    !permanentState.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        // Validate current address
+        let currentLine1 = isCurrentSameAsPermanent ? permanentAddressLine1 : currentAddressLine1
+        let currentCityVal = isCurrentSameAsPermanent ? permanentCity : currentCity
+        let currentStateVal = isCurrentSameAsPermanent ? permanentState : currentState
+        let currentPincodeVal = isCurrentSameAsPermanent ? permanentPincode : currentPincode
+
+        let validCurrentPincode = currentPincodeVal.count == 6 && Int(currentPincodeVal) != nil
+        let validCurrentAddress = !currentLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                                  !currentCityVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                                  !currentStateVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         let hasAadhaarFront = isAadhaarFrontUploaded ||
             (viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Front" } == true && !aadhaarNeedsReupload)
@@ -72,10 +95,11 @@ struct KYCFormView: View {
             (viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Back"  } == true && !aadhaarNeedsReupload)
         let hasPan          = isPanUploaded ||
             (viewModel.session.kycProfile?.documents.contains { $0.documentType == "PAN Card" } == true && !panNeedsReupload)
-        let hasSelfie       = isSelfieUploaded    || viewModel.session.profile?.userPhotoUrl != nil
-        let hasSignature    = isSignatureUploaded || viewModel.session.profile?.digitalSignatureUrl != nil
+        let hasSelfie       = isSelfieUploaded
+        let hasSignature    = isSignatureUploaded
 
-        return validOccupation && validPincode && validAddress &&
+        return validOccupation && validPermanentPincode && validPermanentAddress &&
+               validCurrentPincode && validCurrentAddress &&
                hasAadhaarFront && hasAadhaarBack && hasPan && hasSelfie && hasSignature
     }
 
@@ -104,20 +128,85 @@ struct KYCFormView: View {
 
                     // ── Permanent Address
                     Section(header: Text("Permanent Address")) {
-                        TextField("Address Line 1", text: $addressLine1)
-                        TextField("Address Line 2 (Optional)", text: $addressLine2)
-                        TextField("City", text: $city)
-                        TextField("State", text: $state)
+                        TextField("Address Line 1", text: $permanentAddressLine1)
+                        TextField("Address Line 2 (Optional)", text: $permanentAddressLine2)
+                        TextField("City", text: $permanentCity)
+                        TextField("State", text: $permanentState)
                         HStack {
                             Text("PIN Code")
                             Spacer()
-                            TextField("6-digit PIN code", text: $pincode)
+                            TextField("6-digit PIN code", text: $permanentPincode)
                                 .keyboardType(.numberPad)
                                 .multilineTextAlignment(.trailing)
-                                .onChange(of: pincode) { _, newValue in
+                                .onChange(of: permanentPincode) { _, newValue in
                                     let filtered = newValue.filter { $0.isNumber }
-                                    pincode = String(filtered.prefix(6))
+                                    permanentPincode = String(filtered.prefix(6))
                                 }
+                        }
+                    }
+
+                    // ── Current Address
+                    Section(header: Text("Current Address")) {
+                        Toggle("Same as Permanent Address", isOn: $isCurrentSameAsPermanent)
+                            .onChange(of: isCurrentSameAsPermanent) { _, newValue in
+                                if newValue {
+                                    currentAddressLine1 = permanentAddressLine1
+                                    currentAddressLine2 = permanentAddressLine2
+                                    currentCity         = permanentCity
+                                    currentState        = permanentState
+                                    currentPincode      = permanentPincode
+                                }
+                            }
+                        
+                        if !isCurrentSameAsPermanent {
+                            TextField("Address Line 1", text: $currentAddressLine1)
+                            TextField("Address Line 2 (Optional)", text: $currentAddressLine2)
+                            TextField("City", text: $currentCity)
+                            TextField("State", text: $currentState)
+                            HStack {
+                                Text("PIN Code")
+                                Spacer()
+                                TextField("6-digit PIN code", text: $currentPincode)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .onChange(of: currentPincode) { _, newValue in
+                                        let filtered = newValue.filter { $0.isNumber }
+                                        currentPincode = String(filtered.prefix(6))
+                                    }
+                            }
+                        } else {
+                            HStack {
+                                Text("Address Line 1")
+                                Spacer()
+                                Text(permanentAddressLine1.isEmpty ? "—" : permanentAddressLine1)
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                            }
+                            if !permanentAddressLine2.isEmpty {
+                                HStack {
+                                    Text("Address Line 2")
+                                    Spacer()
+                                    Text(permanentAddressLine2)
+                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                }
+                            }
+                            HStack {
+                                Text("City")
+                                Spacer()
+                                Text(permanentCity.isEmpty ? "—" : permanentCity)
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                            }
+                            HStack {
+                                Text("State")
+                                Spacer()
+                                Text(permanentState.isEmpty ? "—" : permanentState)
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                            }
+                            HStack {
+                                Text("PIN Code")
+                                Spacer()
+                                Text(permanentPincode.isEmpty ? "—" : permanentPincode)
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                            }
                         }
                     }
 
@@ -199,12 +288,20 @@ struct KYCFormView: View {
                 }
                 .navigationTitle("KYC Verification")
                 .navigationBarTitleDisplayMode(.inline)
-            }
-        }
-        .toolbar {
-            if !showSuccessScreen {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                .onChange(of: permanentAddressLine1) { _, newValue in
+                    if isCurrentSameAsPermanent { currentAddressLine1 = newValue }
+                }
+                .onChange(of: permanentAddressLine2) { _, newValue in
+                    if isCurrentSameAsPermanent { currentAddressLine2 = newValue }
+                }
+                .onChange(of: permanentCity) { _, newValue in
+                    if isCurrentSameAsPermanent { currentCity = newValue }
+                }
+                .onChange(of: permanentState) { _, newValue in
+                    if isCurrentSameAsPermanent { currentState = newValue }
+                }
+                .onChange(of: permanentPincode) { _, newValue in
+                    if isCurrentSameAsPermanent { currentPincode = newValue }
                 }
             }
         }
@@ -354,19 +451,37 @@ struct KYCFormView: View {
         if let profile = viewModel.session.profile {
             occupation   = profile.occupation   ?? ""
             companyName  = profile.companyName  ?? ""
-            pincode      = profile.pincode      ?? ""
-            addressLine1 = profile.addressLine1 ?? ""
-            addressLine2 = profile.addressLine2 ?? ""
-            city         = profile.city         ?? ""
-            state        = profile.state        ?? ""
+            
+            permanentAddressLine1 = profile.permanentAddressLine1 ?? ""
+            permanentAddressLine2 = profile.permanentAddressLine2 ?? ""
+            permanentCity         = profile.permanentCity         ?? ""
+            permanentState        = profile.permanentState        ?? ""
+            permanentPincode      = profile.permanentPincode      ?? ""
+            
+            currentAddressLine1   = profile.currentAddressLine1   ?? ""
+            currentAddressLine2   = profile.currentAddressLine2   ?? ""
+            currentCity           = profile.currentCity           ?? ""
+            currentState          = profile.currentState          ?? ""
+            currentPincode        = profile.currentPincode        ?? ""
+            
+            // Check if current matches permanent to initialize the toggle
+            if !permanentAddressLine1.isEmpty &&
+               permanentAddressLine1 == currentAddressLine1 &&
+               permanentAddressLine2 == currentAddressLine2 &&
+               permanentCity == currentCity &&
+               permanentState == currentState &&
+               permanentPincode == currentPincode {
+                isCurrentSameAsPermanent = true
+            }
         }
         if let docs = viewModel.session.kycProfile?.documents {
             isAadhaarFrontUploaded = docs.contains { $0.documentType == "Aadhaar Card Front" } && !aadhaarNeedsReupload
             isAadhaarBackUploaded  = docs.contains { $0.documentType == "Aadhaar Card Back"  } && !aadhaarNeedsReupload
             isPanUploaded          = docs.contains { $0.documentType == "PAN Card"            } && !panNeedsReupload
         }
-        if viewModel.session.profile?.userPhotoUrl != nil        { isSelfieUploaded    = true }
-        if viewModel.session.profile?.digitalSignatureUrl != nil  { isSignatureUploaded = true }
+        // Biometrics start as Not Uploaded initially (false)
+        isSelfieUploaded = false
+        isSignatureUploaded = false
     }
 
     // MARK: - Submit
@@ -381,13 +496,29 @@ struct KYCFormView: View {
                     firstName: viewModel.session.profile?.firstName ?? "User",
                     lastName:  viewModel.session.profile?.lastName  ?? ""
                 )
-                profile.occupation          = occupation
-                profile.companyName         = companyName.isEmpty ? nil : companyName
-                profile.addressLine1        = addressLine1
-                profile.addressLine2        = addressLine2.isEmpty ? nil : addressLine2
-                profile.city                = city
-                profile.state               = state
-                profile.pincode             = pincode
+                profile.occupation            = occupation
+                profile.companyName           = companyName.isEmpty ? nil : companyName
+                
+                profile.permanentAddressLine1 = permanentAddressLine1
+                profile.permanentAddressLine2 = permanentAddressLine2.isEmpty ? nil : permanentAddressLine2
+                profile.permanentCity         = permanentCity
+                profile.permanentState        = permanentState
+                profile.permanentPincode      = permanentPincode
+                profile.permanentCountry      = "India"
+                
+                let line1 = isCurrentSameAsPermanent ? permanentAddressLine1 : currentAddressLine1
+                let line2 = isCurrentSameAsPermanent ? permanentAddressLine2 : currentAddressLine2
+                let cityVal = isCurrentSameAsPermanent ? permanentCity : currentCity
+                let stateVal = isCurrentSameAsPermanent ? permanentState : currentState
+                let pincodeVal = isCurrentSameAsPermanent ? permanentPincode : currentPincode
+                
+                profile.currentAddressLine1   = line1
+                profile.currentAddressLine2   = line2.isEmpty ? nil : line2
+                profile.currentCity           = cityVal
+                profile.currentState          = stateVal
+                profile.currentPincode        = pincodeVal
+                profile.currentCountry        = "India"
+                
                 profile.userPhotoUrl        = isSelfieUploaded    ? "https://mock.lms.com/docs/selfie.jpg"    : nil
                 profile.digitalSignatureUrl = isSignatureUploaded ? "https://mock.lms.com/docs/signature.png" : nil
 
