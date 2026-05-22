@@ -155,7 +155,11 @@ struct ProfileView: View {
                             title: "Logout",
                             value: "Sign out from your account",
                             titleColor: Color(hex: "E05050"),
-                            action: { showLogoutAlert = true }
+                            action: {
+                                withAnimation {
+                                    viewModel.logout()
+                                }
+                            }
                         )
                     ])
                 }
@@ -826,7 +830,7 @@ struct ProfileDetailRow: Identifiable {
     let title: String
     let value: String
     var titleColor: Color = AppTheme.Colors.textPrimary
-    var action: (() -> Void)?
+    var action: (() -> Void)? = nil
 }
 
 private struct ProfileSection: View {
@@ -835,37 +839,14 @@ private struct ProfileSection: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                Button {
-                    row.action?()
-                } label: {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(hex: row.tint).opacity(0.12))
-                                .frame(width: 32, height: 32)
-                            Image(systemName: row.icon)
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: row.tint))
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
-                                .font(.system(size: 12))
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                            Text(row.value)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(row.titleColor)
-                                .multilineTextAlignment(.leading)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12))
-                            .foregroundColor(Color.gray.opacity(0.4))
+                if let action = row.action {
+                    Button(action: action) {
+                        rowContent(row)
                     }
-                    .contentShape(Rectangle())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .buttonStyle(.plain)
+                } else {
+                    rowContent(row)
                 }
-                .buttonStyle(.plain)
 
                 if row.id != rows.last?.id {
                     Divider().padding(.leading, 60)
@@ -874,6 +855,35 @@ private struct ProfileSection: View {
         }
         .background(AppTheme.Colors.surface)
         .cornerRadius(AppTheme.Radius.card)
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: ProfileDetailRow) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: row.tint).opacity(0.12))
+                    .frame(width: 32, height: 32)
+                Image(systemName: row.icon)
+                    .font(.system(size: 14))
+                    .foregroundColor(Color(hex: row.tint))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(row.value)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(row.titleColor)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(Color.gray.opacity(0.4))
+        }
+        .contentShape(Rectangle())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 
