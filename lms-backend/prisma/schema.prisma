@@ -280,9 +280,11 @@ model LoanProduct {
   
   featuresJson       String?               // JSON string
   isActive           Boolean               @default(true)
+  closureDate        DateTime?  
   
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
+  isClosed           Boolean               @default(false)
 
   requiredDocuments  LoanProductDocument[]
   formTemplate       LoanFormTemplate?
@@ -390,7 +392,6 @@ model LoanApplication {
   applicationDate    DateTime          @default(now())
   approvalDate       DateTime?
   disbursementDate   DateTime?
-  closureDate        DateTime?
   
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt

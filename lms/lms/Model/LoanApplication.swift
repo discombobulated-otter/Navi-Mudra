@@ -41,7 +41,6 @@ public struct LoanApplication: Codable, Identifiable {
     public var applicationDate: Date
     public var approvalDate: Date?
     public var disbursementDate: Date?
-    public var closureDate: Date?
 
     public var createdAt: Date
     public var updatedAt: Date
