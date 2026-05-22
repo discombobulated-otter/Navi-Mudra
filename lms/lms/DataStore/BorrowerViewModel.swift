@@ -228,6 +228,13 @@ public final class BorrowerViewModel {
         dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
     }
     
+    // MARK: - Authentication / Session Control
+    
+    public func logout() {
+        dataStore.endSession()
+        session.isLoggedIn = false
+    }
+    
     // MARK: - Data Persistence
     
     private func saveSession() async throws {

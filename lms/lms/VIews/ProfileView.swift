@@ -153,7 +153,12 @@ struct ProfileView: View {
                             tint: "E05050",
                             title: "Logout",
                             value: "Sign out from your account",
-                            titleColor: Color(hex: "E05050")
+                            titleColor: Color(hex: "E05050"),
+                            action: {
+                                withAnimation {
+                                    viewModel.logout()
+                                }
+                            }
                         )
                     ])
                 }
@@ -486,6 +491,7 @@ struct ProfileDetailRow: Identifiable {
     let title: String
     let value: String
     var titleColor: Color = AppTheme.Colors.textPrimary
+    var action: (() -> Void)? = nil
 }
 
 private struct ProfileSection: View {
@@ -494,30 +500,14 @@ private struct ProfileSection: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                HStack(spacing: 14) {
-                    ZStack {
-                        Circle()
-                            .fill(Color(hex: row.tint).opacity(0.12))
-                            .frame(width: 32, height: 32)
-                        Image(systemName: row.icon)
-                            .font(.system(size: 14))
-                            .foregroundColor(Color(hex: row.tint))
+                if let action = row.action {
+                    Button(action: action) {
+                        rowContent(row)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.title)
-                            .font(.system(size: 12))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
-                        Text(row.value)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundColor(row.titleColor)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12))
-                        .foregroundColor(Color.gray.opacity(0.4))
+                    .buttonStyle(.plain)
+                } else {
+                    rowContent(row)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
 
                 if row.id != rows.last?.id {
                     Divider().padding(.leading, 60)
@@ -526,6 +516,35 @@ private struct ProfileSection: View {
         }
         .background(AppTheme.Colors.surface)
         .cornerRadius(AppTheme.Radius.card)
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: ProfileDetailRow) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: row.tint).opacity(0.12))
+                    .frame(width: 32, height: 32)
+                Image(systemName: row.icon)
+                    .font(.system(size: 14))
+                    .foregroundColor(Color(hex: row.tint))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(row.value)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(row.titleColor)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(Color.gray.opacity(0.4))
+        }
+        .contentShape(Rectangle())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 

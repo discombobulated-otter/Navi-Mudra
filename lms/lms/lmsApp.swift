@@ -18,12 +18,27 @@ struct lmsApp: App {
         let userId = UUID()
         let profile = store.createBorrowerProfile(userId: userId, firstName: "Arjun", lastName: "Mehta")
         self._dataStore = State(wrappedValue: store)
-        self._viewModel = State(wrappedValue: BorrowerViewModel(borrower: profile, dataStore: store))
+        let vm = BorrowerViewModel(borrower: profile, dataStore: store)
+        vm.session.isLoggedIn = false
+        self._viewModel = State(wrappedValue: vm)
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel)
+            Group {
+                if viewModel.session.isLoggedIn {
+                    ContentView(viewModel: viewModel)
+                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                } else {
+                    SignInSignUpPage(onSignInSuccess: {
+                        withAnimation(.easeInOut(duration: 0.4)) {
+                            viewModel.session.isLoggedIn = true
+                        }
+                    })
+                    .transition(.opacity.combined(with: .scale(scale: 1.05)))
+                }
+            }
+            .animation(.easeInOut(duration: 0.4), value: viewModel.session.isLoggedIn)
         }
     }
 }
