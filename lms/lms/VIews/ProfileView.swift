@@ -174,7 +174,11 @@ struct ProfileView: View {
                             title: "Logout",
                             value: "Sign out from your account",
                             titleColor: Color(hex: "E05050"),
-                            action: { showLogoutAlert = true }
+                            action: {
+                                withAnimation {
+                                    viewModel.logout()
+                                }
+                            }
                         )
                     ])
                 }

@@ -62,6 +62,13 @@ export class AuthController {
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
   });
 
+  verifyForgotPasswordOtp = asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    const result = await authService.verifyForgotPasswordOtp(email, otp);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
   verifyResetToken = asyncHandler(async (req: Request, res: Response) => {
     const { token } = req.body;
     const result = await authService.verifyResetToken(token);
