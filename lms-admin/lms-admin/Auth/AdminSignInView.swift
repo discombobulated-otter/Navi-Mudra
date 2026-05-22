@@ -160,11 +160,7 @@ struct AdminSignInView: View {
     private func performSignIn() {
         focusedField = nil
         Task {
-            let success = await viewModel.signIn(email: email, password: password)
-            if success {
-                // Navigate to MFA OTP Verification Screen
-                path.append(.otpVerification(email: email))
-            }
+            _ = await viewModel.signIn(email: email, password: password)
         }
     }
 }

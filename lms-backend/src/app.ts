@@ -21,6 +21,10 @@ app.use(
   })
 );
 
+// Body Parsing Middlewares
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
 // Logging Middleware
 app.use(
   pinoHttp({

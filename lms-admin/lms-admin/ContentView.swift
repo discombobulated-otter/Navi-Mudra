@@ -124,6 +124,22 @@ struct ContentView: View {
         withAnimation(.easeInOut(duration: 0.4)) {
             dataStore.endSession()
         }
+        let token = TokenManager.shared.accessToken
+        TokenManager.shared.clearTokens()
+        
+        if let token = token {
+            Task {
+                do {
+                    let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                        path: "auth/logout",
+                        method: "POST",
+                        requiresAuth: true
+                    )
+                } catch {
+                    print("Backend logout failed: \(error)")
+                }
+            }
+        }
     }
 }
 
