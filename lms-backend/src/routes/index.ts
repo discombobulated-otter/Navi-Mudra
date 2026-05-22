@@ -67,13 +67,6 @@ employeeRouter.post(
   validate(forgetPasswordSchema),
   authController.forgotPassword
 );
-// General OTP verification for employees (forgot password)
-employeeRouter.post(
-  '/verify-otp',
-  authLimiter,
-  validate(verifyOtpSchema),
-  authController.verifyForgotPasswordOtp
-);
 employeeRouter.post(
   '/change-password',
   authLimiter,
