@@ -152,6 +152,7 @@ model BankEmployee {
   officerApplications   LoanApplication[] @relation("LoanOfficer")
   managerApplications   LoanApplication[] @relation("LoanManager")
   verifiedLoanDocuments LoanDocument[]    @relation("LoanDocVerifier")
+  configuredProducts    LoanProduct[]     @relation("ProductConfigurator")
 
   @@map("bank_employees")
 }
@@ -177,15 +178,31 @@ model BorrowerProfile {
   existingDebts         Float?
   creditScore           Int?
   
-  addressLine1          String?
-  addressLine2          String?
-  city                  String?
-  state                 String?
-  pincode               String?
-  country               String?
+  permanentAddressLine1 String?
+  permanentAddressLine2 String?
+  permanentCity         String?
+  permanentState        String?
+  permanentPincode      String?
+  permanentCountry      String?
+  
+  currentAddressLine1   String?
+  currentAddressLine2   String?
+  currentCity           String?
+  currentState          String?
+  currentPincode        String?
+  currentCountry        String?
+  
+  guardianName          String?
+  guardianRelation      String?
+  maritalStatus         String?
+  educationQualification String?
+  nationality           String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
+  
+  userPhotoUrl          String?
+  digitalSignatureUrl   String?
   
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -291,6 +308,9 @@ model LoanProduct {
   featuresJson       String?               // JSON string
   isActive           Boolean               @default(true)
   closureDate        DateTime?  
+  
+  configuredById     String?               @db.Uuid
+  configuredBy       BankEmployee?         @relation("ProductConfigurator", fields: [configuredById], references: [id])
   
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
