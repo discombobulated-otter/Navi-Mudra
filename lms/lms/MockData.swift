@@ -28,6 +28,8 @@ enum MockData {
         p.occupation      = "Salaried"
         p.monthlyIncome   = 85_000
         p.existingDebts   = 5_000
+        p.userPhotoUrl    = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop"
+        p.digitalSignatureUrl = "https://upload.wikimedia.org/wikipedia/commons/3/3a/Jon_Kirsch_Signature.png"
         return p
     }()
 
