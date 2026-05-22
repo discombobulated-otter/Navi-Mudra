@@ -178,12 +178,25 @@ model BorrowerProfile {
   existingDebts         Float?
   creditScore           Int?
   
-  addressLine1          String?
-  addressLine2          String?
-  city                  String?
-  state                 String?
-  pincode               String?
-  country               String?
+  permanentAddressLine1 String?
+  permanentAddressLine2 String?
+  permanentCity         String?
+  permanentState        String?
+  permanentPincode      String?
+  permanentCountry      String?
+  
+  currentAddressLine1   String?
+  currentAddressLine2   String?
+  currentCity           String?
+  currentState          String?
+  currentPincode        String?
+  currentCountry        String?
+  
+  guardianName          String?
+  guardianRelation      String?
+  maritalStatus         String?
+  educationQualification String?
+  nationality           String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])

@@ -100,16 +100,35 @@ struct ProfileView: View {
                         ])
                     }
 
-                    // ── Address section
-                    if profile.addressLine1 != nil || profile.addressLine2 != nil {
+                    // ── Current Address section
+                    if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
                         VStack(alignment: .leading, spacing: 6) {
-                            SectionLabel(text: "Address")
+                            SectionLabel(text: "Current Address")
                             ProfileSection(rows: [
                                 ProfileDetailRow(
                                     icon: "mappin.circle.fill",
                                     tint: "7E58F4",
-                                    title: "Address",
-                                    value: [profile.addressLine1, profile.addressLine2, profile.city, profile.state, profile.pincode]
+                                    title: "Current Address",
+                                    value: [profile.currentAddressLine1, profile.currentAddressLine2, profile.currentCity, profile.currentState, profile.currentPincode, profile.currentCountry]
+                                        .compactMap { $0 }
+                                        .filter { !$0.isEmpty }
+                                        .joined(separator: ", "),
+                                    action: { activeSheet = .editProfile }
+                                )
+                            ])
+                        }
+                    }
+
+                    // ── Permanent Address section
+                    if profile.permanentAddressLine1 != nil || profile.permanentAddressLine2 != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionLabel(text: "Permanent Address")
+                            ProfileSection(rows: [
+                                ProfileDetailRow(
+                                    icon: "house.circle.fill",
+                                    tint: "7E58F4",
+                                    title: "Permanent Address",
+                                    value: [profile.permanentAddressLine1, profile.permanentAddressLine2, profile.permanentCity, profile.permanentState, profile.permanentPincode, profile.permanentCountry]
                                         .compactMap { $0 }
                                         .filter { !$0.isEmpty }
                                         .joined(separator: ", "),
@@ -933,14 +952,24 @@ private struct EditProfileSheet: View {
                     .keyboardType(.numberPad)
             }
 
-            Section("Address") {
-                TextField("Address line 1", text: optionalText($draft.addressLine1))
-                TextField("Address line 2", text: optionalText($draft.addressLine2))
-                TextField("City", text: optionalText($draft.city))
-                TextField("State", text: optionalText($draft.state))
-                TextField("Pincode", text: optionalText($draft.pincode))
+            Section("Current Address") {
+                TextField("Address line 1", text: optionalText($draft.currentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.currentAddressLine2))
+                TextField("City", text: optionalText($draft.currentCity))
+                TextField("State", text: optionalText($draft.currentState))
+                TextField("Pincode", text: optionalText($draft.currentPincode))
                     .keyboardType(.numberPad)
-                TextField("Country", text: optionalText($draft.country))
+                TextField("Country", text: optionalText($draft.currentCountry))
+            }
+
+            Section("Permanent Address") {
+                TextField("Address line 1", text: optionalText($draft.permanentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.permanentAddressLine2))
+                TextField("City", text: optionalText($draft.permanentCity))
+                TextField("State", text: optionalText($draft.permanentState))
+                TextField("Pincode", text: optionalText($draft.permanentPincode))
+                    .keyboardType(.numberPad)
+                TextField("Country", text: optionalText($draft.permanentCountry))
             }
 
         }
