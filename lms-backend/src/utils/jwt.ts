@@ -7,6 +7,8 @@ export interface JwtPayload {
   image: string | null;
   name: string | null;
   email: string;
+  // optional purpose for token types such as password reset
+  purpose?: string;
 }
 
 export const generateAccessToken = (payload: JwtPayload): string => {

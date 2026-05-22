@@ -21,13 +21,28 @@ enum MockData {
         p.dateOfBirth     = Calendar.current.date(from: DateComponents(year: 1992, month: 6, day: 15))
         p.panNumber       = "ABCPM1234Z"
         p.aadharNumber    = "1234 5678 9012"
-        p.addressLine1    = "12, MG Road"
-        p.city            = "Bengaluru"
-        p.state           = "Karnataka"
-        p.pincode         = "560001"
+        p.permanentAddressLine1 = "12, MG Road"
+        p.permanentCity         = "Bengaluru"
+        p.permanentState        = "Karnataka"
+        p.permanentPincode      = "560001"
+        p.permanentCountry      = "India"
+        
+        p.currentAddressLine1   = "Flat 4B, Skyview Apartments, Whitefield"
+        p.currentCity           = "Bengaluru"
+        p.currentState          = "Karnataka"
+        p.currentPincode        = "560066"
+        p.currentCountry        = "India"
         p.occupation      = "Salaried"
         p.monthlyIncome   = 85_000
         p.existingDebts   = 5_000
+        p.userPhotoUrl    = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300&auto=format&fit=crop"
+        p.digitalSignatureUrl = "https://upload.wikimedia.org/wikipedia/commons/3/3a/Jon_Kirsch_Signature.png"
+        
+        p.guardianName = "Vikram Mehta"
+        p.guardianRelation = "Father"
+        p.maritalStatus = "Single"
+        p.educationQualification = "Bachelor of Engineering"
+        p.nationality = "Indian"
         return p
     }()
 

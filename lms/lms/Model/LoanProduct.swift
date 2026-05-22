@@ -6,28 +6,30 @@ import Foundation
 
 public struct LoanProduct: Codable, Identifiable {
     public let id: UUID
-    public let name: String
+    public var name: String
     public let loanType: LoanType
-    public let description: String
+    public var description: String
 
-    public let minimumAmount: Double
-    public let maximumAmount: Double
-    public let minimumTenure: Int    // months
-    public let maximumTenure: Int    // months
-    public let interestRate: Double  // annual %
-    public let processingFee: Double // flat or %
-    public let penaltyRate: Double
+    public var minimumAmount: Double
+    public var maximumAmount: Double
+    public var minimumTenure: Int    // months
+    public var maximumTenure: Int    // months
+    public var interestRate: Double  // annual %
+    public var processingFee: Double // flat or %
+    public var penaltyRate: Double
 
-    public let minimumSalary: Double
-    public let minimumCreditScore: Int
+    public var minimumSalary: Double
+    public var minimumCreditScore: Int
 
-    public let featuresJson: String? // JSON blob — parse client-side as needed
-    public let isActive: Bool
+    public var featuresJson: String? // JSON blob — parse client-side as needed
+    public var isActive: Bool
 
     public let createdAt: Date
-    public let updatedAt: Date
+    public var updatedAt: Date
     public var closureDate: Date?
-    public let isClosed: Bool
+    public var isClosed: Bool
+
+    public var configuredById: UUID? = nil
 
     // Nested for convenience after fetch — not stored in this table
     public var formTemplate: LoanFormTemplate?
