@@ -44,6 +44,12 @@ borrowerRouter.post(
   authController.forgotPassword
 );
 borrowerRouter.post(
+  '/verify-forgot-password-otp',
+  authLimiter,
+  validate(verifyOtpSchema),
+  authController.verifyForgotPasswordOtp
+);
+borrowerRouter.post(
   '/change-password',
   authLimiter,
   validate(changePasswordSchema),
@@ -66,6 +72,12 @@ employeeRouter.post(
   authLimiter,
   validate(forgetPasswordSchema),
   authController.forgotPassword
+);
+employeeRouter.post(
+  '/verify-forgot-password-otp',
+  authLimiter,
+  validate(verifyOtpSchema),
+  authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
   '/change-password',
