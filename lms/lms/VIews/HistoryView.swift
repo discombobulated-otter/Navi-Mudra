@@ -16,6 +16,8 @@ struct HistoryView: View {
         case payment = "Payments"
         case loan    = "Loans"
     }
+    
+    
 
     // All paid/overdue EMIs sorted by paid date descending
     private var allEMIHistory: [(emi: EMIEntry, loan: ActiveLoan, application: LoanApplication?)] {

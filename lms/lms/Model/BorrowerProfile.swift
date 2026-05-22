@@ -27,12 +27,25 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var existingDebts: Double?
     public var creditScore: Int?
 
-    public var addressLine1: String?
-    public var addressLine2: String?
-    public var city: String?
-    public var state: String?
-    public var pincode: String?
-    public var country: String?
+    public var permanentAddressLine1: String?
+    public var permanentAddressLine2: String?
+    public var permanentCity: String?
+    public var permanentState: String?
+    public var permanentPincode: String?
+    public var permanentCountry: String?
+
+    public var currentAddressLine1: String?
+    public var currentAddressLine2: String?
+    public var currentCity: String?
+    public var currentState: String?
+    public var currentPincode: String?
+    public var currentCountry: String?
+
+    public var guardianName: String?
+    public var guardianRelation: String?
+    public var maritalStatus: String?
+    public var educationQualification: String?
+    public var nationality: String?
 
     public var assignedLoanOfficerId: UUID? // FK → bank_employees.id (set by bank)
 

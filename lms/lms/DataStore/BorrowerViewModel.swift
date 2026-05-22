@@ -266,11 +266,18 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
 
+//    public func logout() {
+//        session.isLoggedIn = false
+//        session.sessionToken = nil
+//        session.lastActivityAt = Date()
+//        dataStore.endSession()
+//    }
+    
+//     MARK: - Authentication / Session Control
+    
     public func logout() {
-        session.isLoggedIn = false
-        session.sessionToken = nil
-        session.lastActivityAt = Date()
         dataStore.endSession()
+        session.isLoggedIn = false
     }
     
     // MARK: - Authentication / Session Control
