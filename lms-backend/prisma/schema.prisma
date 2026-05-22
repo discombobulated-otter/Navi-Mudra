@@ -142,6 +142,7 @@ model BankEmployee {
   officerApplications   LoanApplication[] @relation("LoanOfficer")
   managerApplications   LoanApplication[] @relation("LoanManager")
   verifiedLoanDocuments LoanDocument[]    @relation("LoanDocVerifier")
+  configuredProducts    LoanProduct[]     @relation("ProductConfigurator")
 
   @@map("bank_employees")
 }
@@ -176,6 +177,9 @@ model BorrowerProfile {
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
+  
+  userPhotoUrl          String?
+  digitalSignatureUrl   String?
   
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -281,6 +285,9 @@ model LoanProduct {
   featuresJson       String?               // JSON string
   isActive           Boolean               @default(true)
   closureDate        DateTime?  
+  
+  configuredById     String?               @db.Uuid
+  configuredBy       BankEmployee?         @relation("ProductConfigurator", fields: [configuredById], references: [id])
   
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
