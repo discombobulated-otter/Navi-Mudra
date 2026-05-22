@@ -373,7 +373,7 @@ private struct EmptyHistoryView: View {
 }
 
 #Preview("Loan Tab — Active Loan") {
-    var vm = BorrowerViewModel.previewActiveLoanUser
+    let vm = BorrowerViewModel.previewActiveLoanUser
     return HistoryView(viewModel: vm)
         .onAppear { }
 }

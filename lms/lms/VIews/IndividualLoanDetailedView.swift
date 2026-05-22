@@ -110,7 +110,7 @@ struct IndividualLoanDetailedView: View {
                     .kerning(0.5)
                 
                 Text(loan.id.uuidString)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: 11))
                     .foregroundColor(AppTheme.Colors.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

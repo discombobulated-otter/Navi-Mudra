@@ -213,7 +213,7 @@ enum MockData {
         return session
     }()
 
-    /// Active loan user: KYC approved, personal loan active with 8 of 24 EMIs paid
+    /// Active loan user: KYC approved, personal loan active with 18 of 42 EMIs paid
     static var activeLoanSession: BorrowerSession = {
         var session = BorrowerSession(borrowerId: profile.id, deviceId: "default-device-id")
         session.profile = profile
@@ -225,22 +225,22 @@ enum MockData {
             loanProductId: UUID(),
             loanType: .personal,
             requestedAmount: 300_000,
-            tenureMonths: 24
+            tenureMonths: 42
         )
         app1.status      = .disbursed
         app1.interestRate = 11.5
-        app1.applicationDate = Calendar.current.date(byAdding: .month, value: -9, to: Date())!
-        app1.approvalDate  = Calendar.current.date(byAdding: .month, value: -9, to: Date())
-        app1.disbursementDate = Calendar.current.date(byAdding: .month, value: -8, to: Date())
+        app1.applicationDate = Calendar.current.date(byAdding: .month, value: -19, to: Date())!
+        app1.approvalDate  = Calendar.current.date(byAdding: .month, value: -19, to: Date())
+        app1.disbursementDate = Calendar.current.date(byAdding: .month, value: -18, to: Date())
 
         let activeLoan1 = makeSampleActiveLoan(
             applicationId: app1.id,
             borrowerId: profile.id,
             principal: 300_000,
             emiAmount: app1.calculatedEMI,
-            totalEmis: 24,
-            paidCount: 8,
-            disbursedMonthsAgo: 8
+            totalEmis: 42,
+            paidCount: 18,
+            disbursedMonthsAgo: 18
         )
 
         var app2 = LoanApplication(
@@ -289,6 +289,33 @@ enum MockData {
         app.status      = .underReview
         app.interestRate = 8.5
         app.applicationDate = Calendar.current.date(byAdding: .day, value: -3, to: Date())!
+        
+        app.trackingSteps = [
+            ApplicationTrackStep(
+                title: "Application submitted",
+                description: "Your application for a ₹25,00,000 Home Loan has been received successfully.",
+                status: .completed,
+                date: Calendar.current.date(byAdding: .day, value: -3, to: Date())!
+            ),
+            ApplicationTrackStep(
+                title: "Document verification by loan officer",
+                description: "Verification of your identity proofs, income proofs, and bank statements is complete.",
+                status: .completed,
+                date: Calendar.current.date(byAdding: .day, value: -2, to: Date())!
+            ),
+            ApplicationTrackStep(
+                title: "Loan sanction",
+                description: "Credit underwriting and loan approval checks are in progress.",
+                status: .inProgress,
+                date: Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+            ),
+            ApplicationTrackStep(
+                title: "Loan Disbursal",
+                description: "Direct bank transfer of approved funds to your registered account.",
+                status: .pending
+            )
+        ]
+        
         session.applications = [app]
         session.notifications = [
             makeNotification(type: .loanUpdate,
@@ -400,7 +427,7 @@ enum MockData {
             type: .disbursement,
             title: "Loan Disbursed",
             message: "Your Personal Loan of ₹3,00,000 has been credited to your account.",
-            hoursAgo: 8 * 30 * 24
+            hoursAgo: 18 * 30 * 24
         )
     ]
 

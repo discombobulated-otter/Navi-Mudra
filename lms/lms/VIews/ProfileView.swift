@@ -38,7 +38,7 @@ struct ProfileView: View {
 
                     // ── Application tracker (only when application is in progress)
                     if let app = trackedApplication {
-                        ApplicationTrackerCard(application: app)
+                        ProfileApplicationTrackerCard(application: app)
                     }
 
                     // ── Personal detail rows — values pulled from BorrowerProfile
@@ -365,7 +365,7 @@ private struct KYCDocRow: View {
 }
 
 // MARK: - Application Tracker Card
-private struct ApplicationTrackerCard: View {
+private struct ProfileApplicationTrackerCard: View {
     let application: LoanApplication
 
     private struct TrackStep { let label: String; let done: Bool }
