@@ -393,24 +393,39 @@ public final class BorrowerDataStore {
                 updatedAt: Date()
             )
             
+            let name = "\(type.rawValue.capitalized) Capital"
+            let description = "Flexible, fast approval \(type.rawValue) loan to suit your needs."
+            let minAmount = 10000.0 * Double(idx + 1)
+            let maxAmount = 100000.0 * Double(idx + 1)
+            let minTenure = 6
+            let maxTenure = 60
+            let rate = 8.5 + Double(idx) * 0.5
+            let fee = 500.0 * Double(idx + 1)
+            let penalty = 2.0
+            let minSalary = 15000.0 + Double(idx) * 2000.0
+            let minCredit = 650
+            let now = Date()
+            
             return LoanProduct(
                 id: id,
-                name: "\(type.rawValue.capitalized) Capital",
+                name: name,
                 loanType: type,
-                description: "Flexible, fast approval \(type.rawValue) loan to suit your needs.",
-                minimumAmount: 10000 * Double(idx + 1),
-                maximumAmount: 100000 * Double(idx + 1),
-                minimumTenure: 6,
-                maximumTenure: 60,
-                interestRate: 8.5 + Double(idx) * 0.5,
-                processingFee: 500 * Double(idx + 1),
-                penaltyRate: 2.0,
-                minimumSalary: 15000 + Double(idx) * 2000,
-                minimumCreditScore: 650,
+                description: description,
+                minimumAmount: minAmount,
+                maximumAmount: maxAmount,
+                minimumTenure: minTenure,
+                maximumTenure: maxTenure,
+                interestRate: rate,
+                processingFee: fee,
+                penaltyRate: penalty,
+                minimumSalary: minSalary,
+                minimumCreditScore: minCredit,
                 featuresJson: nil,
                 isActive: true,
-                createdAt: Date(),
-                updatedAt: Date(),
+                createdAt: now,
+                updatedAt: now,
+                closureDate: nil,
+                isClosed: false,
                 formTemplate: template,
                 requiredDocuments: reqDocs
             )
