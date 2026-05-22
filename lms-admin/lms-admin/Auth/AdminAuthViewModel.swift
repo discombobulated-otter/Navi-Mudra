@@ -8,6 +8,25 @@ import Observation
 
 @Observable
 public final class AdminAuthViewModel {
+    // MARK: - API Response Structures
+    public struct UserResponse: Codable {
+        public let id: String
+        public let email: String
+        public let name: String
+        public let role: String
+        public let image: String?
+    }
+    
+    public struct TokensResponse: Codable {
+        public let accessToken: String
+        public let refreshToken: String
+    }
+    
+    public struct LoginData: Codable {
+        public let user: UserResponse
+        public let tokens: TokensResponse
+    }
+
     // MARK: - State Properties
     public var isLoading: Bool = false
     public var errorMessage: String? = nil
@@ -15,13 +34,14 @@ public final class AdminAuthViewModel {
     public var otpSent: Bool = false
     public var otpVerified: Bool = false
     
+    public var loggedInUser: UserResponse? = nil
+    
     // MARK: - Initializer
     public init() {}
     
     // MARK: - Auth Actions
     
-    /// Validates credentials and prepares to send OTP.
-    /// Does NOT set isAuthenticated to true (MFA is required).
+    /// Real employee sign in. Directly sets isAuthenticated on success.
     public func signIn(email: String, password: String) async -> Bool {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard validateEmail(trimmedEmail) else {
@@ -42,66 +62,40 @@ public final class AdminAuthViewModel {
         }
         
         do {
-            // Simulate network latency
-            try await Task.sleep(nanoseconds: 1_200_000_000)
-            
-            // Simulating successful credentials check
-            // Send OTP immediately
-            return await sendOTP(email: trimmedEmail)
-        } catch {
-            errorMessage = "Authentication failed. Please try again."
-            return false
-        }
-    }
-    
-    /// Simulated OTP dispatch
-    public func sendOTP(email: String) async -> Bool {
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
-        }
-        
-        do {
-            try await Task.sleep(nanoseconds: 1_000_000_000)
-            otpSent = true
-            return true
-        } catch {
-            errorMessage = "Failed to send verification code. Try again."
-            return false
-        }
-    }
-    
-    /// Simulated OTP verification
-    /// If OTP is successful, this sets isAuthenticated to true
-    public func verifyOTP(otp: String) async -> Bool {
-        guard otp.count == 6, otp.allSatisfy({ $0.isNumber }) else {
-            errorMessage = "Verification code must be exactly 6 digits."
-            return false
-        }
-        
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
-        }
-        
-        do {
-            try await Task.sleep(nanoseconds: 1_000_000_000)
-            // Mock: Let "000000" be invalid, and anything else succeed
-            if otp == "000000" {
-                errorMessage = "Invalid verification code."
-                return false
+            struct LoginBody: Codable {
+                let email: String
+                let password: String
             }
-            otpVerified = true
+            
+            let body = LoginBody(email: trimmedEmail, password: password)
+            let loginData: LoginData = try await NetworkService.shared.request(
+                path: "employee/login",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            
+            TokenManager.shared.accessToken = loginData.tokens.accessToken
+            TokenManager.shared.refreshToken = loginData.tokens.refreshToken
+            self.loggedInUser = loginData.user
+            
             isAuthenticated = true
             return true
         } catch {
-            errorMessage = "Verification failed. Try again."
+            errorMessage = error.localizedDescription
             return false
         }
+    }
+    
+    public func sendOTP(email: String) async -> Bool {
+        otpSent = true
+        return true
+    }
+    
+    public func verifyOTP(otp: String) async -> Bool {
+        otpVerified = true
+        isAuthenticated = true
+        return true
     }
     
     // MARK: - Validation Helpers
