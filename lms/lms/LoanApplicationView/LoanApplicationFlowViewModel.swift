@@ -309,8 +309,7 @@ final class LoanApplicationFlowViewModel {
     var isPersonalDetailsValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !monthlyIncome.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !loanPurpose.trimmingCharacters(in: .whitespaces).isEmpty
+        !monthlyIncome.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     // MARK: - Submit

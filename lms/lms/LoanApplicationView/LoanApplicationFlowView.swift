@@ -1,6 +1,7 @@
 
 import SwiftUI
 import PhotosUI
+import UniformTypeIdentifiers
 
 // MARK: - Root Flow View
 // Entry point. Initialise with a LoanProduct and present as a sheet or full-screen cover.
@@ -19,82 +20,69 @@ struct LoanApplicationFlowView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color(hex: "F0EDFF").ignoresSafeArea()
+        ZStack {
+            Color(hex: "F0EDFF").ignoresSafeArea()
 
-                switch flowVM.currentStep {
-                case .loanDetails:
-                    LoanDetailsStepView(flowVM: flowVM)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .trailing),
-                            removal: .move(edge: .leading)
-                        ))
+            switch flowVM.currentStep {
+            case .loanDetails:
+                LoanDetailsStepView(flowVM: flowVM)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .trailing),
+                        removal: .move(edge: .leading)
+                    ))
 
-                case .personalDetails:
-                    PersonalDetailsStepView(flowVM: flowVM)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .trailing),
-                            removal: .move(edge: .leading)
-                        ))
+            case .personalDetails:
+                PersonalDetailsStepView(flowVM: flowVM)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .trailing),
+                        removal: .move(edge: .leading)
+                    ))
 
-                case .uploadDocuments:
-                    UploadDocumentsStepView(flowVM: flowVM, borrowerVM: borrowerVM)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .trailing),
-                            removal: .move(edge: .leading)
-                        ))
-                }
+            case .uploadDocuments:
+                UploadDocumentsStepView(flowVM: flowVM, borrowerVM: borrowerVM)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .trailing),
+                        removal: .move(edge: .leading)
+                    ))
             }
-            .animation(.easeInOut(duration: 0.28), value: flowVM.currentStep)
-            .navigationTitle(flowVM.product.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button {
-                        if flowVM.currentStep == .loanDetails {
-                            showExitAlert = true
-                        } else {
-                            withAnimation { flowVM.goBack() }
-                        }
-                    } label: {
-                        if flowVM.currentStep == .loanDetails {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(Color(.label))
-                        } else {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 14, weight: .medium))
-                                Text("Back")
-                                    .font(.system(size: 16))
-                            }
-                            .foregroundStyle(Color.accentColor)
-                        }
+        }
+        .animation(.easeInOut(duration: 0.28), value: flowVM.currentStep)
+        .navigationTitle(flowVM.product.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button {
+                    if flowVM.currentStep == .loanDetails {
+                        showExitAlert = true
+                    } else {
+                        withAnimation { flowVM.goBack() }
                     }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color(hex: "7E58F4"))
                 }
             }
-            .alert("Exit application?", isPresented: $showExitAlert) {
-                Button("Discard", role: .destructive) { dismiss() }
-                Button("Continue filling", role: .cancel) {}
-            } message: {
-                Text("Your progress won't be saved.")
-            }
-            // Full-screen confirmation overlay when submitted
-            .fullScreenCover(isPresented: $flowVM.isSubmitted) {
-                if let app = flowVM.submittedApplication {
-                    LoanSubmissionConfirmationView(
-                        application: app,
-                        product: flowVM.product,
-                        onDone: { dismiss() }
-                    )
-                }
+        }
+        .alert("Exit loan application?", isPresented: $showExitAlert) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Continue filling", role: .cancel) {}
+        } message: {
+            Text("Your progress won't be saved.")
+        }
+        // Full-screen confirmation overlay when submitted
+        .fullScreenCover(isPresented: $flowVM.isSubmitted) {
+            if let app = flowVM.submittedApplication {
+                LoanSubmissionConfirmationView(
+                    application: app,
+                    product: flowVM.product,
+                    onDone: { dismiss() }
+                )
             }
         }
         .onAppear {
             flowVM.autoFill(from: borrowerVM.session.profile, kyc: borrowerVM.session.kycProfile)
         }
-        .interactiveDismissDisabled()
     }
 }
 
@@ -104,6 +92,41 @@ private struct FlowStepHeader: View {
     let step: LoanApplicationStep
     let accentColor: Color
 
+    private let allSteps = LoanApplicationStep.allCases
+    private let stepLabels = ["Loan Details", "Personal Info", "Documents"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+
+            // ── Step title + counter
+            HStack {
+                Text(stepLabel)
+                    .font(.system(size: 20, weight: .semibold))
+                Spacer()
+                Text("Step \(step.rawValue) of \(allSteps.count)")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(.secondaryLabel))
+            }
+
+            // ── 3-step progress indicator: ●───●┄┄┄○┄┄┄○
+            HStack(spacing: 0) {
+                ForEach(Array(allSteps.enumerated()), id: \.element.rawValue) { index, s in
+                    // Circle for this step
+                    stepCircle(for: s)
+
+                    // Connecting line (not after last step)
+                    if index < allSteps.count - 1 {
+                        stepLine(afterStep: s)
+                    }
+                }
+            }
+            .padding(.bottom, 4)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 20)
+    }
+
     private var stepLabel: String {
         switch step {
         case .loanDetails:     return "Loan details"
@@ -112,33 +135,61 @@ private struct FlowStepHeader: View {
         }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(stepLabel)
-                    .font(.system(size: 20, weight: .semibold))
-                Spacer()
-                Text("Step \(step.rawValue) of \(LoanApplicationStep.allCases.count)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color(.secondaryLabel))
+    // ── Circle: filled purple for completed/current, outline for upcoming
+    @ViewBuilder
+    private func stepCircle(for s: LoanApplicationStep) -> some View {
+        let isCompleted = s.rawValue < step.rawValue
+        let isCurrent   = s.rawValue == step.rawValue
+
+        ZStack {
+            if isCompleted {
+                Circle()
+                    .fill(accentColor)
+                    .frame(width: 28, height: 28)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(.white)
+            } else if isCurrent {
+                Circle()
+                    .fill(accentColor)
+                    .frame(width: 28, height: 28)
+                Text("\(s.rawValue)")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(.white)
+            } else {
+                Circle()
+                    .stroke(Color(.systemGray3), lineWidth: 1.5)
+                    .frame(width: 28, height: 28)
+                Text("\(s.rawValue)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color(.systemGray2))
             }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color(.systemFill)).frame(height: 4)
-                    Capsule()
-                        .fill(accentColor)
-                        .frame(
-                            width: geo.size.width * (Double(step.rawValue) / Double(LoanApplicationStep.allCases.count)),
-                            height: 4
-                        )
-                        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: step.rawValue)
-                }
-            }
-            .frame(height: 4)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 20)
+    }
+
+    // ── Line: solid for completed, dotted for upcoming
+    @ViewBuilder
+    private func stepLine(afterStep s: LoanApplicationStep) -> some View {
+        let isCompleted = s.rawValue < step.rawValue
+
+        GeometryReader { geo in
+            if isCompleted {
+                // Solid line
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geo.size.height / 2))
+                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height / 2))
+                }
+                .stroke(accentColor, lineWidth: 2)
+            } else {
+                // Dotted line
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: geo.size.height / 2))
+                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height / 2))
+                }
+                .stroke(Color(.systemGray3), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            }
+        }
+        .frame(height: 28)
     }
 }
 
@@ -159,88 +210,105 @@ private struct LoanDetailsStepView: View {
                 FlowStepHeader(step: .loanDetails, accentColor: loanAccentColor(product.loanType))
 
                 // ── Loan amount card ──────────────────────────────────────
-                GroupBox {
-                    VStack(spacing: 16) {
-                        // Big display
-                        VStack(spacing: 2) {
-                            Text("₹\(Int(flowVM.requestedAmount).inrFormatted)")
-                                .font(.system(size: 34, weight: .semibold, design: .rounded))
-                                .foregroundStyle(loanAccentColor(product.loanType))
-                            Text("Loan amount")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(.secondaryLabel))
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        Slider(
-                            value: $flowVM.requestedAmount,
-                            in: product.minimumAmount...product.maximumAmount,
-                            step: amountStep
-                        )
-                        .tint(loanAccentColor(product.loanType))
-
-                        HStack {
-                            Text("₹\(Int(product.minimumAmount).inrFormatted)")
-                            Spacer()
-                            Text("₹\(Int(product.maximumAmount).inrFormatted)")
-                        }
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(.tertiaryLabel))
-
-                        // Quick-pick chips
-                        quickAmountChips
-                    }
-                } label: {
+                VStack(alignment: .leading, spacing: 12) {
                     Label("How much do you need?", systemImage: "indianrupeesign.circle")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color(.secondaryLabel))
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 16)
 
-                // ── Tenure card ───────────────────────────────────────────
-                GroupBox {
-                    VStack(spacing: 16) {
-                        VStack(spacing: 2) {
-                            Text(tenureDisplay)
-                                .font(.system(size: 26, weight: .semibold, design: .rounded))
-                                .foregroundStyle(Color(.label))
-                            Text("Repayment tenure")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(.secondaryLabel))
-                        }
+                    // Editable amount field
+                    HStack {
+                        Text("₹")
+                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .foregroundStyle(loanAccentColor(product.loanType))
+                        TextField("Enter amount", text: Binding(
+                            get: { "\(Int(flowVM.requestedAmount).inrFormatted)" },
+                            set: { newVal in
+                                let clean = newVal.replacingOccurrences(of: ",", with: "")
+                                if let d = Double(clean) {
+                                    flowVM.requestedAmount = min(max(d, product.minimumAmount), product.maximumAmount)
+                                }
+                            }
+                        ))
+                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .foregroundStyle(loanAccentColor(product.loanType))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    Text("Loan amount")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color(.secondaryLabel))
                         .frame(maxWidth: .infinity)
 
-                        Slider(
-                            value: Binding(
-                                get: { Double(flowVM.tenureMonths) },
-                                set: { flowVM.tenureMonths = Int($0) }
-                            ),
-                            in: Double(product.minimumTenure)...Double(product.maximumTenure),
-                            step: 12
-                        )
-                        .tint(loanAccentColor(product.loanType))
+                    Slider(
+                        value: $flowVM.requestedAmount,
+                        in: product.minimumAmount...product.maximumAmount,
+                        step: amountStep
+                    )
+                    .tint(loanAccentColor(product.loanType))
 
-                        HStack {
-                            Text("\(product.minimumTenure / 12) yr")
-                            Spacer()
-                            Text("\(product.maximumTenure / 12) yr")
-                        }
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(.tertiaryLabel))
-
-                        quickTenureChips
+                    HStack {
+                        Text("₹\(Int(product.minimumAmount).inrFormatted)")
+                        Spacer()
+                        Text("₹\(Int(product.maximumAmount).inrFormatted)")
                     }
-                } label: {
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(.tertiaryLabel))
+                }
+                .padding(14)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+
+                // ── Tenure card ───────────────────────────────────────────
+                VStack(alignment: .leading, spacing: 12) {
                     Label("Repayment tenure", systemImage: "calendar")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color(.secondaryLabel))
+
+                    Text(tenureDisplay)
+                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .foregroundStyle(loanAccentColor(product.loanType))
+                        .frame(maxWidth: .infinity)
+
+                    Text("Repayment tenure")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color(.secondaryLabel))
+                        .frame(maxWidth: .infinity)
+
+                    Slider(
+                        value: Binding(
+                            get: { Double(flowVM.tenureMonths) },
+                            set: { flowVM.tenureMonths = Int($0) }
+                        ),
+                        in: Double(product.minimumTenure)...Double(product.maximumTenure),
+                        step: 6
+                    )
+                    .tint(loanAccentColor(product.loanType))
+
+                    HStack {
+                        Text(tenureLabel(product.minimumTenure))
+                        Spacer()
+                        Text(tenureLabel(product.maximumTenure))
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(.tertiaryLabel))
                 }
+                .padding(14)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
-                .padding(.bottom, 16)
+                .padding(.bottom, 12)
 
                 // ── EMI summary card ──────────────────────────────────────
-                GroupBox {
+                VStack(alignment: .leading, spacing: 0) {
+                    Label("EMI breakdown", systemImage: "chart.bar")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color(.label))
+                        .padding(.bottom, 10)
+
                     VStack(spacing: 0) {
                         EMISummaryRow(label: "Est. monthly EMI",
                                      value: "₹\(Int(flowVM.estimatedMonthlyEMI).inrFormatted)",
@@ -256,11 +324,10 @@ private struct LoanDetailsStepView: View {
                             value: "₹\(Int(flowVM.estimatedMonthlyEMI * Double(flowVM.tenureMonths)).inrFormatted)"
                         )
                     }
-                } label: {
-                    Label("EMI breakdown", systemImage: "chart.bar")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color(.secondaryLabel))
                 }
+                .padding(14)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
             }
@@ -275,56 +342,19 @@ private struct LoanDetailsStepView: View {
     private var tenureDisplay: String {
         let years = flowVM.tenureMonths / 12
         let months = flowVM.tenureMonths % 12
-        if months == 0 { return "\(years) years" }
+        if months == 0 { return "\(years) yr" }
+        if years == 0 { return "\(months) mo" }
         return "\(years) yr \(months) mo"
     }
 
-    private var quickAmountChips: some View {
-        let options: [Double] = [500_000, 1_000_000, 2_000_000, 5_000_000]
-            .filter { $0 >= product.minimumAmount && $0 <= product.maximumAmount }
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(options, id: \.self) { amt in
-                    quickChip(
-                        label: amt >= 100_000 ? "₹\(Int(amt / 100_000))L" : "₹\(Int(amt / 1000))K",
-                        isSelected: Int(flowVM.requestedAmount) == Int(amt),
-                        color: loanAccentColor(product.loanType),
-                        action: { flowVM.requestedAmount = amt }
-                    )
-                }
-            }
-        }
+    private func tenureLabel(_ months: Int) -> String {
+        let y = months / 12
+        let m = months % 12
+        if m == 0 { return "\(y) yr" }
+        if y == 0 { return "\(m) mo" }
+        return "\(y) yr \(m) mo"
     }
 
-    private var quickTenureChips: some View {
-        let options = [12, 24, 60, 120, 180, 240]
-            .filter { $0 >= product.minimumTenure && $0 <= product.maximumTenure }
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(options, id: \.self) { m in
-                    quickChip(
-                        label: m >= 12 ? "\(m / 12)yr" : "\(m)mo",
-                        isSelected: flowVM.tenureMonths == m,
-                        color: loanAccentColor(product.loanType),
-                        action: { flowVM.tenureMonths = m }
-                    )
-                }
-            }
-        }
-    }
-
-    private func quickChip(label: String, isSelected: Bool, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(isSelected ? color : Color(.secondarySystemFill))
-                .foregroundStyle(isSelected ? .white : Color(.label))
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.15), value: isSelected)
-    }
 }
 
 private struct EMISummaryRow: View {
@@ -360,24 +390,6 @@ private struct PersonalDetailsStepView: View {
 
                 FlowStepHeader(step: .personalDetails, accentColor: loanAccentColor(flowVM.product.loanType))
 
-                // ── KYC pre-filled banner ─────────────────────────────────
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.shield.fill")
-                        .foregroundStyle(.green).font(.system(size: 18))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Details pre-filled from KYC")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("Review and edit if anything has changed")
-                            .font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
-                    }
-                    Spacer()
-                }
-                .padding(14)
-                .background(Color(.systemGreen).opacity(0.08))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(.systemGreen).opacity(0.2), lineWidth: 0.5))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 20)
 
                 // ── Basic info ────────────────────────────────────────────
                 GroupBox("Basic information") {
@@ -471,33 +483,6 @@ private struct PersonalDetailsStepView: View {
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
 
-                // ── Loan purpose ──────────────────────────────────────────
-                GroupBox("Loan purpose") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if showValidation && flowVM.loanPurpose.trimmed.isEmpty {
-                            Text("Please select a purpose")
-                                .font(.system(size: 12)).foregroundStyle(.red)
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(loanPurposeOptions(for: flowVM.product.loanType), id: \.self) { option in
-                                    Button(action: { flowVM.loanPurpose = option }) {
-                                        Text(option)
-                                            .font(.system(size: 13, weight: flowVM.loanPurpose == option ? .medium : .regular))
-                                            .padding(.horizontal, 14).padding(.vertical, 8)
-                                            .background(flowVM.loanPurpose == option
-                                                        ? loanAccentColor(flowVM.product.loanType)
-                                                        : Color(.secondarySystemFill))
-                                            .foregroundStyle(flowVM.loanPurpose == option ? .white : Color(.label))
-                                            .clipShape(Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .animation(.easeInOut(duration: 0.15), value: flowVM.loanPurpose)
-                                }
-                            }
-                        }
-                    }
-                }
                 .padding(.horizontal, 16).padding(.bottom, 32)
             }
         }
@@ -525,187 +510,198 @@ private struct UploadDocumentsStepView: View {
 
     @State private var pickingFor: LoanDocumentRequirement?
     @State private var photosItem: PhotosPickerItem?
+    @State private var showSourcePicker = false
+    @State private var showFilePicker = false
+    @State private var showPhotoPicker = false
+    @State private var infoDocument: LoanDocumentRequirement? = nil
 
-    private let appAccent = Color(hex: "7E58F4")
-    private let appBg     = Color(hex: "F0EDFF")
+    private let accent = Color(hex: "7E58F4")
+    private let bgTint = Color(hex: "F0EDFF")
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
 
-                FlowStepHeader(step: .uploadDocuments, accentColor: appAccent)
+                FlowStepHeader(step: .uploadDocuments, accentColor: accent)
 
                 // ── KYC auto-attached ─────────────────────────────
                 if let kyc = borrowerVM.session.kycProfile, !kyc.documents.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(spacing: 0) {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.shield.fill")
-                                .font(.system(size: 16))
+                                .font(.system(size: 15))
                                 .foregroundStyle(.green)
-                            Text("From KYC (auto-attached)")
+                            Text("KYC Documents (auto-attached)")
                                 .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Color(.label))
+                            Spacer()
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Color.green.opacity(0.06))
 
                         ForEach(kyc.documents) { doc in
                             HStack(spacing: 12) {
                                 Image(systemName: "doc.text.fill")
-                                    .font(.system(size: 18))
+                                    .font(.system(size: 16))
                                     .foregroundStyle(.green)
-                                    .frame(width: 36, height: 36)
-                                    .background(.green.opacity(0.1))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-
-                                VStack(alignment: .leading, spacing: 2) {
+                                    .frame(width: 32)
+                                VStack(alignment: .leading, spacing: 1) {
                                     Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
                                         .font(.system(size: 14, weight: .medium))
                                     Text("Verified")
-                                        .font(.system(size: 12))
+                                        .font(.system(size: 11))
                                         .foregroundStyle(.green)
                                 }
                                 Spacer()
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(.green)
-                                    .font(.system(size: 18))
                             }
-                            .padding(12)
-                            .background(Color(.systemBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            if doc.id != kyc.documents.last?.id {
+                                Divider().padding(.leading, 60)
+                            }
                         }
                     }
-                    .padding(16)
-                    .background(appBg.opacity(0.5))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .background(Color(.systemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                     .padding(.horizontal, 16)
                     .padding(.bottom, 16)
                 }
 
-                // ── Required documents ────────────────────────────
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("Required Documents")
-                            .font(.system(size: 14, weight: .semibold))
-                        Spacer()
-                        Text("\(flowVM.uploadedCount)/\(flowVM.totalDocCount)")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(appAccent)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(appBg)
-                            .clipShape(Capsule())
-                    }
+                // ── Required documents header ─────────────────────
+                HStack {
+                    Text("Required Documents")
+                        .font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                    Text("\(flowVM.uploadedCount) of \(flowVM.totalDocCount)")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(accent)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
 
+                // ── Document rows ─────────────────────────────────
+                VStack(spacing: 0) {
                     ForEach(flowVM.requiredDocuments) { req in
                         let uploaded = flowVM.uploadedItem(for: req)
                         let isUploaded = uploaded != nil
 
-                        VStack(spacing: 0) {
-                            HStack(spacing: 12) {
-                                // Icon
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .fill(isUploaded ? Color.green.opacity(0.1) : appBg)
-                                        .frame(width: 40, height: 40)
-                                    Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.badge.plus")
-                                        .font(.system(size: 18))
-                                        .foregroundStyle(isUploaded ? .green : appAccent)
-                                }
+                        HStack(spacing: 12) {
+                            // Left: Icon
+                            Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.text")
+                                .font(.system(size: 20))
+                                .foregroundStyle(isUploaded ? .green : accent)
+                                .frame(width: 28)
 
-                                // Text
-                                VStack(alignment: .leading, spacing: 3) {
-                                    HStack(spacing: 6) {
-                                        Text(req.displayName)
-                                            .font(.system(size: 14, weight: .medium))
-                                            .foregroundStyle(Color(.label))
-                                        if req.isMandatory {
-                                            Text("Required")
-                                                .font(.system(size: 10, weight: .semibold))
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(appAccent.opacity(0.8))
-                                                .clipShape(Capsule())
-                                        }
+                            // Middle: Text
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 5) {
+                                    Text(req.displayName)
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(Color(.label))
+                                    if req.isMandatory {
+                                        Text("*")
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(.red)
                                     }
-                                    Text(isUploaded ? (uploaded?.fileName ?? "Uploaded") : req.hint)
+                                }
+                                if isUploaded {
+                                    Text(uploaded?.fileName ?? "Uploaded")
                                         .font(.system(size: 12))
-                                        .foregroundStyle(isUploaded ? .green : Color(.secondaryLabel))
+                                        .foregroundStyle(.green)
+                                        .lineLimit(1)
+                                } else {
+                                    Text(req.hint)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(Color(.secondaryLabel))
                                         .lineLimit(1)
                                 }
+                            }
 
-                                Spacer()
+                            Spacer()
 
-                                // Action button
+                            // Right: Action buttons
+                            HStack(spacing: 10) {
+                                // Info button
+                                Button {
+                                    infoDocument = req
+                                } label: {
+                                    Image(systemName: "info.circle")
+                                        .font(.system(size: 16))
+                                        .foregroundStyle(Color(.systemGray))
+                                }
+                                .buttonStyle(.plain)
+
                                 if isUploaded {
-                                    Button { flowVM.removeDocument(for: req) } label: {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.system(size: 20))
-                                            .foregroundStyle(Color(.systemGray3))
+                                    Button {
+                                        pickingFor = req
+                                        showSourcePicker = true
+                                    } label: {
+                                        Image(systemName: "arrow.triangle.2.circlepath")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(accent)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button {
+                                        flowVM.removeDocument(for: req)
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .font(.system(size: 14))
+                                            .foregroundStyle(Color(.systemGray))
+                                    }
+                                    .buttonStyle(.plain)
+                                } else {
+                                    Button {
+                                        pickingFor = req
+                                        showSourcePicker = true
+                                    } label: {
+                                        Text("Upload")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.white)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 7)
+                                            .background(accent)
+                                            .clipShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-
-                            // Upload button
-                            Button { pickingFor = req } label: {
-                                HStack(spacing: 6) {
-                                    Image(systemName: isUploaded ? "arrow.triangle.2.circlepath" : "arrow.up.circle.fill")
-                                        .font(.system(size: 13))
-                                    Text(isUploaded ? "Replace" : "Upload")
-                                        .font(.system(size: 13, weight: .medium))
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .foregroundStyle(isUploaded ? Color(.secondaryLabel) : appAccent)
-                                .background(isUploaded ? Color(.systemGray6) : appBg)
-                            }
-                            .buttonStyle(.plain)
                         }
-                        .background(Color(.systemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(isUploaded ? Color.green.opacity(0.3) : Color(.separator).opacity(0.3), lineWidth: 1)
-                        )
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+
+                        if req.id != flowVM.requiredDocuments.last?.id {
+                            Divider().padding(.leading, 56)
+                        }
                     }
                 }
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
 
                 // ── Guidelines ────────────────────────────────────
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(appAccent)
-                            .font(.system(size: 14))
-                        Text("Upload Guidelines")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color(.label))
-                    }
-                    ForEach(["JPG, PNG, PDF — max 5 MB each",
-                             "Documents must be clear and fully visible",
-                             "All documents must be valid and not expired",
-                             "Required docs must be uploaded to submit"], id: \.self) { tip in
-                        HStack(alignment: .top, spacing: 8) {
-                            Circle()
-                                .fill(appAccent.opacity(0.5))
-                                .frame(width: 5, height: 5)
-                                .padding(.top, 6)
-                            Text(tip)
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color(.secondaryLabel))
-                        }
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Guidelines", systemImage: "info.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color(.secondaryLabel))
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        guidelineRow("JPG, PNG, or PDF — max 5 MB each")
+                        guidelineRow("Documents must be clear and fully visible")
+                        guidelineRow("All documents must be valid and not expired")
                     }
                 }
                 .padding(14)
-                .background(appBg.opacity(0.5))
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 20)
 
-                // ── Submission error ──────────────────────────────
+                // ── Error ─────────────────────────────────────────
                 if let err = flowVM.submissionError {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -715,8 +711,27 @@ private struct UploadDocumentsStepView: View {
                 }
             }
         }
+        .background(Color(hex: "F0EDFF"))
+        .alert(infoDocument?.displayName ?? "Document Info",
+               isPresented: Binding(get: { infoDocument != nil }, set: { if !$0 { infoDocument = nil } })) {
+            Button("OK", role: .cancel) { infoDocument = nil }
+        } message: {
+            Text(infoDocument?.hint ?? "")
+        }
+        // Source picker: Gallery or Files
+        .confirmationDialog("Upload from", isPresented: $showSourcePicker, titleVisibility: .visible) {
+            Button("Photo Library") {
+                showPhotoPicker = true
+            }
+            Button("Files") {
+                showFilePicker = true
+            }
+            Button("Cancel", role: .cancel) {
+                pickingFor = nil
+            }
+        }
         .photosPicker(
-            isPresented: Binding(get: { pickingFor != nil }, set: { if !$0 { pickingFor = nil } }),
+            isPresented: $showPhotoPicker,
             selection: $photosItem,
             matching: .any(of: [.images])
         )
@@ -732,16 +747,39 @@ private struct UploadDocumentsStepView: View {
             photosItem = nil
             pickingFor = nil
         }
+        .fileImporter(
+            isPresented: $showFilePicker,
+            allowedContentTypes: [.pdf, .image],
+            allowsMultipleSelection: false
+        ) { result in
+            guard let req = pickingFor else { return }
+            switch result {
+            case .success(let urls):
+                if let url = urls.first {
+                    let isPDF = url.pathExtension.lowercased() == "pdf"
+                    let item = UploadedDocumentItem(
+                        requiredType: req,
+                        fileName: url.lastPathComponent,
+                        fileURL: url,
+                        fileType: isPDF ? .pdf : .image
+                    )
+                    flowVM.attachDocument(item)
+                }
+            case .failure:
+                break
+            }
+            pickingFor = nil
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
                 if !flowVM.allMandatoryUploaded {
-                    Text("Upload all required documents to submit")
+                    Text("Upload all required (*) documents to submit")
                         .font(.system(size: 12))
                         .foregroundStyle(Color(.secondaryLabel))
                 }
                 FlowContinueButton(
                     title: flowVM.isSubmitting ? "Submitting…" : "Submit Application",
-                    accentColor: appAccent,
+                    accentColor: accent,
                     isDisabled: !flowVM.allMandatoryUploaded || flowVM.isSubmitting
                 ) {
                     Task { await flowVM.submit(using: borrowerVM) }
@@ -750,90 +788,16 @@ private struct UploadDocumentsStepView: View {
         }
     }
 
-
-    private let uploadTips = [
-        "Accepted formats: JPG, PNG, PDF (max 5 MB each).",
-        "Ensure documents are clear, in-focus, and fully visible.",
-        "All documents must be valid and not expired.",
-        "Marked required (★) docs must be uploaded to submit.",
-    ]
-}
-
-// MARK: - Document Upload Row
-
-private struct DocumentUploadRow: View {
-    let requirement: LoanDocumentRequirement
-    let uploadedItem: UploadedDocumentItem?
-    let accentColor: Color
-    let onUpload: () -> Void
-    let onRemove: () -> Void
-
-    private var isUploaded: Bool { uploadedItem != nil }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.badge.plus")
-                    .font(.system(size: 20))
-                    .foregroundStyle(isUploaded ? Color(.systemGreen) : accentColor)
-                    .frame(width: 32)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(requirement.displayName)
-                            .font(.system(size: 14, weight: .medium))
-                        if requirement.isMandatory {
-                            Text("Required")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.orange)
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(Color.orange.opacity(0.1))
-                                .clipShape(Capsule())
-                        }
-                    }
-                    Text(isUploaded ? (uploadedItem?.fileName ?? "Uploaded") : requirement.hint)
-                        .font(.system(size: 12))
-                        .foregroundStyle(isUploaded ? Color(.systemGreen) : Color(.secondaryLabel))
-                        .lineLimit(2)
-                }
-
-                Spacer()
-
-                if isUploaded {
-                    Button(action: onRemove) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 20))
-                            .foregroundStyle(Color(.systemGray3))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(12)
-
-            // Upload / re-upload tap area
-            Button(action: onUpload) {
-                HStack(spacing: 6) {
-                    Image(systemName: isUploaded ? "arrow.triangle.2.circlepath" : "plus")
-                        .font(.system(size: 12))
-                    Text(isUploaded ? "Replace" : "Upload")
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .foregroundStyle(isUploaded ? Color(.secondaryLabel) : accentColor)
-                .background(Color(.secondarySystemFill))
-            }
-            .buttonStyle(.plain)
+    private func guidelineRow(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color(.tertiaryLabel))
+                .padding(.top, 2)
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(Color(.secondaryLabel))
         }
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(
-                    isUploaded ? Color(.systemGreen).opacity(0.5) : Color(.separator).opacity(0.5),
-                    lineWidth: isUploaded ? 1 : 0.5
-                )
-        )
     }
 }
 
@@ -1113,7 +1077,7 @@ struct FlowContinueButton: View {
     }
 }
 
-// MARK: - Loan-type accent colour
+// MARK: - Loan-type accent colour (view-layer helper)
 
 func loanAccentColor(_ type: LoanType) -> Color {
     Color(hex: "7E58F4")
