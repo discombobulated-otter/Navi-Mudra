@@ -100,16 +100,35 @@ struct ProfileView: View {
                         ])
                     }
 
-                    // ── Address section
-                    if profile.addressLine1 != nil || profile.addressLine2 != nil {
+                    // ── Current Address section
+                    if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
                         VStack(alignment: .leading, spacing: 6) {
-                            SectionLabel(text: "Address")
+                            SectionLabel(text: "Current Address")
                             ProfileSection(rows: [
                                 ProfileDetailRow(
                                     icon: "mappin.circle.fill",
                                     tint: "7E58F4",
-                                    title: "Address",
-                                    value: [profile.addressLine1, profile.addressLine2, profile.city, profile.state, profile.pincode]
+                                    title: "Current Address",
+                                    value: [profile.currentAddressLine1, profile.currentAddressLine2, profile.currentCity, profile.currentState, profile.currentPincode, profile.currentCountry]
+                                        .compactMap { $0 }
+                                        .filter { !$0.isEmpty }
+                                        .joined(separator: ", "),
+                                    action: { activeSheet = .editProfile }
+                                )
+                            ])
+                        }
+                    }
+
+                    // ── Permanent Address section
+                    if profile.permanentAddressLine1 != nil || profile.permanentAddressLine2 != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionLabel(text: "Permanent Address")
+                            ProfileSection(rows: [
+                                ProfileDetailRow(
+                                    icon: "house.circle.fill",
+                                    tint: "7E58F4",
+                                    title: "Permanent Address",
+                                    value: [profile.permanentAddressLine1, profile.permanentAddressLine2, profile.permanentCity, profile.permanentState, profile.permanentPincode, profile.permanentCountry]
                                         .compactMap { $0 }
                                         .filter { !$0.isEmpty }
                                         .joined(separator: ", "),
@@ -155,7 +174,11 @@ struct ProfileView: View {
                             title: "Logout",
                             value: "Sign out from your account",
                             titleColor: Color(hex: "E05050"),
-                            action: { showLogoutAlert = true }
+                            action: {
+                                withAnimation {
+                                    viewModel.logout()
+                                }
+                            }
                         )
                     ])
                 }
@@ -826,7 +849,7 @@ struct ProfileDetailRow: Identifiable {
     let title: String
     let value: String
     var titleColor: Color = AppTheme.Colors.textPrimary
-    var action: (() -> Void)?
+    var action: (() -> Void)? = nil
 }
 
 private struct ProfileSection: View {
@@ -835,37 +858,14 @@ private struct ProfileSection: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                Button {
-                    row.action?()
-                } label: {
-                    HStack(spacing: 14) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(hex: row.tint).opacity(0.12))
-                                .frame(width: 32, height: 32)
-                            Image(systemName: row.icon)
-                                .font(.system(size: 14))
-                                .foregroundColor(Color(hex: row.tint))
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
-                                .font(.system(size: 12))
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                            Text(row.value)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(row.titleColor)
-                                .multilineTextAlignment(.leading)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12))
-                            .foregroundColor(Color.gray.opacity(0.4))
+                if let action = row.action {
+                    Button(action: action) {
+                        rowContent(row)
                     }
-                    .contentShape(Rectangle())
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .buttonStyle(.plain)
+                } else {
+                    rowContent(row)
                 }
-                .buttonStyle(.plain)
 
                 if row.id != rows.last?.id {
                     Divider().padding(.leading, 60)
@@ -874,6 +874,35 @@ private struct ProfileSection: View {
         }
         .background(AppTheme.Colors.surface)
         .cornerRadius(AppTheme.Radius.card)
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: ProfileDetailRow) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: row.tint).opacity(0.12))
+                    .frame(width: 32, height: 32)
+                Image(systemName: row.icon)
+                    .font(.system(size: 14))
+                    .foregroundColor(Color(hex: row.tint))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(row.value)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(row.titleColor)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(Color.gray.opacity(0.4))
+        }
+        .contentShape(Rectangle())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 }
 
@@ -927,14 +956,24 @@ private struct EditProfileSheet: View {
                     .keyboardType(.numberPad)
             }
 
-            Section("Address") {
-                TextField("Address line 1", text: optionalText($draft.addressLine1))
-                TextField("Address line 2", text: optionalText($draft.addressLine2))
-                TextField("City", text: optionalText($draft.city))
-                TextField("State", text: optionalText($draft.state))
-                TextField("Pincode", text: optionalText($draft.pincode))
+            Section("Current Address") {
+                TextField("Address line 1", text: optionalText($draft.currentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.currentAddressLine2))
+                TextField("City", text: optionalText($draft.currentCity))
+                TextField("State", text: optionalText($draft.currentState))
+                TextField("Pincode", text: optionalText($draft.currentPincode))
                     .keyboardType(.numberPad)
-                TextField("Country", text: optionalText($draft.country))
+                TextField("Country", text: optionalText($draft.currentCountry))
+            }
+
+            Section("Permanent Address") {
+                TextField("Address line 1", text: optionalText($draft.permanentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.permanentAddressLine2))
+                TextField("City", text: optionalText($draft.permanentCity))
+                TextField("State", text: optionalText($draft.permanentState))
+                TextField("Pincode", text: optionalText($draft.permanentPincode))
+                    .keyboardType(.numberPad)
+                TextField("Country", text: optionalText($draft.permanentCountry))
             }
 
         }
