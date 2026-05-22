@@ -118,13 +118,23 @@ Authorization: Bearer <access_token>
   ```json
   {"email": "user@example.com"}
   ```
-- **Description**: Sends an email with a short-lived JWT link.
-- **Success** (`200`): `{ "status": "success", "data": { "message": "Reset link sent to email" } }`
+- **Description**: Generates a 6-digit OTP and sends it via email.
+- **Success** (`200`): `{ "status": "success", "data": { "message": "Password reset OTP sent to email.", "devOtp": "123456" } }`
 
-### 8️⃣ Reset Password (Borrower & Employee)
+### 8️⃣ Verify Password Reset OTP (Borrower & Employee)
+- **URLs**: `/borrower/verify-forgot-password-otp` | `/employee/verify-forgot-password-otp`
+- **Method**: `POST`
+- **Body**:
+  ```json
+  {"email": "user@example.com", "otp": "123456"}
+  ```
+- **Description**: Verifies the OTP and returns a short-lived JWT token to be used for the password reset.
+- **Success** (`200`): `{ "status": "success", "data": { "message": "OTP verified successfully.", "token": "<jwt_reset_token>" } }`
+
+### 9️⃣ Reset Password (Borrower & Employee)
 - **URLs**: `/borrower/change-password` | `/employee/change-password`
 - **Method**: `POST`
-- **Headers**: `Authorization: Bearer <reset_token>`
+- **Headers**: `Authorization: Bearer <jwt_reset_token>`
 - **Body**:
   ```json
   {"newPassword": "NewSecret123"}

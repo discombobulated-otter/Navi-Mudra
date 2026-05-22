@@ -277,6 +277,35 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'User with this email does not exist');
     }
 
+    const otp = this.generateNumericOtp();
+    await this.storeOtp(email, otp, 'reset-password');
+
+    // Send OTP via email
+    await sendOtp(email, otp, 'reset-password');
+
+    logger.info({ email }, '🔑 Password reset OTP generated');
+
+    return {
+      message: 'Password reset OTP sent to email.',
+      ...(process.env.NODE_ENV !== 'production' && { devOtp: otp }),
+    };
+  }
+
+  async verifyForgotPasswordOtp(email: string, otp: string) {
+    const cache = await this.getOtp(email, 'reset-password');
+    if (!cache || cache.purpose !== 'reset-password' || cache.otp !== otp) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid or expired OTP');
+    }
+    if (Date.now() > cache.expiresAt) {
+      await this.deleteOtp(email, 'reset-password');
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'OTP has expired');
+    }
+
+    const user = await authRepository.findUserByEmail(email);
+    if (!user) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'User not found');
+    }
+
     // Determine role (for token)
     let role = 'borrower';
     const employee = await authRepository.findBankEmployeeByEmail(email);
@@ -295,14 +324,12 @@ export class AuthService {
     };
     const resetToken = generateAccessToken(resetPayload);
 
-    // Send token via email (reuse sendOtp for simplicity)
-    await sendOtp(email, resetToken, 'reset-password');
-
-    logger.info({ email }, '🔑 Password reset token generated');
+    // Delete OTP as it is now successfully verified
+    await this.deleteOtp(email, 'reset-password');
 
     return {
-      message: 'Password reset token sent to email.',
-      ...(process.env.NODE_ENV !== 'production' && { devToken: resetToken }),
+      message: 'OTP verified successfully.',
+      token: resetToken,
     };
   }
 
