@@ -273,19 +273,13 @@ public final class BorrowerViewModel {
 //        dataStore.endSession()
 //    }
     
-//     MARK: - Authentication / Session Control
-    
-    public func logout() {
-        dataStore.endSession()
-        session.isLoggedIn = false
-    }
-    
     // MARK: - Authentication / Session Control
     
     public func logout() {
         dataStore.endSession()
         session.isLoggedIn = false
     }
+    
     
     // MARK: - Data Persistence
     

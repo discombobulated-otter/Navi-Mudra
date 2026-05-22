@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var showNotifications = false
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
+    @State private var showKYCForm       = false
 
     private var session:    BorrowerSession    { viewModel.session }
     private var profile:    BorrowerProfile?   { session.profile }
@@ -58,14 +59,38 @@ struct HomeView: View {
                     }
 
                     if !session.isOnboardingComplete {
-                        SetupProgressCard(session: session)
+                        Button {
+                            showKYCForm = true
+                        } label: {
+                            SetupProgressCard(session: session)
+                        }
+                        .buttonStyle(.plain)
                     }
 
                     switch kycStatus {
-                    case .pending, .submitted:    KYCStatusBanner(status: .pending)
-                    case .reuploadRequired:       KYCStatusBanner(status: .reuploadRequired)
-                    case .rejected:               KYCStatusBanner(status: .rejected)
-                    default:                      EmptyView()
+                    case .pending, .submitted:
+                        Button {
+                            showKYCForm = true
+                        } label: {
+                            KYCStatusBanner(status: .pending)
+                        }
+                        .buttonStyle(.plain)
+                    case .reuploadRequired:
+                        Button {
+                            showKYCForm = true
+                        } label: {
+                            KYCStatusBanner(status: .reuploadRequired)
+                        }
+                        .buttonStyle(.plain)
+                    case .rejected:
+                        Button {
+                            showKYCForm = true
+                        } label: {
+                            KYCStatusBanner(status: .rejected)
+                        }
+                        .buttonStyle(.plain)
+                    default:
+                        EmptyView()
                     }
 
                     if let app = session.currentApplication {
@@ -88,6 +113,9 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $showProfile) {
                 ProfileView(viewModel: viewModel)
+            }
+            .navigationDestination(isPresented: $showKYCForm) {
+                KYCFormView(viewModel: viewModel)
             }
         }
     }
