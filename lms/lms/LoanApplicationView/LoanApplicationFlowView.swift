@@ -21,7 +21,7 @@ struct LoanApplicationFlowView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(.systemGroupedBackground).ignoresSafeArea()
+                Color(hex: "F0EDFF").ignoresSafeArea()
 
                 switch flowVM.currentStep {
                 case .loanDetails:
@@ -523,81 +523,189 @@ private struct UploadDocumentsStepView: View {
     @Bindable var flowVM: LoanApplicationFlowViewModel
     let borrowerVM: BorrowerViewModel
 
-    // PhotosPicker state — one picker shared, keyed by requirement being picked
     @State private var pickingFor: LoanDocumentRequirement?
     @State private var photosItem: PhotosPickerItem?
-    @State private var showFilePicker = false
+
+    private let appAccent = Color(hex: "7E58F4")
+    private let appBg     = Color(hex: "F0EDFF")
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
 
-                FlowStepHeader(step: .uploadDocuments, accentColor: loanAccentColor(flowVM.product.loanType))
+                FlowStepHeader(step: .uploadDocuments, accentColor: appAccent)
 
-                // ── KYC auto-attached ─────────────────────────────────────
+                // ── KYC auto-attached ─────────────────────────────
                 if let kyc = borrowerVM.session.kycProfile, !kyc.documents.isEmpty {
-                    GroupBox {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.shield.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(.green)
+                            Text("From KYC (auto-attached)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color(.label))
+                        }
+
+                        ForEach(kyc.documents) { doc in
+                            HStack(spacing: 12) {
+                                Image(systemName: "doc.text.fill")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(.green)
+                                    .frame(width: 36, height: 36)
+                                    .background(.green.opacity(0.1))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
+                                        .font(.system(size: 14, weight: .medium))
+                                    Text("Verified")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.green)
+                                }
+                                Spacer()
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(.green)
+                                    .font(.system(size: 18))
+                            }
+                            .padding(12)
+                            .background(Color(.systemBackground))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    .padding(16)
+                    .background(appBg.opacity(0.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 16)
+                }
+
+                // ── Required documents ────────────────────────────
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Required Documents")
+                            .font(.system(size: 14, weight: .semibold))
+                        Spacer()
+                        Text("\(flowVM.uploadedCount)/\(flowVM.totalDocCount)")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(appAccent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(appBg)
+                            .clipShape(Capsule())
+                    }
+
+                    ForEach(flowVM.requiredDocuments) { req in
+                        let uploaded = flowVM.uploadedItem(for: req)
+                        let isUploaded = uploaded != nil
+
                         VStack(spacing: 0) {
-                            ForEach(kyc.documents) { doc in
-                                KYCDocAttachedRow(doc: doc)
-                                if doc.id != kyc.documents.last?.id {
-                                    Divider().padding(.leading, 44)
+                            HStack(spacing: 12) {
+                                // Icon
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .fill(isUploaded ? Color.green.opacity(0.1) : appBg)
+                                        .frame(width: 40, height: 40)
+                                    Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.badge.plus")
+                                        .font(.system(size: 18))
+                                        .foregroundStyle(isUploaded ? .green : appAccent)
+                                }
+
+                                // Text
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(req.displayName)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .foregroundStyle(Color(.label))
+                                        if req.isMandatory {
+                                            Text("Required")
+                                                .font(.system(size: 10, weight: .semibold))
+                                                .foregroundStyle(.white)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(appAccent.opacity(0.8))
+                                                .clipShape(Capsule())
+                                        }
+                                    }
+                                    Text(isUploaded ? (uploaded?.fileName ?? "Uploaded") : req.hint)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(isUploaded ? .green : Color(.secondaryLabel))
+                                        .lineLimit(1)
+                                }
+
+                                Spacer()
+
+                                // Action button
+                                if isUploaded {
+                                    Button { flowVM.removeDocument(for: req) } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 20))
+                                            .foregroundStyle(Color(.systemGray3))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                        }
-                    } label: {
-                        Label("From KYC onboarding (auto-attached)", systemImage: "checkmark.shield.fill")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(Color(.systemGreen))
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 16)
-                }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
 
-                // ── Required documents ────────────────────────────────────
-                GroupBox {
-                    VStack(spacing: 10) {
-                        ForEach(flowVM.requiredDocuments) { req in
-                            DocumentUploadRow(
-                                requirement: req,
-                                uploadedItem: flowVM.uploadedItem(for: req),
-                                accentColor: loanAccentColor(flowVM.product.loanType),
-                                onUpload: { pickingFor = req },
-                                onRemove: { flowVM.removeDocument(for: req) }
-                            )
-                        }
-                    }
-                } label: {
-                    Label(
-                        "\(flowVM.product.name) — required documents (\(flowVM.uploadedCount)/\(flowVM.totalDocCount))",
-                        systemImage: "doc.badge.plus"
-                    )
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color(.secondaryLabel))
-                }
-                .padding(.horizontal, 16).padding(.bottom, 16)
-
-                // ── Upload guidelines ─────────────────────────────────────
-                GroupBox {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(uploadTips, id: \.self) { tip in
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 12)).foregroundStyle(Color(.tertiaryLabel))
-                                    .padding(.top, 2)
-                                Text(tip)
-                                    .font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
-                                    .fixedSize(horizontal: false, vertical: true)
+                            // Upload button
+                            Button { pickingFor = req } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: isUploaded ? "arrow.triangle.2.circlepath" : "arrow.up.circle.fill")
+                                        .font(.system(size: 13))
+                                    Text(isUploaded ? "Replace" : "Upload")
+                                        .font(.system(size: 13, weight: .medium))
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(isUploaded ? Color(.secondaryLabel) : appAccent)
+                                .background(isUploaded ? Color(.systemGray6) : appBg)
                             }
+                            .buttonStyle(.plain)
+                        }
+                        .background(Color(.systemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(isUploaded ? Color.green.opacity(0.3) : Color(.separator).opacity(0.3), lineWidth: 1)
+                        )
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+
+                // ── Guidelines ────────────────────────────────────
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(appAccent)
+                            .font(.system(size: 14))
+                        Text("Upload Guidelines")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color(.label))
+                    }
+                    ForEach(["JPG, PNG, PDF — max 5 MB each",
+                             "Documents must be clear and fully visible",
+                             "All documents must be valid and not expired",
+                             "Required docs must be uploaded to submit"], id: \.self) { tip in
+                        HStack(alignment: .top, spacing: 8) {
+                            Circle()
+                                .fill(appAccent.opacity(0.5))
+                                .frame(width: 5, height: 5)
+                                .padding(.top, 6)
+                            Text(tip)
+                                .font(.system(size: 12))
+                                .foregroundStyle(Color(.secondaryLabel))
                         }
                     }
-                } label: {
-                    Label("Upload guidelines", systemImage: "info.circle")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color(.secondaryLabel))
                 }
-                .padding(.horizontal, 16).padding(.bottom, 32)
+                .padding(14)
+                .background(appBg.opacity(0.5))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 20)
 
-                // ── Submission error ──────────────────────────────────────
+                // ── Submission error ──────────────────────────────
                 if let err = flowVM.submissionError {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
@@ -607,7 +715,6 @@ private struct UploadDocumentsStepView: View {
                 }
             }
         }
-        // PhotosPicker triggered per requirement row
         .photosPicker(
             isPresented: Binding(get: { pickingFor != nil }, set: { if !$0 { pickingFor = nil } }),
             selection: $photosItem,
@@ -628,13 +735,13 @@ private struct UploadDocumentsStepView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
                 if !flowVM.allMandatoryUploaded {
-                    Text("Upload all required (\(Image(systemName: "asterisk"))) documents to submit")
+                    Text("Upload all required documents to submit")
                         .font(.system(size: 12))
                         .foregroundStyle(Color(.secondaryLabel))
                 }
                 FlowContinueButton(
-                    title: flowVM.isSubmitting ? "Submitting…" : "Submit application",
-                    accentColor: loanAccentColor(flowVM.product.loanType),
+                    title: flowVM.isSubmitting ? "Submitting…" : "Submit Application",
+                    accentColor: appAccent,
                     isDisabled: !flowVM.allMandatoryUploaded || flowVM.isSubmitting
                 ) {
                     Task { await flowVM.submit(using: borrowerVM) }
@@ -642,6 +749,7 @@ private struct UploadDocumentsStepView: View {
             }
         }
     }
+
 
     private let uploadTips = [
         "Accepted formats: JPG, PNG, PDF (max 5 MB each).",
@@ -1005,21 +1113,10 @@ struct FlowContinueButton: View {
     }
 }
 
-// MARK: - Loan-type accent colour (view-layer helper)
+// MARK: - Loan-type accent colour
 
 func loanAccentColor(_ type: LoanType) -> Color {
-    switch type {
-    case .personal:   return Color(.systemIndigo)
-    case .home:       return Color(.systemBlue)
-    case .vehicle:    return Color(.systemTeal)
-    case .business:   return Color(.systemPurple)
-    case .education:  return Color(.systemOrange)
-    case .gold:       return Color(red: 0.78, green: 0.64, blue: 0.15)
-    case .insurance:  return Color(.systemGreen)
-    case .taxation:   return Color(.systemRed)
-    case .quick:      return Color(.systemCyan)
-    case .government: return Color(.systemBrown)
-    }
+    Color(hex: "7E58F4")
 }
 
 // MARK: - Loan purpose options per loan type

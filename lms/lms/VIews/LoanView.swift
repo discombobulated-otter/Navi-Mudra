@@ -15,6 +15,7 @@ struct LoanView: View {
     @State private var sliderAmount: Double                     = 50_000
     @FocusState private var amountFieldFocused: Bool
     @State private var showAllCategoriesSheet: Bool             = false
+    @State private var selectedLoanProduct: LoanProduct? = nil
 
     private var interestRate: Double { selectedTypeItem.defaultInterestRate }
 
@@ -61,7 +62,9 @@ struct LoanView: View {
 
                         LoanTypeGrid(
                             items: Array(MockData.loanTypes.prefix(4))
-                        )
+                        ) { item in
+                            selectedLoanProduct = loanProduct(from: item)
+                        }
                     }
 
                     // ── EMI Calculator
@@ -101,6 +104,11 @@ struct LoanView: View {
                     }
                 }
             }
+            .sheet(item: $selectedLoanProduct) { product in
+                LoanApplicationFlowView(product: product)
+                    .environment(viewModel)
+            }
+            
             .onChange(of: selectedTypeItem) { newItem in
                 selectedTenure = newItem.tenureOptions.contains(selectedTenure)
                     ? selectedTenure
@@ -111,7 +119,31 @@ struct LoanView: View {
             }
         }
     }
+    private func loanProduct(from item: MockData.LoanTypeItem) -> LoanProduct {
+            LoanProduct(
+                id: UUID(),
+                name: item.name,
+                loanType: item.type,
+                description: "\(item.name) - \(item.subtitle)",
+                minimumAmount: 10_000,
+                maximumAmount: item.maxAmount,
+                minimumTenure: item.tenureOptions.first ?? 6,
+                maximumTenure: item.tenureOptions.last ?? 60,
+                interestRate: item.defaultInterestRate,
+                processingFee: 999,
+                penaltyRate: 2.0,
+                minimumSalary: 15_000,
+                minimumCreditScore: 650,
+                featuresJson: nil,
+                isActive: true,
+                createdAt: Date(),
+                updatedAt: Date(),
+                closureDate: nil,
+                isClosed: false
+            )
+        }
 }
+
 
 // MARK: - EMI Calculator Card
 private struct EMICalculatorCard: View {
@@ -417,6 +449,7 @@ private struct ResultBreakdownItem: View {
 // MARK: - Loan Type Grid
 private struct LoanTypeGrid: View {
     let items: [MockData.LoanTypeItem]
+    var onSelect: ((MockData.LoanTypeItem) -> Void)? = nil   // ← NEW
 
     var body: some View {
         LazyVGrid(
@@ -424,29 +457,34 @@ private struct LoanTypeGrid: View {
             spacing: 12
         ) {
             ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 6) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(hex: item.iconBg))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: item.systemImage)
-                            .font(.system(size: 20))
+                Button {                        // ← wrap in Button
+                    onSelect?(item)
+                } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color(hex: item.iconBg))
+                                .frame(width: 44, height: 44)
+                            Image(systemName: item.systemImage)
+                                .font(.system(size: 20))
+                                .foregroundColor(Color(hex: item.iconFg))
+                        }
+                        Text(item.name)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Text(item.subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                        Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(Color(hex: item.iconFg))
                     }
-                    Text(item.name)
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
-                    Text(item.subtitle)
-                        .font(.system(size: 11))
-                        .foregroundColor(AppTheme.Colors.textSecondary)
-                    Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(Color(hex: item.iconFg))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(AppTheme.Colors.surface)
+                    .cornerRadius(AppTheme.Radius.card)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
-                .background(AppTheme.Colors.surface)
-                .cornerRadius(AppTheme.Radius.card)
+                .buttonStyle(.plain)            // ← keeps visual style same
             }
         }
     }

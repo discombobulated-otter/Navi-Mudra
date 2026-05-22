@@ -24,6 +24,7 @@ struct lmsApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: viewModel)
+                .environment(viewModel)
         }
     }
 }
