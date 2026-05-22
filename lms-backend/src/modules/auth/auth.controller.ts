@@ -1,0 +1,99 @@
+import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { authService } from './auth.service';
+import { asyncHandler } from '../../utils/asyncHandler';
+import { ApiResponse } from '../../utils/ApiResponse';
+import { HTTP_CODES } from '../../constants/http-codes';
+
+export class AuthController {
+  // ==========================================
+  // BORROWER CONTROLLERS
+  // ==========================================
+
+  borrowerRegisterInitiate = asyncHandler(async (req: Request, res: Response) => {
+    const { email, password, name, firstName, lastName } = req.body;
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    const result = await authService.initiateBorrowerRegister({
+      email,
+      passwordHash,
+      name,
+      firstName,
+      lastName,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
+  borrowerRegisterVerify = asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    const data = await authService.verifyBorrowerRegister(email, otp);
+
+    res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Borrower registration completed successfully', data));
+  });
+
+  borrowerLogin = asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    const data = await authService.loginBorrower({ email, passwordHash: password });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Borrower login successful', data));
+  });
+
+  // ==========================================
+  // EMPLOYEE CONTROLLERS
+  // ==========================================
+
+  employeeLogin = asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    const data = await authService.loginEmployee({ email, passwordHash: password });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Employee login successful', data));
+  });
+
+  // ==========================================
+  // PASSWORD RESET CONTROLLERS (SHARED)
+  // ==========================================
+
+  forgotPassword = asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.body;
+    const result = await authService.initiateForgotPassword(email);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
+  verifyForgotPasswordOtp = asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    const result = await authService.verifyPasswordResetOtp(email, otp);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
+  resetPassword = asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp, newPassword } = req.body;
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const result = await authService.resetPassword(email, otp, passwordHash);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
+  // ==========================================
+  // REFRESH & PROFILE CONTROLLERS (SHARED / GLOBAL)
+  // ==========================================
+
+  refreshToken = asyncHandler(async (req: Request, res: Response) => {
+    const { refreshToken } = req.body;
+    const tokens = await authService.refreshToken(refreshToken);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Tokens refreshed successfully', tokens));
+  });
+
+  logout = asyncHandler(async (req: Request, res: Response) => {
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Logged out successfully'));
+  });
+
+  me = asyncHandler(async (req: Request, res: Response) => {
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Profile retrieved successfully', req.user));
+  });
+}
+
+export const authController = new AuthController();
