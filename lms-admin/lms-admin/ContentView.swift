@@ -7,15 +7,13 @@
 
 import SwiftUI
 
+// MARK: - Content View
+// The root view of the app. Shows the Manager HomeScreen with preview data.
+
 struct ContentView: View {
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
-        }
-        .padding()
+        // Launch the Manager Tab View with sample data
+        ManagerTabView(viewModel: ManagerViewModel.preview())
     }
 }
 
