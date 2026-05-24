@@ -5,6 +5,9 @@
 
 import SwiftUI
 
+// MARK: - Content View
+// The root view of the app. Shows the Manager HomeScreen with preview data.
+
 struct ContentView: View {
     var dataStore: BankDataStore
     
@@ -179,28 +182,8 @@ struct AnalyticsBlock: View {
     let lightColor: Color
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: icon)
-                .font(.headline)
-                .foregroundStyle(color)
-                .padding(10)
-                .background(lightColor)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(AppTheme.Font.caption)
-                    .foregroundStyle(AppTheme.Colors.textSecondary)
-                
-                Text(value)
-                    .font(AppTheme.Font.callout)
-                    .fontWeight(.bold)
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle()
-        .shadow(color: Color.black.opacity(0.02), radius: 5, x: 0, y: 2)
+        // Launch the Manager Tab View with sample data
+        ManagerTabView(viewModel: ManagerViewModel.preview())
     }
 }
 
