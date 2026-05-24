@@ -10,7 +10,7 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
-    private let dataStore: BorrowerDataStore
+    public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
         self.dataStore = dataStore
@@ -273,19 +273,29 @@ public final class BorrowerViewModel {
 //        dataStore.endSession()
 //    }
     
-//     MARK: - Authentication / Session Control
-    
-    public func logout() {
-        dataStore.endSession()
-        session.isLoggedIn = false
-    }
-    
     // MARK: - Authentication / Session Control
     
     public func logout() {
         dataStore.endSession()
         session.isLoggedIn = false
+        let token = TokenManager.shared.accessToken
+        TokenManager.shared.clearTokens()
+        
+        if let token = token {
+            Task {
+                do {
+                    let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                        path: "auth/logout",
+                        method: "POST",
+                        requiresAuth: true
+                    )
+                } catch {
+                    print("Backend logout failed: \(error)")
+                }
+            }
+        }
     }
+    
     
     // MARK: - Data Persistence
     

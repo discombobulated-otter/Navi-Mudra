@@ -47,7 +47,7 @@ enum MockData {
     }()
 
     // MARK: - Loan Type Display Items (bound to LoanType enum)
-    struct LoanTypeItem: Identifiable, Equatable {
+    struct LoanTypeItem: Identifiable, Equatable, Hashable{
         let id = UUID()
         let systemImage: String
         let name: String
@@ -554,5 +554,33 @@ extension BorrowerViewModel {
         let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: BorrowerDataStore())
         vm.session = MockData.multiLoanSession
         return vm
+    }
+}
+
+// MARK: - LoanTypeItem → LoanProduct Bridge
+extension MockData.LoanTypeItem {
+    /// Creates a LoanProduct matching this loan type item's properties.
+    var asLoanProduct: LoanProduct {
+        LoanProduct(
+            id: UUID(),
+            name: name,
+            loanType: type,
+            description: subtitle,
+            minimumAmount: 10_000,
+            maximumAmount: maxAmount,
+            minimumTenure: tenureOptions.min() ?? 6,
+            maximumTenure: tenureOptions.max() ?? 60,
+            interestRate: defaultInterestRate,
+            processingFee: 999,
+            penaltyRate: 2.0,
+            minimumSalary: 15_000,
+            minimumCreditScore: 650,
+            featuresJson: nil,
+            isActive: true,
+            createdAt: Date(),
+            updatedAt: Date(),
+            closureDate: nil,
+            isClosed: false
+        )
     }
 }
