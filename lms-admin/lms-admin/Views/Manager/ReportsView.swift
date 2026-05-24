@@ -75,14 +75,19 @@ struct ReportsView: View {
             }
             
             // Date Pickers
-            HStack(spacing: 12) {
-                datePickerButton(date: $startDate)
+            HStack(spacing: 16) {
+                DatePicker("Start Date", selection: $startDate, displayedComponents: .date)
+                    .labelsHidden()
+                    .tint(Color(red: 0.48, green: 0.18, blue: 0.95))
                 
                 Image(systemName: "arrow.right")
                     .foregroundStyle(.secondary)
                 
-                datePickerButton(date: $endDate)
+                DatePicker("End Date", selection: $endDate, displayedComponents: .date)
+                    .labelsHidden()
+                    .tint(Color(red: 0.48, green: 0.18, blue: 0.95))
             }
+            .frame(maxWidth: .infinity)
             
             // Format Picker
             HStack(spacing: 0) {
@@ -128,23 +133,7 @@ struct ReportsView: View {
         )
     }
     
-    // Helper for date picker buttons
-    private func datePickerButton(date: Binding<Date>) -> some View {
-        Button(action: {
-            // Usually shows a date picker sheet
-        }) {
-            Text(formattedDate(date.wrappedValue))
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(
-                    Capsule()
-                        .stroke(Color(uiColor: .systemGray4), lineWidth: 1)
-                )
-        }
-    }
+
     
     private func formattedDate(_ date: Date) -> String {
         let formatter = DateFormatter()

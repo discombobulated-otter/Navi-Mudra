@@ -244,7 +244,41 @@ struct LoanDetailView: View {
     private var bottomActionView: some View {
         VStack(spacing: 16) {
             
-
+            // Approve and Reject buttons side-by-side
+            HStack(spacing: 16) {
+                // Reject Button
+                Button(action: {
+                    onReject()
+                    dismiss()
+                }) {
+                    Text("Reject")
+                        .font(.headline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 25)
+                                .stroke(Color.red, lineWidth: 1.5)
+                        )
+                }
+                
+                // Approve Button
+                Button(action: {
+                    onApprove()
+                    dismiss()
+                }) {
+                    Text("Approve")
+                        .font(.headline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color(red: 0.48, green: 0.18, blue: 0.95))
+                        .cornerRadius(25)
+                        .shadow(color: Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.3), radius: 8, x: 0, y: 4)
+                }
+            }
             
             // Send Back Button
             Button(action: { showingSendBackAlert = true }) {
@@ -282,6 +316,7 @@ struct LoanDetailView: View {
                         Button("Send Back") {
                             showingSendBackAlert = false
                             onSendBack()
+                            dismiss()
                         }
                         .font(.headline)
                         .foregroundStyle(.white)

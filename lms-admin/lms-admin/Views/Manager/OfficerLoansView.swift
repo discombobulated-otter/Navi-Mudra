@@ -19,6 +19,7 @@ struct OfficerLoansView: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(officerLoans) { loan in

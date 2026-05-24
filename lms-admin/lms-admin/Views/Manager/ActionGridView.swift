@@ -60,6 +60,25 @@ struct ActionGridView: View {
                     )
                 }
             }
+            
+            // Row 3: Simulate Borrower Submission (Testing Tool)
+            HStack(spacing: 14) {
+                Button(action: {
+                    if let officer = viewModel.officersUnderManager.first {
+                        viewModel.simulateBorrowerSubmission(for: officer.id)
+                    }
+                }) {
+                    ActionCardLabel(
+                        title: "Simulate\nBorrower",
+                        iconName: "plus.circle.fill",
+                        iconColor: Color(red: 0.18, green: 0.75, blue: 0.35),     // Green
+                        backgroundColor: Color(red: 0.18, green: 0.75, blue: 0.35).opacity(0.12)
+                    )
+                }
+                .buttonStyle(.plain)
+                
+                Spacer() // Keeps the button on the left side of the grid
+            }
         }
     }
 }

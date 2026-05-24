@@ -12,6 +12,13 @@ struct OfficerView: View {
     
     var isPresentedAsTab: Bool = false
     
+    @State private var showingAddSheet = false
+    @State private var newFirstName = ""
+    @State private var newLastName = ""
+    @State private var newEmail = ""
+    @State private var newPhone = ""
+    @State private var newBranch = "Mumbai Central"
+    
 
     
     var body: some View {
@@ -42,6 +49,63 @@ struct OfficerView: View {
         )
         .navigationTitle("Officers")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: { showingAddSheet = true }) {
+                    Image(systemName: "person.badge.plus")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                }
+            }
+        }
+        .sheet(isPresented: $showingAddSheet) {
+            NavigationStack {
+                Form {
+                    Section("Personal Info") {
+                        TextField("First Name", text: $newFirstName)
+                        TextField("Last Name", text: $newLastName)
+                    }
+                    Section("Contact Info") {
+                        TextField("Email Address", text: $newEmail)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                        TextField("Phone Number", text: $newPhone)
+                            .keyboardType(.phonePad)
+                    }
+                    Section("Branch Info") {
+                        TextField("Branch Name", text: $newBranch)
+                    }
+                }
+                .navigationTitle("Add Officer")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            showingAddSheet = false
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            viewModel.addOfficer(
+                                firstName: newFirstName,
+                                lastName: newLastName,
+                                email: newEmail,
+                                phone: newPhone,
+                                branch: newBranch
+                            )
+                            // Reset state
+                            newFirstName = ""
+                            newLastName = ""
+                            newEmail = ""
+                            newPhone = ""
+                            showingAddSheet = false
+                        }
+                        .disabled(newFirstName.isEmpty || newLastName.isEmpty || newEmail.isEmpty)
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
     }
     
 

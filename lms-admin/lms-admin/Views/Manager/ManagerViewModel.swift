@@ -217,6 +217,34 @@ public class ManagerViewModel {
         processedApplicationIds.insert(id)
     }
     
+    // Simulate a new borrower submission to test the sync workflow
+    public func simulateBorrowerSubmission(for officerId: UUID) {
+        let appId = UUID()
+        let app = ApplicationSummary(
+            id: appId,
+            borrowerId: UUID(),
+            borrowerName: "New Borrower \(Int.random(in: 1000...9999))",
+            loanType: "personal",
+            requestedAmount: Double(Int.random(in: 10...50) * 100000),
+            status: "kyc_pending",
+            assignedOfficerId: officerId,
+            assignedManagerId: nil,
+            submittedDate: Date(),
+            lastUpdated: Date()
+        )
+        dataStore.applications.insert(app, at: 0)
+        
+        let assessment = RiskAssessment(
+            applicationId: appId,
+            borrowerId: app.borrowerId,
+            creditScore: 720,
+            existingLoans: 0,
+            monthlyIncome: 60000,
+            existingDebts: 10000
+        )
+        dataStore.riskAssessments.append(assessment)
+    }
+    
     // MARK: - Pending Approvals Data
     // Builds a list of PendingApprovalItem by combining data from
     // applications, officer reviews, risk assessments, and employees.
@@ -388,6 +416,12 @@ public class ManagerViewModel {
         // Add the manager to the data store
         try? dataStore.addEmployee(manager)
         
+        seedMockData(for: manager, in: dataStore)
+        
+        return ManagerViewModel(manager: manager, dataStore: dataStore)
+    }
+    
+    public static func seedMockData(for manager: BankEmployee, in dataStore: BankDataStore) {
         // Add officers under this manager
         var officer1 = BankEmployee(
             userId: UUID(),
@@ -396,9 +430,9 @@ public class ManagerViewModel {
             lastName: "Mehta",
             email: "rahul.m@bank.com",
             phoneNumber: "+91-9876543211",
-            branchName: "Mumbai Central",
-            branchId: "BR001",
-            region: "West",
+            branchName: manager.branchName,
+            branchId: manager.branchId,
+            region: manager.region,
             role: .officer
         )
         officer1.managerId = manager.id
@@ -411,9 +445,9 @@ public class ManagerViewModel {
             lastName: "Singh",
             email: "priya.s@bank.com",
             phoneNumber: "+91-9876543212",
-            branchName: "Mumbai Central",
-            branchId: "BR001",
-            region: "West",
+            branchName: manager.branchName,
+            branchId: manager.branchId,
+            region: manager.region,
             role: .officer
         )
         officer2.managerId = manager.id
@@ -421,8 +455,8 @@ public class ManagerViewModel {
         
         // Add sample portfolio analytics for the branch
         _ = dataStore.createPortfolioAnalytics(
-            branchId: "BR001",
-            region: "West",
+            branchId: manager.branchId,
+            region: manager.region,
             totalApplications: 200,
             approvedLoans: 142,
             rejectedLoans: 30,
@@ -432,7 +466,7 @@ public class ManagerViewModel {
         )
         
         // Update analytics with NPA and collection efficiency
-        if let index = dataStore.portfolioAnalytics.firstIndex(where: { $0.branchId == "BR001" }) {
+        if let index = dataStore.portfolioAnalytics.firstIndex(where: { $0.branchId == manager.branchId }) {
             dataStore.portfolioAnalytics[index].npaRatio = 2.4
             dataStore.portfolioAnalytics[index].collectionEfficiency = 94.3
             dataStore.portfolioAnalytics[index].averageProcessingDays = 5
@@ -464,6 +498,9 @@ public class ManagerViewModel {
         for (index, data) in sampleData.enumerated() {
             let (name, loanType, amount, officerId, recommended, risk, escalated) = data
             
+            // To test sync, let's make the first 5 applications pending for the loan officer.
+            let isPendingForOfficer = index < 5
+            
             // Create the application
             let appId = UUID()
             let submittedDate = Calendar.current.date(byAdding: .day, value: -(index + 1), to: Date()) ?? Date()
@@ -473,9 +510,9 @@ public class ManagerViewModel {
                 borrowerName: name,
                 loanType: loanType,
                 requestedAmount: amount,
-                status: "under_review",
+                status: isPendingForOfficer ? "kyc_pending" : "under_review",
                 assignedOfficerId: officerId,
-                assignedManagerId: manager.id,
+                assignedManagerId: isPendingForOfficer ? nil : manager.id,
                 submittedDate: submittedDate,
                 lastUpdated: Date()
             )
@@ -493,25 +530,27 @@ public class ManagerViewModel {
             assessment.riskLevel = risk
             dataStore.riskAssessments.append(assessment)
             
-            // Create officer review for each application
-            var review = OfficerReview(
-                applicationId: appId,
-                officerId: officerId,
-                riskAssessmentId: assessment.id,
-                recommendedAmount: amount,
-                recommendedInterestRate: 9.5,
-                recommendedTenureMonths: 240
-            )
-            // Set review status based on whether it's recommended or escalated
-            if escalated {
-                review.status = .sendToManager
-            } else if recommended {
-                review.status = .approved
-            } else {
-                review.status = .rejected
+            // Create officer review for each application only if not pending for officer
+            if !isPendingForOfficer {
+                var review = OfficerReview(
+                    applicationId: appId,
+                    officerId: officerId,
+                    riskAssessmentId: assessment.id,
+                    recommendedAmount: amount,
+                    recommendedInterestRate: 9.5,
+                    recommendedTenureMonths: 240
+                )
+                // Set review status based on whether it's recommended or escalated
+                if escalated {
+                    review.status = .sendToManager
+                } else if recommended {
+                    review.status = .approved
+                } else {
+                    review.status = .rejected
+                }
+                review.reviewedAt = Date()
+                dataStore.officerReviews.append(review)
             }
-            review.reviewedAt = Date()
-            dataStore.officerReviews.append(review)
         }
         
         // Add some overdue tasks
@@ -525,8 +564,28 @@ public class ManagerViewModel {
             task.dueDate = Calendar.current.date(byAdding: .day, value: -i, to: Date())
             dataStore.loanProcessingTasks.append(task)
         }
+    }
+    
+    public func performLogout() {
+        withAnimation(.easeInOut(duration: 0.4)) {
+            dataStore.endSession()
+        }
+        let token = TokenManager.shared.accessToken
+        TokenManager.shared.clearTokens()
         
-        return ManagerViewModel(manager: manager, dataStore: dataStore)
+        if let token = token, !token.hasPrefix("dummy-") {
+            Task {
+                do {
+                    let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                        path: "auth/logout",
+                        method: "POST",
+                        requiresAuth: true
+                    )
+                } catch {
+                    print("Backend logout failed: \(error)")
+                }
+            }
+        }
     }
 }
 

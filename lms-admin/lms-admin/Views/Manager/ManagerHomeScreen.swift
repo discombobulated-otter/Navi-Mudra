@@ -61,6 +61,16 @@ struct ManagerHomeScreen: View {
                         .buttonStyle(.plain)
                     }
                     
+                    // MARK: - Quick Actions Section
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Quick Actions")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        
+                        ActionGridView(viewModel: viewModel)
+                    }
+                    .padding(.top, 8)
+                    
                     // MARK: - Configuration Card
                     NavigationLink(destination: LoanProductsConfigView()) {
                         HStack(spacing: 16) {
@@ -252,7 +262,7 @@ struct ManagerHomeScreen: View {
                 Section {
                     Button(action: {
                         showingProfile = false
-                        // Logout logic would go here
+                        viewModel.performLogout()
                     }) {
                         HStack {
                             Spacer()
