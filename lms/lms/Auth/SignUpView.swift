@@ -17,6 +17,7 @@ struct SignUpView: View {
     @State private var password = ""
     @State private var confirmPassword = ""
     @State private var agreeToTerms = false
+    @State private var showTermsSheet = false
     
     @FocusState private var focusedField: Field?
     
@@ -172,13 +173,31 @@ struct SignUpView: View {
                         }
                     }
                     
-                    // Terms & Conditions Toggle
-                    Toggle(isOn: $agreeToTerms) {
-                        Text("I agree to the Terms of Service & Privacy Policy")
-                            .font(.footnote)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                    // Terms & Conditions - tappable row that opens sheet
+                    Button {
+                        focusedField = nil
+                        if agreeToTerms {
+                            agreeToTerms = false
+                        } else {
+                            showTermsSheet = true
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: agreeToTerms ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(agreeToTerms ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                .font(.body)
+                            
+                            Text("I agree to the ")
+                                .font(.footnote)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            + Text("Terms of Service & Privacy Policy")
+                                .font(.footnote)
+                                .fontWeight(.bold)
+                                .foregroundStyle(AppTheme.Colors.primary)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .toggleStyle(CheckboxToggleStyle())
+                    .buttonStyle(.plain)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                     
@@ -244,6 +263,9 @@ struct SignUpView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .onAppear {
             viewModel.clearError()
+        }
+        .fullScreenCover(isPresented: $showTermsSheet) {
+            TermsAndConditionsView(agreeToTerms: $agreeToTerms)
         }
     }
     
