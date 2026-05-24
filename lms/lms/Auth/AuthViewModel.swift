@@ -10,7 +10,9 @@ import Observation
 
 @Observable
 public final class AuthViewModel {
+    
     // MARK: - API Response Structures
+    
     public struct UserResponse: Codable {
         public let id: String
         public let email: String
@@ -18,12 +20,12 @@ public final class AuthViewModel {
         public let role: String
         public let image: String?
     }
-    
+
     public struct TokensResponse: Codable {
         public let accessToken: String
         public let refreshToken: String
     }
-    
+
     public struct LoginData: Codable {
         public let user: UserResponse
         public let tokens: TokensResponse
@@ -38,6 +40,7 @@ public final class AuthViewModel {
         public let message: String
         public let devToken: String?
     }
+    
 
     // MARK: - State Properties
     public var isLoading: Bool = false

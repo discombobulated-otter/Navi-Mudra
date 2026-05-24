@@ -1,0 +1,202 @@
+import SwiftUI
+
+// MARK: - Approval Card View
+// Displays one pending approval application as a card.
+// Shows borrower info, loan details, officer recommendation,
+// risk level, and action buttons (Reject, Approve, Send Back).
+
+struct ApprovalCardView: View {
+    
+    // The approval item data to display
+    let item: PendingApprovalItem
+    
+    // Action callbacks — connected by the parent view
+    var onApprove: () -> Void = {}
+    var onReject: () -> Void = {}
+    var onSendBack: () -> Void = {}
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            
+            // MARK: - Top Section: Borrower info + loan type badge
+            topSection
+                .padding(.horizontal, 18)
+                .padding(.top, 18)
+                .padding(.bottom, 14)
+            
+            // MARK: - Amount Section: Big INR amount
+            Text(ManagerViewModel.formatIndianAmount(item.requestedAmount))
+                .font(.title2)
+                .fontWeight(.bold)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 10)
+            
+            // MARK: - Officer + Date Row
+            officerDateRow
+                .padding(.horizontal, 18)
+                .padding(.bottom, 14)
+            
+            // Thin divider line
+            Divider()
+                .padding(.horizontal, 18)
+            
+            // MARK: - Action Buttons: Reject, Approve
+            actionButtons
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, 16)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 20)
+                .fill(Color(uiColor: .systemBackground))
+                .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color(uiColor: .systemGray5), lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Top Section
+    // Avatar with initials, name, application code, and loan type badge
+    
+    private var topSection: some View {
+        HStack(alignment: .top) {
+            
+            // Purple avatar circle with borrower initials
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    .frame(width: 44, height: 44)
+                
+                Text(item.borrowerInitials)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+            }
+            
+            // Name and application code
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.borrowerName)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                
+                Text(item.applicationCode)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            
+            Spacer()
+            
+            // Loan type badge (e.g. "HOME LOAN")
+            Text(item.loanType)
+                .font(.system(size: 10, weight: .bold))
+                .tracking(0.3)
+                .foregroundStyle(Color(red: 0.18, green: 0.55, blue: 0.25))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(Color(red: 0.18, green: 0.55, blue: 0.25).opacity(0.4), lineWidth: 1)
+                )
+        }
+    }
+    
+    // MARK: - Officer + Date Row
+    
+    private var officerDateRow: some View {
+        HStack {
+            Text("Officer: \(item.officerName)")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            
+            Spacer()
+            
+            Text("Requested: \(formattedDate)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+    
+    // MARK: - Action Buttons
+    // Reject (outlined) and Approve (filled) buttons side by side
+    
+    private var actionButtons: some View {
+        HStack(spacing: 14) {
+            
+            // Reject button — outlined in purple
+            Button(action: onReject) {
+                Text("Reject")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 25)
+                            .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
+                    )
+            }
+            
+            // Approve button — filled purple
+            Button(action: onApprove) {
+                Text("Approve")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 25)
+                            .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
+                    )
+            }
+        }
+    }
+
+    
+    // MARK: - Helpers
+    
+    // Format the date as "24 Oct"
+    private var formattedDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d MMM"
+        return formatter.string(from: item.requestedDate)
+    }
+    
+    // Pick color based on risk level
+    private var riskColor: Color {
+        switch item.riskLevel {
+        case "Low":
+            return Color(red: 0.18, green: 0.75, blue: 0.35)  // Green
+        case "Medium":
+            return Color(red: 0.85, green: 0.55, blue: 0.0)   // Orange
+        case "High", "Very High":
+            return Color(red: 0.90, green: 0.20, blue: 0.15)  // Red
+        default:
+            return .secondary
+        }
+    }
+}
+
+// MARK: - Preview
+
+#Preview {
+    ApprovalCardView(item: PendingApprovalItem(
+        id: UUID(),
+        borrowerName: "Sanjay Kumar",
+        borrowerInitials: "SK",
+        applicationCode: "LMS-2024-0841",
+        loanType: "HOME LOAN",
+        requestedAmount: 1_250_000,
+        officerName: "Rahul Mehta",
+        isRecommended: true,
+        requestedDate: Date(),
+        riskLevel: "Medium",
+        isEscalated: false,
+        isHighRisk: false
+    ))
+    .padding()
+    .background(Color(red: 0.95, green: 0.93, blue: 0.99))
+}

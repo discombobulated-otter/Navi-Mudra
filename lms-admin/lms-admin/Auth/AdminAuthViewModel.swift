@@ -36,12 +36,23 @@ public final class AdminAuthViewModel {
     
     public var loggedInUser: UserResponse? = nil
     
+    /// Set when a dummy login bypasses the real network call.
+    /// The app uses this to skip `auth/me` and create the session directly.
+    public var dummyRole: String? = nil
+    
+    // MARK: - Dummy Credentials
+    // These accounts always work offline — no backend needed.
+    public static let dummyOfficerEmail    = "officer@lms.demo"
+    public static let dummyOfficerPassword = "officer123"
+    public static let dummyManagerEmail    = "manager@lms.demo"
+    public static let dummyManagerPassword = "manager123"
+    
     // MARK: - Initializer
     public init() {}
     
     // MARK: - Auth Actions
     
-    /// Real employee sign in. Directly sets isAuthenticated on success.
+    /// Sign in. If dummy credentials are provided, skips the backend entirely.
     public func signIn(email: String, password: String) async -> Bool {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard validateEmail(trimmedEmail) else {
@@ -56,10 +67,39 @@ public final class AdminAuthViewModel {
         
         isLoading = true
         errorMessage = nil
+        defer { isLoading = false }
         
-        defer {
-            isLoading = false
+        // --- DUMMY CREDENTIAL FAST PATH ---
+        if trimmedEmail == Self.dummyOfficerEmail && password == Self.dummyOfficerPassword {
+            dummyRole = "officer"
+            loggedInUser = UserResponse(
+                id: "DUMMY-OFFICER-001",
+                email: trimmedEmail,
+                name: "Neha Sharma",
+                role: "officer",
+                image: nil
+            )
+            TokenManager.shared.accessToken  = "dummy-officer-token"
+            TokenManager.shared.refreshToken = "dummy-officer-refresh"
+            isAuthenticated = true
+            return true
         }
+        
+        if trimmedEmail == Self.dummyManagerEmail && password == Self.dummyManagerPassword {
+            dummyRole = "manager"
+            loggedInUser = UserResponse(
+                id: "DUMMY-MANAGER-001",
+                email: trimmedEmail,
+                name: "Arjun Mehta",
+                role: "manager",
+                image: nil
+            )
+            TokenManager.shared.accessToken  = "dummy-manager-token"
+            TokenManager.shared.refreshToken = "dummy-manager-refresh"
+            isAuthenticated = true
+            return true
+        }
+        // --- END DUMMY FAST PATH ---
         
         do {
             struct LoginBody: Codable {
@@ -78,6 +118,7 @@ public final class AdminAuthViewModel {
             TokenManager.shared.accessToken = loginData.tokens.accessToken
             TokenManager.shared.refreshToken = loginData.tokens.refreshToken
             self.loggedInUser = loginData.user
+            dummyRole = nil   // real login — let restoreSession handle role
             
             isAuthenticated = true
             return true
@@ -110,10 +151,11 @@ public final class AdminAuthViewModel {
     }
     
     public func resetStates() {
-        isLoading = false
+        isLoading    = false
         errorMessage = nil
         isAuthenticated = false
-        otpSent = false
-        otpVerified = false
+        otpSent      = false
+        otpVerified  = false
+        dummyRole    = nil
     }
 }
