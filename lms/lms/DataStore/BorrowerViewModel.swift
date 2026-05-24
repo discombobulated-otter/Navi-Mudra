@@ -10,7 +10,7 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
-    private let dataStore: BorrowerDataStore
+    public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
         self.dataStore = dataStore
@@ -95,6 +95,20 @@ public final class BorrowerViewModel {
         
         session.applications = dataStore.applications.filter { $0.borrowerId == session.borrowerId }
         return application
+    }
+    
+    public func createNewLoanApplication(
+        loanType: LoanType,
+        amount: Double,
+        duration: Int,
+        interestRate: Double
+    ) throws -> LoanApplication {
+        guard let product = dataStore.products.first(where: { $0.loanType == loanType }) else {
+            throw BorrowerError.cannotApplyForLoan
+        }
+        var app = try createNewLoanApplication(productId: product.id, requestedAmount: amount, tenureMonths: duration)
+        app.interestRate = interestRate
+        return app
     }
     
     public func saveDraftApplication(_ application: LoanApplication) async throws {
@@ -213,6 +227,75 @@ public final class BorrowerViewModel {
         session.notifications.removeAll()
         dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
     }
+
+    // MARK: - Profile Management
+
+    public func updateProfile(_ profile: BorrowerProfile) async throws {
+        isLoading = true
+        defer { isLoading = false }
+
+        var updatedProfile = profile
+        updatedProfile.updatedAt = Date()
+
+        if dataStore.borrowers.contains(where: { $0.id == updatedProfile.id }) {
+            try dataStore.updateBorrowerProfile(updatedProfile)
+        }
+
+        session.profile = updatedProfile
+        session.lastActivityAt = Date()
+        try await saveSession()
+    }
+
+    public func createSupportTicket(title: String, description: String) async throws {
+        guard let userId = session.profile?.userId else {
+            throw BorrowerError.profileNotFound
+        }
+
+        isLoading = true
+        defer { isLoading = false }
+
+        _ = dataStore.createSupportTicket(userId: userId, title: title, description: description)
+        dataStore.addNotification(
+            recipientId: userId,
+            type: .general,
+            title: "Support request received",
+            message: "We created a ticket for your request. Our team will respond soon."
+        )
+        session.notifications = dataStore.notifications.filter { $0.recipientId == userId }
+        session.lastActivityAt = Date()
+        try await saveSession()
+    }
+
+//    public func logout() {
+//        session.isLoggedIn = false
+//        session.sessionToken = nil
+//        session.lastActivityAt = Date()
+//        dataStore.endSession()
+//    }
+    
+    // MARK: - Authentication / Session Control
+    
+    public func logout() {
+        dataStore.endSession()
+        session.isLoggedIn = false
+        let token = TokenManager.shared.accessToken
+        TokenManager.shared.clearTokens()
+        
+        if let token = token {
+            Task {
+                do {
+                    let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                        path: "auth/logout",
+                        method: "POST",
+                        requiresAuth: true
+                    )
+                } catch {
+                    print("Backend logout failed: \(error)")
+                }
+            }
+        }
+    }
+    
     
     // MARK: - Data Persistence
     
@@ -229,6 +312,7 @@ public enum BorrowerError: LocalizedError {
     case applicationIncomplete
     case applicationNotFound
     case documentNotFound
+    case profileNotFound
     case loanNotFound
     case emiNotFound
     case emiCannotBePaid
@@ -247,6 +331,8 @@ public enum BorrowerError: LocalizedError {
             return "The application could not be found."
         case .documentNotFound:
             return "The document could not be found."
+        case .profileNotFound:
+            return "Profile details could not be found."
         case .loanNotFound:
             return "The loan record could not be found."
         case .emiNotFound:

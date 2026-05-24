@@ -25,6 +25,10 @@ public final class BankDataStore {
 	public var portfolioAnalytics: [PortfolioAnalytics] = []
 	public var auditLogs: [AuditLog] = []
 	
+	// Shared Collections
+	public var products: [LoanProduct] = []
+	public var borrowers: [BorrowerProfile] = []
+	
 	// Session management
 	public var currentSession: BankEmployeeSession?
 	
@@ -387,6 +391,34 @@ public final class BankDataStore {
 	
 	public func getAuditLogs(entityId: UUID) -> [AuditLog] {
 		auditLogs.filter { $0.entityId == entityId }
+	}
+	
+	// MARK: - Loan Product Management & Borrower Access
+	
+	public func addLoanProduct(_ product: LoanProduct) {
+		products.append(product)
+	}
+	
+	public func updateLoanProduct(_ product: LoanProduct, configuredBy managerId: UUID) throws {
+		guard let index = products.firstIndex(where: { $0.id == product.id }) else {
+			throw BankDataStoreError.invalidOperation
+		}
+		var updatedProduct = product
+		updatedProduct.configuredById = managerId
+		updatedProduct.updatedAt = Date()
+		products[index] = updatedProduct
+	}
+	
+	public func getLoanProduct(id: UUID) -> LoanProduct? {
+		products.first(where: { $0.id == id })
+	}
+	
+	public func addBorrowerProfile(_ profile: BorrowerProfile) {
+		borrowers.append(profile)
+	}
+	
+	public func getBorrowerProfile(id: UUID) -> BorrowerProfile? {
+		borrowers.first(where: { $0.id == id })
 	}
 	
 	// MARK: - Session Management

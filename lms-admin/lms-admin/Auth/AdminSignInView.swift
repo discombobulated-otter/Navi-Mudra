@@ -1,0 +1,189 @@
+//
+//  AdminSignInView.swift
+//  lms-admin
+//
+
+import SwiftUI
+
+struct AdminSignInView: View {
+    var viewModel: AdminAuthViewModel
+    @Binding var path: [AdminAuthRoute]
+    
+    @State private var email = ""
+    @State private var password = ""
+    @State private var rememberMe = false
+    @FocusState private var focusedField: Field?
+    
+    enum Field {
+        case email
+        case password
+    }
+    
+    var body: some View {
+        VStack {
+            ScrollView {
+                VStack(spacing: 32) {
+                    // Header Section
+                    VStack(spacing: 12) {
+                        Image(systemName: "shield.share.fill")
+                            .font(.system(size: 64))
+                            .foregroundStyle(AppTheme.Colors.primary)
+                            .padding(.top, 40)
+                        
+                        Text("LMS Admin Portal")
+                            .font(.title)
+                            .fontWeight(.bold)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        
+                        Text("Sign in with your admin credentials to access the console")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
+                    }
+                    
+                    // Form Fields
+                    VStack(spacing: 20) {
+                        // Email Field
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Admin Email Address")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            
+                            HStack(spacing: 12) {
+                                Image(systemName: "envelope.fill")
+                                    .foregroundStyle(focusedField == .email ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                
+                                TextField("admin@bank.com", text: $email)
+                                    .textInputAutocapitalization(.never)
+                                    .keyboardType(.emailAddress)
+                                    .focused($focusedField, equals: .email)
+                                    .submitLabel(.next)
+                                    .onSubmit {
+                                        focusedField = .password
+                                    }
+                            }
+                            .padding()
+                            .background(AppTheme.Colors.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(focusedField == .email ? AppTheme.Colors.primary : Color.clear, lineWidth: 1.5)
+                            )
+                        }
+                        
+                        // Password Field
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Password")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            
+                            HStack(spacing: 12) {
+                                Image(systemName: "lock.fill")
+                                    .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                
+                                SecureField("••••••••", text: $password)
+                                    .focused($focusedField, equals: .password)
+                                    .submitLabel(.done)
+                                    .onSubmit {
+                                        performSignIn()
+                                    }
+                            }
+                            .padding()
+                            .background(AppTheme.Colors.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(focusedField == .password ? AppTheme.Colors.primary : Color.clear, lineWidth: 1.5)
+                            )
+                        }
+                    }
+                    
+                    // Remember Me Toggle
+                    HStack {
+                        Toggle(isOn: $rememberMe) {
+                            Text("Remember device")
+                                .font(.subheadline)
+                                .foregroundStyle(AppTheme.Colors.textPrimary)
+                        }
+                        .toggleStyle(AdminCheckboxToggleStyle())
+                        
+                        Spacer()
+                    }
+                    
+                    // Error Display
+                    if let errorMessage = viewModel.errorMessage {
+                        HStack(spacing: 8) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundStyle(.red)
+                            Text(errorMessage)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 4)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                    
+                    // Sign In Button
+                    Button(action: performSignIn) {
+                        HStack {
+                            Spacer()
+                            if viewModel.isLoading {
+                                ProgressView()
+                                    .tint(.white)
+                            } else {
+                                Text("Sign In")
+                                    .font(.headline)
+                                    .fontWeight(.bold)
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.Colors.primary)
+                    .controlSize(.large)
+                    .buttonBorderShape(.roundedRectangle(radius: 12))
+                    .disabled(viewModel.isLoading)
+                }
+                .padding()
+            }
+        }
+        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .onAppear {
+            viewModel.clearError()
+        }
+    }
+    
+    private func performSignIn() {
+        focusedField = nil
+        Task {
+            _ = await viewModel.signIn(email: email, password: password)
+        }
+    }
+}
+
+// MARK: - Admin Checkbox Toggle Style
+struct AdminCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(action: {
+            configuration.isOn.toggle()
+        }) {
+            HStack(spacing: 8) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(configuration.isOn ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                    .font(.body)
+                configuration.label
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+#Preview {
+    NavigationStack {
+        AdminSignInView(viewModel: AdminAuthViewModel(), path: .constant([]))
+    }
+}

@@ -1,0 +1,54 @@
+import nodemailer from 'nodemailer';
+import { env } from '../config/env';
+
+// Simple email service using Gmail SMTP (app password or OAuth2 token via env variables)
+// For production, consider using OAuth2 flow for better security.
+
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: env.EMAIL_USER,
+    pass: env.EMAIL_PASS,
+  },
+});
+
+type OtpPurpose = 'register' | 'reset-password';
+
+export const sendOtp = async (to: string, otp: string, purpose: OtpPurpose) => {
+  const subject =
+    purpose === 'register' ? 'Your Registration OTP' : 'Password Reset OTP';
+  const heading = purpose === 'register' ? 'Welcome! Verify Your Email' : 'Password Reset Request';
+  const message = purpose === 'register' ? 'Use the code below to complete your registration.' : 'Use the code below to reset your password.';
+  const text = `${message}\n\nOTP: ${otp}\n\nThis code expires in 10 minutes.`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#6366f1;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.code {font-size:32px;font-weight:bold;background:#e5e7eb;padding:15px;margin:20px 0;text-align:center;border-radius:6px;letter-spacing:4px;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>${heading}</h2></div>
+<p>${message}</p>
+<div class="code">${otp}</div>
+<p style="font-size:12px;color:#555">This code will expire in <strong>10 minutes</strong>.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+  const mailOptions = {
+    from: env.EMAIL_USER,
+    to,
+    subject,
+    text,
+    html,
+  };
+  await transporter.sendMail(mailOptions);
+};

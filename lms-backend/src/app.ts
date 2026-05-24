@@ -21,6 +21,10 @@ app.use(
   })
 );
 
+// Body Parsing Middlewares
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
 // Logging Middleware
 app.use(
   pinoHttp({
@@ -39,12 +43,8 @@ app.use(
   })
 );
 
-// Body Parsing
-app.use(express.json({ limit: '10kb' }));
-app.use(express.urlencoded({ extended: true, limit: '10kb' }));
-
 // Rate Limiting
-app.use('/api', apiLimiter);
+// app.use('/api', apiLimiter);
 
 // Root Route
 app.get('/', (req: Request, res: Response) => {

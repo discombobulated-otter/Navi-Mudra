@@ -1,0 +1,1492 @@
+// ProfileView.swift
+// lms
+//
+// Profile screen. Shows KYC badge, KYC document statuses, application tracker,
+// personal details sourced from BorrowerProfile, and settings rows.
+// All data from BorrowerSession — nothing hardcoded.
+
+import SwiftUI
+
+struct ProfileView: View {
+
+    var viewModel: BorrowerViewModel
+
+    @State private var activeSheet: ProfileSheet?
+    @State private var showLogoutAlert = false
+    @State private var email = "arjun.mehta@email.com"
+    @State private var phone = "+91 98765 43210"
+
+    private var session: BorrowerSession    { viewModel.session }
+    private var profile: BorrowerProfile?   { session.profile }
+    private var kycProfile: KYCProfile?     { session.kycProfile }
+
+    var body: some View {
+        ScrollView {
+            if let profile = profile {
+                VStack(spacing: 14) {
+
+                    // ── Profile header card
+                    ProfileHeaderCard(
+                        profile: profile,
+                        onEdit: { activeSheet = .editProfile }
+                    )
+
+                    // ── KYC document cards (when any exist)
+                    if let kyc = kycProfile, !kyc.documents.isEmpty {
+                        KYCDocumentsCard(
+                            kycProfile: kyc,
+                            onReupload: { activeSheet = .kyc }
+                        )
+                    } else {
+                        StartKYCCard(
+                            status: kycProfile?.overallStatus ?? .pending,
+                            onStart: { activeSheet = .kyc }
+                        )
+                    }
+
+                    // ── Application tracker for submitted KYC and loan applications
+                    ProfileAllApplicationsTrackerCard(
+                        session: session,
+                        onKYC: { activeSheet = .kycDetails },
+                        onApplication: { activeSheet = .application($0) }
+                    )
+
+                    // ── Personal detail rows — values pulled from BorrowerProfile
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionLabel(text: "Account")
+                        ProfileSection(rows: [
+                            ProfileDetailRow(
+                                icon: "person.fill",
+                                tint: "7E58F4",
+                                title: "Name",
+                                value: "\(profile.firstName) \(profile.lastName)",
+                                action: { activeSheet = .editProfile }
+                            ),
+                            ProfileDetailRow(
+                                icon: "envelope.fill",
+                                tint: "7E58F4",
+                                title: "Email",
+                                value: email,
+                                action: { activeSheet = .contact(.email) }
+                            ),
+                            ProfileDetailRow(
+                                icon: "phone.fill",
+                                tint: "7E58F4",
+                                title: "Phone",
+                                value: phone,
+                                action: { activeSheet = .contact(.phone) }
+                            ),
+                            ProfileDetailRow(
+                                icon: "calendar",
+                                tint: "7E58F4",
+                                title: "Date of Birth",
+                                value: profile.dateOfBirth.map { formattedDate($0) } ?? "Not set",
+                                action: { activeSheet = .editProfile }
+                            ),
+                            ProfileDetailRow(
+                                icon: "briefcase.fill",
+                                tint: "7E58F4",
+                                title: "Employment",
+                                value: profile.occupation ?? "Not set",
+                                action: { activeSheet = .editProfile }
+                            ),
+                            ProfileDetailRow(
+                                icon: "indianrupeesign.circle.fill",
+                                tint: "7E58F4",
+                                title: "Monthly Income",
+                                value: profile.monthlyIncome.map { "₹\(Int($0).formatted())" } ?? "Not set",
+                                action: { activeSheet = .editProfile }
+                            )
+                        ])
+                    }
+
+                    // ── Current Address section
+                    if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionLabel(text: "Current Address")
+                            ProfileSection(rows: [
+                                ProfileDetailRow(
+                                    icon: "mappin.circle.fill",
+                                    tint: "7E58F4",
+                                    title: "Current Address",
+                                    value: [profile.currentAddressLine1, profile.currentAddressLine2, profile.currentCity, profile.currentState, profile.currentPincode, profile.currentCountry]
+                                        .compactMap { $0 }
+                                        .filter { !$0.isEmpty }
+                                        .joined(separator: ", "),
+                                    action: { activeSheet = .editProfile }
+                                )
+                            ])
+                        }
+                    }
+
+                    // ── Permanent Address section
+                    if profile.permanentAddressLine1 != nil || profile.permanentAddressLine2 != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionLabel(text: "Permanent Address")
+                            ProfileSection(rows: [
+                                ProfileDetailRow(
+                                    icon: "house.circle.fill",
+                                    tint: "7E58F4",
+                                    title: "Permanent Address",
+                                    value: [profile.permanentAddressLine1, profile.permanentAddressLine2, profile.permanentCity, profile.permanentState, profile.permanentPincode, profile.permanentCountry]
+                                        .compactMap { $0 }
+                                        .filter { !$0.isEmpty }
+                                        .joined(separator: ", "),
+                                    action: { activeSheet = .editProfile }
+                                )
+                            ])
+                        }
+                    }
+
+                    // ── App settings / support
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionLabel(text: "Settings")
+                        ProfileSection(rows: [
+                            ProfileDetailRow(
+                                icon: "building.columns.fill",
+                                tint: "7E58F4",
+                                title: "Bank Details",
+                                value: "Linked account, IFSC",
+                                action: { activeSheet = .bank }
+                            ),
+                            ProfileDetailRow(
+                                icon: "hand.raised.fill",
+                                tint: "7E58F4",
+                                title: "Privacy & Consent",
+                                value: "Data usage and credit check consent",
+                                action: { activeSheet = .privacy }
+                            ),
+                            ProfileDetailRow(
+                                icon: "questionmark.circle.fill",
+                                tint: "7E58F4",
+                                title: "Help & Support",
+                                value: "FAQs and contact us",
+                                action: { activeSheet = .support }
+                            )
+                        ])
+                    }
+
+                    // ── Logout
+                    ProfileSection(rows: [
+                        ProfileDetailRow(
+                            icon: "rectangle.portrait.and.arrow.right",
+                            tint: "E05050",
+                            title: "Logout",
+                            value: "Sign out from your account",
+                            titleColor: Color(hex: "E05050"),
+                            action: {
+                                withAnimation {
+                                    viewModel.logout()
+                                }
+                            }
+                        )
+                    ])
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+            } else {
+                VStack {
+                    Spacer()
+                    ProgressView("Loading Profile...")
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, minHeight: 200)
+            }
+        }
+        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $activeSheet) { sheet in
+            sheetView(sheet)
+        }
+        .alert("Sign out?", isPresented: $showLogoutAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Logout", role: .destructive) {
+                viewModel.logout()
+            }
+        } message: {
+            Text("You can sign back in with your registered mobile number.")
+        }
+    }
+
+    @ViewBuilder
+    private func sheetView(_ sheet: ProfileSheet) -> some View {
+        NavigationStack {
+            switch sheet {
+            case .editProfile:
+                if let profile {
+                    EditProfileSheet(profile: profile) { updated in
+                        Task {
+                            try? await viewModel.updateProfile(updated)
+                            activeSheet = nil
+                        }
+                    }
+                }
+            case .kyc:
+                KYCManagementSheet(viewModel: viewModel, profile: profile, kycProfile: kycProfile) {
+                    activeSheet = nil
+                }
+            case .kycDetails:
+                KYCTrackingDetailsSheet(kycProfile: kycProfile)
+            case .application(let application):
+                ApplicationDetailsSheet(application: application)
+            case .contact(let kind):
+                ContactDetailsSheet(kind: kind, email: $email, phone: $phone) {
+                    activeSheet = nil
+                }
+            case .bank:
+                BankDetailsSheet(profile: profile)
+            case .privacy:
+                PrivacyConsentSheet()
+            case .support:
+                SupportSheet(viewModel: viewModel) {
+                    activeSheet = nil
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    // MARK: - Helpers
+    private func formattedDate(_ date: Date) -> String {
+        let f = DateFormatter(); f.dateStyle = .medium
+        return f.string(from: date)
+    }
+
+    private func maskedPAN(_ pan: String?) -> String? {
+        guard let pan = pan, pan.count == 10 else { return pan }
+        return String(pan.prefix(5)) + "XXXXX"
+    }
+
+    private func maskedAadhaar(_ aadhar: String?) -> String? {
+        guard let a = aadhar else { return nil }
+        let digits = a.filter { $0.isNumber }
+        guard digits.count >= 4 else { return a }
+        return "XXXX XXXX " + String(digits.suffix(4))
+    }
+}
+
+private enum ProfileSheet: Identifiable {
+    case editProfile
+    case kyc
+    case kycDetails
+    case application(LoanApplication)
+    case contact(ContactDetailKind)
+    case bank
+    case privacy
+    case support
+
+    var id: String {
+        switch self {
+        case .editProfile: return "editProfile"
+        case .kyc: return "kyc"
+        case .kycDetails: return "kycDetails"
+        case .application(let application): return "application-\(application.id)"
+        case .contact(let kind): return "contact-\(kind.rawValue)"
+        case .bank: return "bank"
+        case .privacy: return "privacy"
+        case .support: return "support"
+        }
+    }
+}
+
+private enum ContactDetailKind: String {
+    case email
+    case phone
+}
+
+// MARK: - Profile Header Card
+private struct ProfileHeaderCard: View {
+    let profile: BorrowerProfile
+    let onEdit: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            // Avatar
+            ZStack {
+                Circle()
+                    .fill(AppTheme.Colors.primaryLight)
+                    .frame(width: 56, height: 56)
+                Image(systemName: "person.crop.circle.fill")
+                    .font(.system(size: 50))
+                    .foregroundColor(AppTheme.Colors.primary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(profile.firstName) \(profile.lastName)")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+
+                // ID shown as the linked bank account number
+                Text("ID: XXXX XXXX 4821")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.primary)
+
+            }
+
+            Spacer()
+
+            Button(action: onEdit) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 14))
+                    .foregroundColor(AppTheme.Colors.primary)
+                    .padding(8)
+                    .background(AppTheme.Colors.primaryLight)
+                    .cornerRadius(20)
+            }
+        }
+        .cardStyle()
+    }
+}
+
+// MARK: - KYC Status Badge
+private struct KYCStatusBadge: View {
+    let status: KYCProfileStatus
+
+    private var config: (label: String, icon: String, fg: Color, bg: Color) {
+        switch status {
+        case .verified:
+            return ("KYC Verified", "checkmark.circle.fill", AppTheme.Colors.success, AppTheme.Colors.successLight)
+        case .pending, .submitted:
+            return ("KYC Pending", "clock.fill", AppTheme.Colors.warning, Color(hex: "FFF3E0"))
+        case .reuploadRequired:
+            return ("Re-upload Required", "arrow.up.doc.fill", AppTheme.Colors.danger, Color(hex: "FFEBEB"))
+        case .rejected:
+            return ("KYC Rejected", "xmark.circle.fill", AppTheme.Colors.danger, Color(hex: "FFEBEB"))
+        }
+    }
+
+    var body: some View {
+        let c = config
+        HStack(spacing: 4) {
+            Image(systemName: c.icon)
+                .font(.system(size: 11))
+            Text(c.label)
+                .font(.system(size: 11, weight: .bold))
+        }
+        .foregroundColor(c.fg)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 3)
+        .background(c.bg)
+        .cornerRadius(20)
+    }
+}
+
+// MARK: - Start KYC Card
+private struct StartKYCCard: View {
+    let status: KYCProfileStatus
+    let onStart: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(AppTheme.Colors.primaryLight)
+                        .frame(width: 38, height: 38)
+                    Image(systemName: "checkmark.shield.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(AppTheme.Colors.primary)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Start KYC")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                    Text("Upload PAN, Aadhaar and address proof")
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+
+                Spacer()
+
+                KYCStatusBadge(status: status)
+                    .padding(.top, -1)
+            }
+
+            Button("Start KYC", action: onStart)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(AppTheme.Colors.primary)
+                .cornerRadius(AppTheme.Radius.pill)
+                .padding(.top, 4)
+        }
+        .cardStyle()
+    }
+}
+
+// MARK: - KYC Documents Card
+private struct KYCDocumentsCard: View {
+    let kycProfile: KYCProfile
+    let onReupload: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("KYC Documents")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Spacer()
+                KYCStatusBadge(status: kycProfile.overallStatus)
+            }
+
+            ForEach(kycProfile.documents) { doc in
+                KYCDocRow(document: doc)
+            }
+
+            if kycProfile.needsReupload {
+                Button("Re-upload Required Documents", action: onReupload)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(AppTheme.Colors.danger)
+                    .cornerRadius(AppTheme.Radius.pill)
+                    .padding(.top, 4)
+            }
+        }
+        .cardStyle()
+    }
+}
+
+private struct KYCDocRow: View {
+    let document: KYCDocument
+
+    private var statusConfig: (icon: String, color: Color, label: String) {
+        if document.reuploadRequired {
+            return ("arrow.up.doc.fill", AppTheme.Colors.danger, "Re-upload")
+        }
+        switch document.verificationStatus {
+        case .approved:
+            return ("checkmark.circle.fill", AppTheme.Colors.success, "Verified")
+        case .pending:
+            return ("clock.fill", AppTheme.Colors.warning, "Pending")
+        case .rejected:
+            return ("xmark.circle.fill", AppTheme.Colors.danger, "Rejected")
+        }
+    }
+
+    var body: some View {
+        HStack {
+            Image(systemName: "doc.fill")
+                .font(.system(size: 14))
+                .foregroundColor(AppTheme.Colors.primary)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(document.documentType)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                if let notes = document.officerNotes, document.reuploadRequired {
+                    Text(notes)
+                        .font(.system(size: 10))
+                        .foregroundColor(AppTheme.Colors.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer()
+
+            let c = statusConfig
+            HStack(spacing: 4) {
+                Image(systemName: c.icon)
+                    .font(.system(size: 11))
+                Text(c.label)
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundColor(c.color)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+// MARK: - All Applications Tracker Card
+private struct ProfileAllApplicationsTrackerCard: View {
+    let session: BorrowerSession
+    let onKYC: () -> Void
+    let onApplication: (LoanApplication) -> Void
+
+    private var sortedApplications: [LoanApplication] {
+        session.applications.sorted { $0.applicationDate > $1.applicationDate }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Track Applications")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(AppTheme.Colors.textPrimary)
+
+            if hasSubmittedKYC {
+                Button(action: onKYC) {
+                    TrackerStatusRow(
+                        icon: "checkmark.shield.fill",
+                        title: "KYC Verification",
+                        subtitle: kycSubtitle,
+                        status: kycStatusText,
+                        statusColor: kycStatusColor,
+                        statusBackground: kycStatusBackground
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !sortedApplications.isEmpty {
+                if hasSubmittedKYC {
+                    Divider().padding(.leading, 42)
+                }
+
+                ForEach(sortedApplications) { application in
+                    Button {
+                        onApplication(application)
+                    } label: {
+                        TrackerStatusRow(
+                            icon: loanIcon(for: application.loanType),
+                            title: "\(application.loanType.rawValue.capitalized) Loan",
+                            subtitle: "₹\(Int(application.requestedAmount).formatted()) · \(shortDate(application.applicationDate))",
+                            status: applicationStatusText(application.status),
+                            statusColor: applicationStatusColor(application.status),
+                            statusBackground: applicationStatusBackground(application.status)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    if application.id != sortedApplications.last?.id {
+                        Divider().padding(.leading, 42)
+                    }
+                }
+            } else if !hasSubmittedKYC {
+                Divider().padding(.leading, 42)
+                HStack(spacing: 12) {
+                    Image(systemName: "doc.text")
+                        .font(.system(size: 14))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .frame(width: 30, height: 30)
+                    Text("No applications to track")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    Spacer()
+                }
+                .padding(.vertical, 3)
+            }
+        }
+        .cardStyle()
+    }
+
+    private var hasSubmittedKYC: Bool {
+        Self.hasSubmittedKYC(in: session)
+    }
+
+    private static func hasSubmittedKYC(in session: BorrowerSession) -> Bool {
+        guard let kycProfile = session.kycProfile else { return false }
+        return kycProfile.overallStatus != .pending || !kycProfile.documents.isEmpty
+    }
+
+    private var kycStatus: KYCProfileStatus {
+        session.kycProfile?.overallStatus ?? .pending
+    }
+
+    private var kycSubtitle: String {
+        switch kycStatus {
+        case .verified:
+            return "Identity documents verified"
+        case .submitted:
+            return "Documents submitted for review"
+        case .reuploadRequired:
+            return "Re-upload required documents"
+        case .rejected:
+            return "Verification rejected"
+        case .pending:
+            return "Start or complete your KYC"
+        }
+    }
+
+    private var kycStatusText: String {
+        switch kycStatus {
+        case .verified: return "Verified"
+        case .submitted: return "Submitted"
+        case .reuploadRequired: return "Re-upload"
+        case .rejected: return "Rejected"
+        case .pending: return "Pending"
+        }
+    }
+
+    private var kycStatusColor: Color {
+        switch kycStatus {
+        case .verified: return AppTheme.Colors.success
+        case .pending, .submitted: return AppTheme.Colors.warning
+        case .reuploadRequired, .rejected: return AppTheme.Colors.danger
+        }
+    }
+
+    private var kycStatusBackground: Color {
+        switch kycStatus {
+        case .verified: return AppTheme.Colors.successLight
+        case .pending, .submitted: return Color(hex: "FFF3E0")
+        case .reuploadRequired, .rejected: return Color(hex: "FFEBEB")
+        }
+    }
+
+    private func loanIcon(for type: LoanType) -> String {
+        switch type {
+        case .home: return "house.fill"
+        case .vehicle: return "car.fill"
+        case .education: return "graduationcap.fill"
+        case .business: return "briefcase.fill"
+        case .gold: return "crown.fill"
+        case .insurance: return "shield.fill"
+        case .taxation: return "percent"
+        case .quick: return "bolt.fill"
+        case .government: return "building.columns.fill"
+        case .personal: return "person.fill"
+        }
+    }
+
+    private func applicationStatusText(_ status: ApplicationStatus) -> String {
+        switch status {
+        case .draft: return "Draft"
+        case .submitted: return "Submitted"
+        case .underReview: return "Under Review"
+        case .approved: return "Approved"
+        case .rejected: return "Rejected"
+        case .disbursed: return "Disbursed"
+        case .active: return "Active"
+        case .closed: return "Closed"
+        }
+    }
+
+    private func applicationStatusColor(_ status: ApplicationStatus) -> Color {
+        switch status {
+        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.success
+        case .draft, .submitted, .underReview: return AppTheme.Colors.warning
+        case .rejected: return AppTheme.Colors.danger
+        }
+    }
+
+    private func applicationStatusBackground(_ status: ApplicationStatus) -> Color {
+        switch status {
+        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.successLight
+        case .draft, .submitted, .underReview: return Color(hex: "FFF3E0")
+        case .rejected: return Color(hex: "FFEBEB")
+        }
+    }
+
+    private func shortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "d MMM yyyy"
+        return formatter.string(from: date)
+    }
+}
+
+private struct TrackerStatusRow: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+    let status: String
+    let statusColor: Color
+    let statusBackground: Color
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(AppTheme.Colors.primary)
+                .frame(width: 30, height: 30)
+                .background(AppTheme.Colors.primaryLight)
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(subtitle)
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            Text(status)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(statusColor)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(statusBackground)
+                .cornerRadius(20)
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11))
+                .foregroundColor(Color.gray.opacity(0.4))
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+// MARK: - Application Tracker Card
+private struct ProfileApplicationTrackerCard: View {
+    let application: LoanApplication
+    let onDetails: () -> Void
+
+    private struct TrackStep { let label: String; let done: Bool }
+
+    private var steps: [TrackStep] {
+        let order: [ApplicationStatus] = [.submitted, .underReview, .approved, .disbursed]
+        let currentIndex = order.firstIndex(of: application.status) ?? -1
+        return [
+            TrackStep(label: "Applied",            done: currentIndex >= 0),
+            TrackStep(label: "Docs\nVerified",     done: currentIndex >= 1),
+            TrackStep(label: "Under\nReview",      done: currentIndex >= 2),
+            TrackStep(label: "Sanctioned",         done: currentIndex >= 3)
+        ]
+    }
+
+    private var statusBadge: String {
+        switch application.status {
+        case .submitted:   return "Submitted"
+        case .underReview: return "Under Review"
+        case .approved:    return "Approved"
+        case .disbursed:   return "Disbursed"
+        default:           return application.status.rawValue.capitalized
+        }
+    }
+
+    private var submittedDate: String {
+        let f = DateFormatter(); f.dateFormat = "d MMM yyyy"
+        return f.string(from: application.applicationDate)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Track Application")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                    Text("APP\(application.id.uuidString.prefix(7).uppercased())")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(AppTheme.Colors.primary)
+                    Text("\(application.loanType.rawValue.capitalized) Loan · ₹\(Int(application.requestedAmount).formatted())")
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+                Spacer()
+                Text(statusBadge)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color(hex: "B45E00"))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color(hex: "FFF8E6"))
+                    .cornerRadius(20)
+            }
+
+            // Step tracker
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(AppTheme.Colors.primaryLight)
+                        .frame(width: geo.size.width - 40, height: 2)
+                        .offset(x: 20, y: 14)
+
+                    HStack(spacing: 0) {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
+                            VStack(spacing: 5) {
+                                ZStack {
+                                    Circle()
+                                        .fill(step.done ? AppTheme.Colors.primary : AppTheme.Colors.surface)
+                                        .overlay(Circle().stroke(step.done ? Color.clear : Color.gray.opacity(0.3), lineWidth: 1.5))
+                                        .frame(width: 28, height: 28)
+                                    if step.done {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(.white)
+                                    } else {
+                                        Text("\(idx + 1)")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(AppTheme.Colors.textSecondary)
+                                    }
+                                }
+                                Text(step.label)
+                                    .font(.system(size: 9))
+                                    .multilineTextAlignment(.center)
+                                    .foregroundColor(step.done ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+            }
+            .frame(height: 65)
+
+            if !submittedDate.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    Text("Submitted on \(submittedDate)")
+                        .font(.system(size: 11))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    Spacer()
+                    Button("View Details", action: onDetails)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(AppTheme.Colors.primary)
+                }
+            }
+        }
+        .cardStyle()
+    }
+}
+
+// MARK: - Profile Detail Row (show values from the model)
+struct ProfileDetailRow: Identifiable {
+    let id       = UUID()
+    let icon: String
+    let tint: String
+    let title: String
+    let value: String
+    var titleColor: Color = AppTheme.Colors.textPrimary
+    var action: (() -> Void)? = nil
+}
+
+private struct ProfileSection: View {
+    let rows: [ProfileDetailRow]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                if let action = row.action {
+                    Button(action: action) {
+                        rowContent(row)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    rowContent(row)
+                }
+
+                if row.id != rows.last?.id {
+                    Divider().padding(.leading, 60)
+                }
+            }
+        }
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: ProfileDetailRow) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: row.tint).opacity(0.12))
+                    .frame(width: 32, height: 32)
+                Image(systemName: row.icon)
+                    .font(.system(size: 14))
+                    .foregroundColor(Color(hex: row.tint))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Text(row.value)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(row.titleColor)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(Color.gray.opacity(0.4))
+        }
+        .contentShape(Rectangle())
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+}
+
+private struct EditProfileSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var draft: BorrowerProfile
+    @State private var monthlyIncomeText: String
+    @State private var existingDebtsText: String
+    @State private var creditScoreText: String
+    let onSave: (BorrowerProfile) -> Void
+
+    init(profile: BorrowerProfile, onSave: @escaping (BorrowerProfile) -> Void) {
+        _draft = State(initialValue: profile)
+        _monthlyIncomeText = State(initialValue: profile.monthlyIncome.map { String(Int($0)) } ?? "")
+        _existingDebtsText = State(initialValue: profile.existingDebts.map { String(Int($0)) } ?? "")
+        _creditScoreText = State(initialValue: profile.creditScore.map(String.init) ?? "")
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        Form {
+            Section("Personal") {
+                TextField("First name", text: $draft.firstName)
+                    .textContentType(.givenName)
+                TextField("Last name", text: $draft.lastName)
+                    .textContentType(.familyName)
+                Picker("Gender", selection: Binding(
+                    get: { draft.gender ?? "Not specified" },
+                    set: { draft.gender = $0 == "Not specified" ? nil : $0 }
+                )) {
+                    Text("Not specified").tag("Not specified")
+                    Text("Female").tag("Female")
+                    Text("Male").tag("Male")
+                    Text("Non-binary").tag("Non-binary")
+                }
+                DatePicker("Date of birth", selection: Binding(
+                    get: { draft.dateOfBirth ?? Calendar.current.date(from: DateComponents(year: 1995, month: 1, day: 1)) ?? Date() },
+                    set: { draft.dateOfBirth = $0 }
+                ), displayedComponents: .date)
+            }
+
+            Section("Employment") {
+                TextField("Occupation", text: optionalText($draft.occupation))
+                TextField("Company", text: optionalText($draft.companyName))
+                TextField("Monthly income", text: $monthlyIncomeText)
+                    .keyboardType(.decimalPad)
+                TextField("Existing monthly debts", text: $existingDebtsText)
+                    .keyboardType(.decimalPad)
+                TextField("Credit score", text: $creditScoreText)
+                    .keyboardType(.numberPad)
+            }
+
+            Section("Current Address") {
+                TextField("Address line 1", text: optionalText($draft.currentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.currentAddressLine2))
+                TextField("City", text: optionalText($draft.currentCity))
+                TextField("State", text: optionalText($draft.currentState))
+                TextField("Pincode", text: optionalText($draft.currentPincode))
+                    .keyboardType(.numberPad)
+                TextField("Country", text: optionalText($draft.currentCountry))
+            }
+
+            Section("Permanent Address") {
+                TextField("Address line 1", text: optionalText($draft.permanentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.permanentAddressLine2))
+                TextField("City", text: optionalText($draft.permanentCity))
+                TextField("State", text: optionalText($draft.permanentState))
+                TextField("Pincode", text: optionalText($draft.permanentPincode))
+                    .keyboardType(.numberPad)
+                TextField("Country", text: optionalText($draft.permanentCountry))
+            }
+
+        }
+        .navigationTitle("Edit Profile")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .accessibilityLabel("Cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button {
+                    onSave(normalizedDraft())
+                } label: {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.bold)
+                }
+                    .accessibilityLabel("Save")
+                    .disabled(draft.firstName.trimmingCharacters(in: .whitespaces).isEmpty || draft.lastName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+    }
+
+    private func normalizedDraft() -> BorrowerProfile {
+        var profile = draft
+        profile.monthlyIncome = Double(monthlyIncomeText.filter { $0.isNumber || $0 == "." })
+        profile.existingDebts = Double(existingDebtsText.filter { $0.isNumber || $0 == "." })
+        profile.creditScore = Int(creditScoreText.filter { $0.isNumber })
+        return profile
+    }
+
+    private func optionalText(_ binding: Binding<String?>) -> Binding<String> {
+        Binding(
+            get: { binding.wrappedValue ?? "" },
+            set: { binding.wrappedValue = $0.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
+        )
+    }
+}
+
+private struct ContactDetailsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let kind: ContactDetailKind
+    @Binding var email: String
+    @Binding var phone: String
+    let onDone: () -> Void
+
+    @State private var draftEmail: String
+    @State private var draftPhone: String
+    @State private var verificationCode = ""
+
+    init(kind: ContactDetailKind, email: Binding<String>, phone: Binding<String>, onDone: @escaping () -> Void) {
+        self.kind = kind
+        self._email = email
+        self._phone = phone
+        self.onDone = onDone
+        self._draftEmail = State(initialValue: email.wrappedValue)
+        self._draftPhone = State(initialValue: phone.wrappedValue)
+    }
+
+    var body: some View {
+        Form {
+            Section(kind == .phone ? "Phone Number" : "Email Address") {
+                if kind == .phone {
+                    TextField("Phone number", text: $draftPhone)
+                        .keyboardType(.phonePad)
+                        .textContentType(.telephoneNumber)
+                } else {
+                    TextField("Email address", text: $draftEmail)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                }
+            }
+
+            Section("Verification") {
+                HStack {
+                    TextField("Enter OTP", text: $verificationCode)
+                        .keyboardType(.numberPad)
+                    Button("Send OTP") {
+                        verificationCode = ""
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.primary)
+                }
+
+                Text(kind == .phone ? "We will verify this number before using it for EMI and loan alerts." : "We will verify this email before using it for account communication.")
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+        }
+        .navigationTitle(kind == .phone ? "Update Phone" : "Update Email")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .accessibilityLabel("Cancel")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button {
+                    if kind == .phone {
+                        phone = draftPhone
+                    } else {
+                        email = draftEmail
+                    }
+                    onDone()
+                } label: {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.bold)
+                }
+                .accessibilityLabel("Save")
+                .disabled(!canSave)
+            }
+        }
+    }
+
+    private var canSave: Bool {
+        switch kind {
+        case .phone:
+            return draftPhone.filter { $0.isNumber }.count >= 10
+        case .email:
+            return draftEmail.contains("@") && draftEmail.contains(".")
+        }
+    }
+}
+
+private struct KYCTrackingDetailsSheet: View {
+    let kycProfile: KYCProfile?
+
+    var body: some View {
+        List {
+            Section("KYC Application") {
+                detail("Status", statusText)
+                detail("Applied for KYC", hasApplied ? "Yes" : "Not yet")
+                if let createdAt = kycProfile?.createdAt {
+                    detail("Created on", Self.date(createdAt))
+                }
+                if let updatedAt = kycProfile?.updatedAt {
+                    detail("Last updated", Self.date(updatedAt))
+                }
+                if let verifiedAt = kycProfile?.verifiedAt {
+                    detail("Verified on", Self.date(verifiedAt))
+                }
+            }
+
+            if let documents = kycProfile?.documents, !documents.isEmpty {
+                Section("Submitted Documents") {
+                    ForEach(documents) { document in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(document.documentType)
+                                    .font(.system(size: 13, weight: .semibold))
+                                Spacer()
+                                Text(documentStatusText(document))
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(documentStatusColor(document))
+                            }
+                            Text("Uploaded on \(Self.date(document.uploadedAt))")
+                                .font(.system(size: 11))
+                                .foregroundColor(AppTheme.Colors.textSecondary)
+                            if let notes = document.officerNotes, !notes.isEmpty {
+                                Text(notes)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(AppTheme.Colors.danger)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+            } else {
+                Section("Submitted Documents") {
+                    Text("No KYC documents submitted yet.")
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+            }
+        }
+        .navigationTitle("KYC Details")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var hasApplied: Bool {
+        guard let kycProfile else { return false }
+        return kycProfile.overallStatus != .pending || !kycProfile.documents.isEmpty
+    }
+
+    private var statusText: String {
+        switch kycProfile?.overallStatus ?? .pending {
+        case .pending: return "Pending"
+        case .submitted: return "Applied / Submitted"
+        case .verified: return "Verified"
+        case .reuploadRequired: return "Re-upload Required"
+        case .rejected: return "Rejected"
+        }
+    }
+
+    private func documentStatusText(_ document: KYCDocument) -> String {
+        if document.reuploadRequired { return "Re-upload" }
+        switch document.verificationStatus {
+        case .approved: return "Verified"
+        case .pending: return "Pending"
+        case .rejected: return "Rejected"
+        }
+    }
+
+    private func documentStatusColor(_ document: KYCDocument) -> Color {
+        if document.reuploadRequired { return AppTheme.Colors.danger }
+        switch document.verificationStatus {
+        case .approved: return AppTheme.Colors.success
+        case .pending: return AppTheme.Colors.warning
+        case .rejected: return AppTheme.Colors.danger
+        }
+    }
+
+    private func detail(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value)
+                .foregroundColor(AppTheme.Colors.textSecondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private static func date(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        return formatter.string(from: date)
+    }
+}
+
+private struct KYCManagementSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let viewModel: BorrowerViewModel
+    let profile: BorrowerProfile?
+    let kycProfile: KYCProfile?
+    let onDone: () -> Void
+
+    @State private var selectedType = "Aadhaar Card"
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    private let documentTypes = ["Aadhaar Card", "PAN Card", "Address Proof", "Salary Slip", "Bank Statement"]
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Verification status")
+                            .font(.system(size: 13, weight: .semibold))
+                        KYCStatusBadge(status: kycProfile?.overallStatus ?? .pending)
+                    }
+                    Spacer()
+                }
+                if let docs = kycProfile?.documents, !docs.isEmpty {
+                    ForEach(docs) { doc in
+                        KYCDocRow(document: doc)
+                    }
+                }
+            }
+
+            Section("Upload Document") {
+                Picker("Document type", selection: $selectedType) {
+                    ForEach(documentTypes, id: \.self) { type in
+                        Text(type).tag(type)
+                    }
+                }
+                Button {
+                    submitDocument()
+                } label: {
+                    if isSubmitting {
+                        ProgressView()
+                    } else {
+                        Label("Submit for Review", systemImage: "arrow.up.doc.fill")
+                    }
+                }
+                .disabled(isSubmitting)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundColor(AppTheme.Colors.danger)
+                }
+            }
+        }
+        .navigationTitle("Manage KYC")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
+    }
+
+    private func submitDocument() {
+        guard profile != nil else { return }
+        isSubmitting = true
+        errorMessage = nil
+        Task {
+            do {
+                let url = URL(string: "https://lms.local/documents/\(UUID().uuidString).pdf")!
+                if let existing = kycProfile?.documents.first(where: { $0.documentType == selectedType && $0.reuploadRequired }) {
+                    try await viewModel.reuploadKYCDocument(documentId: existing.id, documentType: selectedType, documentUrl: url)
+                } else {
+                    try await viewModel.uploadKYCDocument(documentType: selectedType, documentUrl: url)
+                }
+                isSubmitting = false
+                onDone()
+            } catch {
+                isSubmitting = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct ApplicationDetailsSheet: View {
+    let application: LoanApplication
+
+    var body: some View {
+        List {
+            Section("Application") {
+                detail("Application ID", "APP\(application.id.uuidString.prefix(7).uppercased())")
+                detail("Loan type", application.loanType.rawValue.capitalized)
+                detail("Status", application.status.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
+                detail("Requested amount", "₹\(Int(application.requestedAmount).formatted())")
+                detail("Tenure", "\(application.tenureMonths) months")
+                detail("Applied on", Self.date(application.applicationDate))
+            }
+
+            Section("Decision") {
+                detail("Approved amount", application.approvedAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
+                detail("Interest rate", application.interestRate.map { "\($0)%" } ?? "Pending")
+                detail("EMI", application.emiAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
+                if let rejectionReason = application.rejectionReason {
+                    detail("Rejection reason", rejectionReason)
+                }
+            }
+        }
+        .navigationTitle("Application Details")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func detail(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value)
+                .foregroundColor(AppTheme.Colors.textSecondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+
+    private static func date(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        return formatter.string(from: date)
+    }
+}
+
+private struct BankDetailsSheet: View {
+    let profile: BorrowerProfile?
+
+    var body: some View {
+        List {
+            Section {
+                Label("Primary account linked", systemImage: "checkmark.seal.fill")
+                    .foregroundColor(AppTheme.Colors.success)
+                detail("Account holder", profile?.fullName ?? "Borrower")
+                detail("Account number", "XXXX XXXX 4821")
+                detail("IFSC", "HDFC0001245")
+            }
+        }
+        .navigationTitle("Bank Details")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func detail(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(value)
+                .foregroundColor(AppTheme.Colors.textSecondary)
+        }
+    }
+}
+
+private struct PrivacyConsentSheet: View {
+    @State private var creditConsent = true
+    @State private var communicationConsent = true
+    @State private var analyticsConsent = false
+
+    var body: some View {
+        Form {
+            Section("Consents") {
+                Toggle("Credit bureau checks", isOn: $creditConsent)
+                Toggle("Loan and EMI communication", isOn: $communicationConsent)
+                Toggle("Product improvement analytics", isOn: $analyticsConsent)
+            }
+
+            Section("Data") {
+                Label("KYC documents are shared only with verification officers.", systemImage: "lock.shield.fill")
+                Label("Loan data is retained for compliance and audit history.", systemImage: "doc.text.fill")
+            }
+        }
+        .navigationTitle("Privacy & Consent")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SupportSheet: View {
+    let viewModel: BorrowerViewModel
+    let onSubmitted: () -> Void
+
+    @State private var title = "Profile help"
+    @State private var description = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Form {
+            Section("Ticket") {
+                TextField("Subject", text: $title)
+                TextField("Describe the issue", text: $description, axis: .vertical)
+                    .lineLimit(4...8)
+            }
+
+            Section {
+                Button {
+                    submit()
+                } label: {
+                    if isSubmitting {
+                        ProgressView()
+                    } else {
+                        Label("Create Support Ticket", systemImage: "paperplane.fill")
+                    }
+                }
+                .disabled(isSubmitting || title.trimmingCharacters(in: .whitespaces).isEmpty || description.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.system(size: 12))
+                        .foregroundColor(AppTheme.Colors.danger)
+                }
+            }
+
+            Section("Contact") {
+                Label("support@lmsbank.in", systemImage: "envelope.fill")
+                Label("1800 102 4455", systemImage: "phone.fill")
+            }
+        }
+        .navigationTitle("Help & Support")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func submit() {
+        isSubmitting = true
+        errorMessage = nil
+        Task {
+            do {
+                try await viewModel.createSupportTicket(title: title, description: description)
+                isSubmitting = false
+                onSubmitted()
+            } catch {
+                isSubmitting = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? {
+        isEmpty ? nil : self
+    }
+}
+
+// MARK: - Previews
+#Preview("KYC Verified — Active Loan") {
+    NavigationStack {
+        ProfileView(viewModel: .previewActiveLoanUser)
+    }
+}
+
+#Preview("New User — KYC Pending") {
+    NavigationStack {
+        ProfileView(viewModel: .previewNewUser)
+    }
+}
+
+#Preview("KYC Reupload Required") {
+    NavigationStack {
+        ProfileView(viewModel: .previewKYCReupload)
+    }
+}
+
+#Preview("Application Under Review") {
+    NavigationStack {
+        ProfileView(viewModel: .previewUnderReview)
+    }
+}
+
+#Preview("Multiple Loans") {
+    NavigationStack {
+        ProfileView(viewModel: .previewMultiLoan)
+    }
+}

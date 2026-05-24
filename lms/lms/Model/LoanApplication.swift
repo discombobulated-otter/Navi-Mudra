@@ -37,11 +37,11 @@ public struct LoanApplication: Codable, Identifiable {
     public var remarks: String?          // Read-only for borrower
 
     public var documents: [LoanDocument] = []
+    public var trackingSteps: [ApplicationTrackStep] = []
 
     public var applicationDate: Date
     public var approvalDate: Date?
     public var disbursementDate: Date?
-    public var closureDate: Date?
 
     public var createdAt: Date
     public var updatedAt: Date
@@ -65,6 +65,29 @@ public struct LoanApplication: Codable, Identifiable {
     }
 
     public var isEditable: Bool { status == .draft }
+}
+
+// MARK: - Application Track Step
+public struct ApplicationTrackStep: Identifiable, Codable {
+    public let id: UUID
+    public let title: String
+    public let description: String
+    public let status: StepStatus
+    public let date: Date?
+    
+    public enum StepStatus: String, Codable {
+        case completed
+        case inProgress
+        case pending
+    }
+    
+    public init(title: String, description: String, status: StepStatus, date: Date? = nil) {
+        self.id = UUID()
+        self.title = title
+        self.description = description
+        self.status = status
+        self.date = date
+    }
 }
 
 // MARK: - Loan Page Value  (Borrower's dynamic form responses — per page)
