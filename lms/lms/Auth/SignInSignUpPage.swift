@@ -22,6 +22,7 @@ public struct SignInSignUpPage: View {
             if viewModel.isAuthenticated && onSignInSuccess == nil {
                 // Mock dashboard shown upon successful login
                 DashboardView(viewModel: viewModel)
+                    
             } else {
                 NavigationStack(path: $path) {
                     SignInView(viewModel: viewModel)
@@ -101,8 +102,8 @@ struct DashboardView: View {
                 .padding(.bottom, 24)
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
-            .navigationTitle("Dashboard")
-            .navigationBarTitleDisplayMode(.inline)
+
+//            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 }

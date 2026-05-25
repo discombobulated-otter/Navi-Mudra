@@ -74,7 +74,7 @@ struct HistoryView: View {
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 }

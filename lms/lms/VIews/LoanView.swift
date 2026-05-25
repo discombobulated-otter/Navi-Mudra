@@ -64,7 +64,7 @@ struct LoanView: View {
                                 showAllCategories = true
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text("View All")
+//                                    Text("View All")
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 10, weight: .bold))
                                 }
@@ -109,7 +109,7 @@ struct LoanView: View {
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Loan")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbarTitleDisplayMode(.inlineLarge)
             .onTapGesture { amountFieldFocused = false }
             .navigationDestination(isPresented: $showAllCategories) {
                 AllLoanCategoriesPage(selectedTypeItem: $selectedTypeItem) { item in

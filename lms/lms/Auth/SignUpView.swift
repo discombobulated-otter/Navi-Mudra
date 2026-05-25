@@ -117,7 +117,7 @@ struct SignUpView: View {
                         
                         CustomInputField(title: "Nationality", icon: "globe", placeholder: "e.g. Indian", text: $nationality, field: .nationality, focusedField: $focusedField, nextField: .email)
                         
-                        CustomInputField(title: "Email Address", icon: "envelope.fill", placeholder: "john.doe@example.com", text: $email, field: .email, focusedField: $focusedField, nextField: .phone, keyboardType: .emailAddress, autoCapitalization: .never)
+                        CustomInputField(title: "Email Address", icon: "envelope.fill", placeholder: "john.doe@example.com", text: $email, field: .email, focusedField: $focusedField, nextField: .phone, autoCapitalization: .never)
                         
                         CustomInputField(title: "Phone Number", icon: "phone.fill", placeholder: "10-digit number", text: $phone, field: .phone, focusedField: $focusedField, nextField: .password, keyboardType: .phonePad)
                         
@@ -125,209 +125,201 @@ struct SignUpView: View {
                         
                         CustomInputField(title: "Confirm Password", icon: "lock.shield.fill", placeholder: "Repeat password", text: $confirmPassword, field: .confirmPassword, focusedField: $focusedField, nextField: nil, isSecure: true) {
                             performSignUp()
-                    // Terms & Conditions - tappable row that opens sheet
-                    Button {
-                        focusedField = nil
-                        if agreeToTerms {
-                            agreeToTerms = false
-                        } else {
-                            agreeToTerms = true
-                            showTermsSheet = true
                         }
                     }
-                }
-                
-                // Terms & Conditions
-                HStack(spacing: 8) {
-                    Button(action: { agreeToTerms.toggle() }) {
-                        Image(systemName: agreeToTerms ? "checkmark.square.fill" : "square")
-                            .foregroundStyle(agreeToTerms ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
-                            .font(.body)
-                    }
-                    .buttonStyle(.plain)
-                    
-                    HStack(spacing: 4) {
-                        Text("I agree to the")
-                            .font(.footnote)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
                         
-                        Button(action: { showTermsSheet = true }) {
-                            Text("Terms of Service & Privacy Policy")
+                        // Terms & Conditions
+                        HStack(spacing: 8) {
+                            Button(action: { agreeToTerms.toggle() }) {
+                                Image(systemName: agreeToTerms ? "checkmark.square.fill" : "square")
+                                    .foregroundStyle(agreeToTerms ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .font(.body)
+                            }
+                            .buttonStyle(.plain)
+                            
+                            HStack(spacing: 4) {
+                                Text("I agree to the")
+                                    .font(.footnote)
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                                
+                                Button(action: { showTermsSheet = true }) {
+                                    Text("Terms of Service & Privacy Policy")
+                                        .font(.footnote)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(AppTheme.Colors.primary)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 4)
+                        
+                        // Error Display
+                        if let errorMessage = viewModel.errorMessage {
+                            HStack(spacing: 8) {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .foregroundStyle(.red)
+                                Text(errorMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(.red)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.horizontal, 4)
+                            .transition(.opacity)
+                        }
+                        
+                        // Sign Up Button
+                        Button(action: performSignUp) {
+                            HStack {
+                                Spacer()
+                                if viewModel.isLoading {
+                                    ProgressView()
+                                        .tint(.white)
+                                } else {
+                                    Text("Sign Up")
+                                        .font(.headline)
+                                        .fontWeight(.bold)
+                                }
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.Colors.primary)
+                        .controlSize(.large)
+                        .buttonBorderShape(.roundedRectangle(radius: 34))
+                        .disabled(viewModel.isLoading)
+                        
+                        // Link back to Sign In
+                        HStack(spacing: 4) {
+                            Text("Already have an account?")
                                 .font(.footnote)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.primary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            
+                            Button(action: {
+                                if !path.isEmpty {
+                                    path.removeLast()
+                                }
+                            }) {
+                                Text("Sign In")
+                                    .font(.footnote)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(AppTheme.Colors.primary)
+                            }
                         }
+                        .padding(.top, 8)
+                        .padding(.bottom, 32)
                     }
+                    .padding()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 4)
-                
-                // Error Display
-                if let errorMessage = viewModel.errorMessage {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(.red)
-                        Text(errorMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, 4)
-                    .transition(.opacity)
+            }
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("Create Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                viewModel.clearError()
+            }
+            .sheet(isPresented: $showTermsSheet) {
+                TermsAndConditionsView(agreeToTerms: $agreeToTerms)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        
+        private func performSignUp() {
+            focusedField = nil
+            
+            guard agreeToTerms else {
+                viewModel.errorMessage = "You must agree to the Terms of Service."
+                return
+            }
+            
+            guard password == confirmPassword else {
+                viewModel.errorMessage = "Passwords do not match."
+                return
+            }
+            
+            Task {
+                let success = await viewModel.signUp(
+                    firstName: firstName,
+                    middleName: middleName,
+                    lastName: lastName,
+                    dateOfBirth: dateOfBirth,
+                    gender: gender,
+                    educationQualification: educationQualification,
+                    nationality: nationality,
+                    email: email,
+                    phone: phone,
+                    password: password
+                )
+                if success {
+                    // Navigate to OTP verification page
+                    path.append(.otpVerification(emailOrPhone: email, isSignUpFlow: true))
                 }
-                
-                // Sign Up Button
-                Button(action: performSignUp) {
-                    HStack {
-                        Spacer()
-                        if viewModel.isLoading {
-                            ProgressView()
-                                .tint(.white)
-                        } else {
-                            Text("Sign Up")
-                                .font(.headline)
-                                .fontWeight(.bold)
-                        }
-                        Spacer()
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.Colors.primary)
-                .controlSize(.large)
-                .buttonBorderShape(.roundedRectangle(radius: 34))
-                .disabled(viewModel.isLoading)
-                
-                // Link back to Sign In
-                HStack(spacing: 4) {
-                    Text("Already have an account?")
-                        .font(.footnote)
+            }
+        }
+    }
+        
+        #Preview {
+            NavigationStack {
+                SignUpView(viewModel: AuthViewModel(), path: .constant([]))
+            }
+        }
+        
+        struct CustomInputField: View {
+            let title: String
+            let icon: String
+            let placeholder: String
+            @Binding var text: String
+            let field: SignUpView.Field
+            var focusedField: FocusState<SignUpView.Field?>.Binding
+            let nextField: SignUpView.Field?
+            var keyboardType: UIKeyboardType = .default
+            var autoCapitalization: TextInputAutocapitalization = .sentences
+            var isSecure: Bool = false
+            var onSubmit: (() -> Void)? = nil
+            
+            var body: some View {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(title)
+                        .font(.caption)
+                        .fontWeight(.semibold)
                         .foregroundStyle(AppTheme.Colors.textSecondary)
                     
-                    Button(action: {
-                        if !path.isEmpty {
-                            path.removeLast()
+                    HStack(spacing: 34) {
+                        Image(systemName: icon)
+                            .foregroundStyle(focusedField.wrappedValue == field ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                            .frame(width: 20)
+                        
+                        if isSecure {
+                            SecureField(placeholder, text: $text)
+                                .focused(focusedField, equals: field)
+                                .submitLabel(nextField == nil ? .done : .next)
+                                .onSubmit {
+                                    if let next = nextField {
+                                        focusedField.wrappedValue = next
+                                    }
+                                    onSubmit?()
+                                }
+                        } else {
+                            TextField(placeholder, text: $text)
+                                .keyboardType(keyboardType)
+                                .textInputAutocapitalization(autoCapitalization)
+                                .focused(focusedField, equals: field)
+                                .submitLabel(nextField == nil ? .done : .next)
+                                .onSubmit {
+                                    if let next = nextField {
+                                        focusedField.wrappedValue = next
+                                    }
+                                    onSubmit?()
+                                }
                         }
-                    }) {
-                        Text("Sign In")
-                            .font(.footnote)
-                            .fontWeight(.bold)
-                            .foregroundStyle(AppTheme.Colors.primary)
                     }
-                }
-                .padding(.top, 8)
-                .padding(.bottom, 32)
-            }
-            .padding()
-        }
-        .background(AppTheme.Colors.background.ignoresSafeArea())
-        .navigationTitle("Create Account")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            viewModel.clearError()
-        }
-        .sheet(isPresented: $showTermsSheet) {
-            TermsAndConditionsView(agreeToTerms: $agreeToTerms)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
-    }
-    
-    private func performSignUp() {
-        focusedField = nil
-        
-        guard agreeToTerms else {
-            viewModel.errorMessage = "You must agree to the Terms of Service."
-            return
-        }
-        
-        guard password == confirmPassword else {
-            viewModel.errorMessage = "Passwords do not match."
-            return
-        }
-        
-        Task {
-            let success = await viewModel.signUp(
-                firstName: firstName,
-                middleName: middleName,
-                lastName: lastName,
-                dateOfBirth: dateOfBirth,
-                gender: gender,
-                educationQualification: educationQualification,
-                nationality: nationality,
-                email: email,
-                phone: phone,
-                password: password
-            )
-            if success {
-                // Navigate to OTP verification page
-                path.append(.otpVerification(emailOrPhone: email, isSignUpFlow: true))
-            }
-        }
-    }
-}
-
-#Preview {
-    NavigationStack {
-        SignUpView(viewModel: AuthViewModel(), path: .constant([]))
-    }
-}
-
-struct CustomInputField: View {
-    let title: String
-    let icon: String
-    let placeholder: String
-    @Binding var text: String
-    let field: SignUpView.Field
-    var focusedField: FocusState<SignUpView.Field?>.Binding
-    let nextField: SignUpView.Field?
-    var keyboardType: UIKeyboardType = .default
-    var autoCapitalization: TextInputAutocapitalization = .sentences
-    var isSecure: Bool = false
-    var onSubmit: (() -> Void)? = nil
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.caption)
-                .fontWeight(.semibold)
-                .foregroundStyle(AppTheme.Colors.textSecondary)
-            
-            HStack(spacing: 34) {
-                Image(systemName: icon)
-                    .foregroundStyle(focusedField.wrappedValue == field ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
-                    .frame(width: 20)
-                
-                if isSecure {
-                    SecureField(placeholder, text: $text)
-                        .focused(focusedField, equals: field)
-                        .submitLabel(nextField == nil ? .done : .next)
-                        .onSubmit {
-                            if let next = nextField {
-                                focusedField.wrappedValue = next
-                            }
-                            onSubmit?()
-                        }
-                } else {
-                    TextField(placeholder, text: $text)
-                        .keyboardType(keyboardType)
-                        .textInputAutocapitalization(autoCapitalization)
-                        .focused(focusedField, equals: field)
-                        .submitLabel(nextField == nil ? .done : .next)
-                        .onSubmit {
-                            if let next = nextField {
-                                focusedField.wrappedValue = next
-                            }
-                            onSubmit?()
-                        }
+                    .padding()
+                    .background(AppTheme.Colors.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 34))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 34)
+                            .stroke(focusedField.wrappedValue == field ? AppTheme.Colors.primary : Color.clear, lineWidth: 1.5)
+                    )
                 }
             }
-            .padding()
-            .background(AppTheme.Colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 34))
-            .overlay(
-                RoundedRectangle(cornerRadius: 34)
-                    .stroke(focusedField.wrappedValue == field ? AppTheme.Colors.primary : Color.clear, lineWidth: 1.5)
-            )
         }
-    }
-}

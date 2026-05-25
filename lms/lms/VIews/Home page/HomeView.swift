@@ -179,6 +179,8 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
+            .navigationTitle("Dashboard")
+            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 
