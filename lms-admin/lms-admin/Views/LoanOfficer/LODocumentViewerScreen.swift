@@ -86,12 +86,21 @@ struct LODocumentViewerScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                ZStack {
-                    Circle().fill(Color(.systemGray6)).frame(width: 36, height: 36)
-                    Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
-                }
+//                ZStack {
+//                    Circle().fill(Color(.systemGray6)).frame(width: 36, height: 36)
+//                    Image(systemName: "xmark")
+//                        .font(.system(size: 14, weight: .bold))
+//                        .foregroundColor(AppTheme.Colors.textPrimary)
+//                }
+                
+                Button {
+                            dismiss()
+                        } label: {
+
+                            Image(systemName: "xmark")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundColor(AppTheme.Colors.textPrimary)
+                        }
                 .contentShape(Circle())
                 .onTapGesture { dismiss() }
             }

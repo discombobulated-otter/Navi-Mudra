@@ -150,7 +150,7 @@ struct LOApplicationsListScreen: View {
         }
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Applications")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .withTopBarActions()
         .sheet(isPresented: $showFilterSheet) {
             LOFilterSheetView(
