@@ -16,7 +16,7 @@ struct ContentView: View {
         TabView {
             HomeView(viewModel: viewModel)
                 .tabItem {
-                    Label("Dashboard", systemImage: "house.fill")
+                    Label("Home", systemImage: "house.fill")
                 }
 
             LoanView(viewModel: viewModel)

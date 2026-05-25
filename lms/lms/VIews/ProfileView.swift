@@ -13,7 +13,6 @@ struct ProfileView: View {
 
     @State private var activeSheet: ProfileSheet?
     @State private var showLogoutAlert = false
-    @State private var showKYCForm = false
     @State private var email = "arjun.mehta@email.com"
     @State private var phone = "+91 98765 43210"
 
@@ -41,7 +40,7 @@ struct ProfileView: View {
                     } else {
                         StartKYCCard(
                             status: kycProfile?.overallStatus ?? .pending,
-                            onStart: { showKYCForm = true }
+                            onStart: { activeSheet = .kyc }
                         )
                     }
 
@@ -198,9 +197,6 @@ struct ProfileView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showKYCForm) {
-            KYCFormView(viewModel: viewModel)
-        }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
         }

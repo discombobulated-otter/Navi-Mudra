@@ -298,10 +298,11 @@ struct TermsAndConditionsView: View {
                     .padding()
                 }
                 
-                if !hasScrolledToBottom {
-                    VStack(spacing: 12) {
-                        Divider()
-
+                // Bottom action bar
+                VStack(spacing: 12) {
+                    Divider()
+                    
+                    if !hasScrolledToBottom {
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.down.circle.fill")
                                 .foregroundStyle(AppTheme.Colors.primary)
@@ -310,57 +311,56 @@ struct TermsAndConditionsView: View {
                                 .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         .transition(.opacity)
-                        .padding(.bottom, 12)
                     }
                     
-//                    HStack(spacing: 12) {
-//                        Button(action: {
-//                            agreeToTerms = false
-//                            dismiss()
-//                        }) {
-//                            Text("Decline")
-//                                .font(.headline)
-//                                .fontWeight(.semibold)
-//                                .frame(maxWidth: .infinity)
-//                        }
-//                        .buttonStyle(.bordered)
-//                        .tint(AppTheme.Colors.danger)
-//                        .controlSize(.large)
-//                        .buttonBorderShape(.roundedRectangle(radius: 12))
-//                        
-//                        Button(action: {
-//                            agreeToTerms = true
-//                            dismiss()
-//                        }) {
-//                            Text("I Accept")
-//                                .font(.headline)
-//                                .fontWeight(.bold)
-//                                .frame(maxWidth: .infinity)
-//                        }
-//                        .buttonStyle(.borderedProminent)
-//                        .tint(AppTheme.Colors.primary)
-//                        .controlSize(.large)
-//                        .buttonBorderShape(.roundedRectangle(radius: 12))
-//                        .disabled(!hasScrolledToBottom)
-//                        .opacity(hasScrolledToBottom ? 1.0 : 0.5)
-//                    }
-//                    .padding(.horizontal)
-//                    .padding(.bottom, 8)
+                    HStack(spacing: 12) {
+                        Button(action: {
+                            agreeToTerms = false
+                            dismiss()
+                        }) {
+                            Text("Decline")
+                                .font(.headline)
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AppTheme.Colors.danger)
+                        .controlSize(.large)
+                        .buttonBorderShape(.roundedRectangle(radius: 12))
+                        
+                        Button(action: {
+                            agreeToTerms = true
+                            dismiss()
+                        }) {
+                            Text("I Accept")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.Colors.primary)
+                        .controlSize(.large)
+                        .buttonBorderShape(.roundedRectangle(radius: 12))
+                        .disabled(!hasScrolledToBottom)
+                        .opacity(hasScrolledToBottom ? 1.0 : 0.5)
+                    }
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
                 }
+                .background(AppTheme.Colors.surface)
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Terms & Conditions")
             .navigationBarTitleDisplayMode(.inline)
-            .presentationDragIndicator(.visible)
-//            .toolbar {
-//                ToolbarItem(placement: .topBarTrailing) {
-//                    Button(action: { dismiss() }) {
-//                        Image(systemName: "xmark.fill")
-//                            .foregroundStyle(AppTheme.Colors.textSecondary)
-//                    }
-//                }
-//            }
-//            .interactiveDismissDisabled()
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                    }
+                }
+            }
+            .interactiveDismissDisabled()
         }
     }
     

@@ -11,7 +11,6 @@ import { env } from './config/env';
 import routes from './routes';
 
 const app: Express = express();
-app.set('trust proxy', 1); // Trust first proxy (like Cloudflare) to get real client IP
 
 // Security Middlewares
 app.use(helmet());
