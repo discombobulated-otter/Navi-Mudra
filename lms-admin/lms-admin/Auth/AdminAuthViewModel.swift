@@ -46,8 +46,6 @@ public final class AdminAuthViewModel {
     public static let dummyOfficerPassword = "officer123"
     public static let dummyManagerEmail    = "manager@lms.demo"
     public static let dummyManagerPassword = "manager123"
-    public static let dummyAdminEmail      = "admin@lms.demo"
-    public static let dummyAdminPassword   = "admin123"
     
     // MARK: - Initializer
     public init() {}
@@ -72,10 +70,7 @@ public final class AdminAuthViewModel {
         defer { isLoading = false }
         
         // --- DUMMY CREDENTIAL FAST PATH ---
-        let lowercasedEmail = trimmedEmail.lowercased()
-        let normalizedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        
-        if lowercasedEmail == Self.dummyOfficerEmail.lowercased() && normalizedPassword == Self.dummyOfficerPassword.lowercased() {
+        if trimmedEmail == Self.dummyOfficerEmail && password == Self.dummyOfficerPassword {
             dummyRole = "officer"
             loggedInUser = UserResponse(
                 id: "DUMMY-OFFICER-001",
@@ -90,7 +85,7 @@ public final class AdminAuthViewModel {
             return true
         }
         
-        if lowercasedEmail == Self.dummyManagerEmail.lowercased() && normalizedPassword == Self.dummyManagerPassword.lowercased() {
+        if trimmedEmail == Self.dummyManagerEmail && password == Self.dummyManagerPassword {
             dummyRole = "manager"
             loggedInUser = UserResponse(
                 id: "DUMMY-MANAGER-001",
@@ -101,21 +96,6 @@ public final class AdminAuthViewModel {
             )
             TokenManager.shared.accessToken  = "dummy-manager-token"
             TokenManager.shared.refreshToken = "dummy-manager-refresh"
-            isAuthenticated = true
-            return true
-        }
-        
-        if lowercasedEmail == Self.dummyAdminEmail.lowercased() && normalizedPassword == Self.dummyAdminPassword.lowercased() {
-            dummyRole = "admin"
-            loggedInUser = UserResponse(
-                id: "DUMMY-ADMIN-001",
-                email: trimmedEmail,
-                name: "Raj Kumar",
-                role: "admin",
-                image: nil
-            )
-            TokenManager.shared.accessToken  = "dummy-admin-token"
-            TokenManager.shared.refreshToken = "dummy-admin-refresh"
             isAuthenticated = true
             return true
         }

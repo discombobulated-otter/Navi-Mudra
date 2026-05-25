@@ -12,7 +12,6 @@ struct lmsApp: App {
 
     @State private var dataStore = BorrowerDataStore()
     @State private var viewModel: BorrowerViewModel
-    @State private var showPostSignUpKYC = false
 
     init() {
         let store = BorrowerDataStore()
@@ -31,12 +30,9 @@ struct lmsApp: App {
                     ContentView(viewModel: viewModel)
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 } else {
-                    SignInSignUpPage(onSignInSuccess: { shouldShowKYC in
+                    SignInSignUpPage(onSignInSuccess: {
                         Task {
                             await restoreSession()
-                            if shouldShowKYC {
-                                showPostSignUpKYC = true
-                            }
                         }
                     })
                     .transition(.opacity.combined(with: .scale(scale: 1.05)))
@@ -46,44 +42,11 @@ struct lmsApp: App {
             .task {
                 await restoreSession()
             }
-            .fullScreenCover(isPresented: $showPostSignUpKYC) {
-                NavigationStack {
-                    KYCFormView(
-                        viewModel: viewModel,
-                        showsSkipButton: true,
-                        onSkip: {
-                            showPostSignUpKYC = false
-                        },
-                        onFinish: {
-                            showPostSignUpKYC = false
-                        }
-                    )
-                }
-            }
         }
     }
     
     private func restoreSession() async {
         guard TokenManager.shared.hasTokens else { return }
-        
-        // Mock Session Interceptor
-        if TokenManager.shared.accessToken == "demo_access_token" {
-            let userUUID = UUID()
-            let profile: BorrowerProfile
-            if let existing = dataStore.borrowers.first {
-                profile = existing
-            } else {
-                profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: "Demo", lastName: "Borrower")
-            }
-            
-            withAnimation(.easeInOut(duration: 0.4)) {
-                let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
-                vm.session.isLoggedIn = true
-                viewModel = vm
-            }
-            return
-        }
-        
         do {
             struct ProfileResponse: Codable {
                 let userId: String
