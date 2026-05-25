@@ -102,9 +102,12 @@ struct AdminUserManagementView: View {
                             .padding(.top, 60)
                         } else {
                             ForEach(filteredUsers) { user in
-                                AdminUserRowCard(user: user) { newStatus in
-                                    viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                NavigationLink(destination: AdminUserDetailView(user: user, viewModel: viewModel)) {
+                                    AdminUserRowCard(user: user) { newStatus in
+                                        viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                    }
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -324,8 +327,12 @@ struct AdminAddUserSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { isPresented = false }
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                    Button(action: { isPresented = false }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .symbolRenderingMode(.hierarchical)
+                    }
                 }
             }
         }
@@ -369,5 +376,148 @@ struct AdminToastView: View {
 #Preview {
     NavigationStack {
         AdminUserManagementView(viewModel: AdminViewModel.preview())
+    }
+}
+
+// MARK: - User Detail View
+
+struct AdminUserDetailView: View {
+    let user: AdminUser
+    @State var viewModel: AdminViewModel
+
+    // Local copy so status badge updates reactively after action
+    @State private var currentUser: AdminUser
+
+    init(user: AdminUser, viewModel: AdminViewModel) {
+        self.user = user
+        self._viewModel = State(wrappedValue: viewModel)
+        self._currentUser = State(wrappedValue: user)
+    }
+
+    var body: some View {
+        List {
+            // Avatar + Name header
+            Section {
+                HStack(spacing: 18) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [currentUser.role.color.opacity(0.7), currentUser.role.color],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 70, height: 70)
+                        Text(currentUser.name.prefix(1))
+                            .font(.system(size: 28, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(currentUser.name)
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        HStack(spacing: 6) {
+                            Image(systemName: currentUser.status.icon)
+                                .font(.caption)
+                                .foregroundStyle(currentUser.status.color)
+                            Text(currentUser.status.rawValue)
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(currentUser.status.color)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(currentUser.status.color.opacity(0.1))
+                        .clipShape(Capsule())
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+
+            // Account Details
+            Section(header: Label("Account Details", systemImage: "person.text.rectangle")) {
+                LabeledContent("Role") {
+                    HStack(spacing: 6) {
+                        Image(systemName: currentUser.role.icon)
+                            .font(.caption)
+                        Text(currentUser.role.rawValue)
+                    }
+                    .foregroundStyle(currentUser.role.color)
+                    .fontWeight(.semibold)
+                    .font(.subheadline)
+                }
+                LabeledContent("Email") {
+                    Text(currentUser.email)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.subheadline)
+                }
+                if let code = currentUser.employeeCode {
+                    LabeledContent("Employee Code") {
+                        Text(code)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                    }
+                }
+                LabeledContent("Branch") {
+                    Text(currentUser.branch)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.subheadline)
+                }
+                LabeledContent("Joined") {
+                    Text(currentUser.joinedDate, style: .date)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.subheadline)
+                }
+            }
+        }
+        .navigationTitle(currentUser.name)
+        .navigationBarTitleDisplayMode(.large)
+        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if currentUser.status != .active {
+                        Button {
+                            updateStatus(.active)
+                        } label: {
+                            Label("Reactivate", systemImage: "checkmark.circle")
+                        }
+                    }
+                    if currentUser.status != .suspended {
+                        Button {
+                            updateStatus(.suspended)
+                        } label: {
+                            Label("Suspend", systemImage: "pause.circle")
+                        }
+                    }
+                    if currentUser.status != .deactivated {
+                        Button(role: .destructive) {
+                            updateStatus(.deactivated)
+                        } label: {
+                            Label("Deactivate", systemImage: "xmark.circle")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.title3)
+                }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if viewModel.showToast {
+                AdminToastView(message: viewModel.toastMessage)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, 24)
+                    .animation(.spring(duration: 0.3), value: viewModel.showToast)
+            }
+        }
+    }
+
+    private func updateStatus(_ status: AdminUserStatus) {
+        viewModel.updateUserStatus(id: currentUser.id, status: status)
+        withAnimation { currentUser.status = status }
     }
 }

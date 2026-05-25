@@ -63,7 +63,7 @@ struct LOKYCHubScreen: View {
         }
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .withTopBarActions()
     }
 

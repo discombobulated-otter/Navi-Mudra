@@ -34,7 +34,7 @@ struct LoanOfficerTabView: View {
             // Tab 1: Home Dashboard
             LoanOfficerDashboardView(viewModel: computedViewModel)
                 .tabItem {
-                    Label("Home", systemImage: "house.fill")
+                    Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
                 .tag(0)
 
@@ -55,15 +55,6 @@ struct LoanOfficerTabView: View {
                 Label("KYC", systemImage: "checkmark.shield.fill")
             }
             .tag(2)
-
-            // Tab 4: Profile
-            NavigationStack {
-                LOOfficerProfileScreen(officer: officer)
-            }
-            .tabItem {
-                Label("Profile", systemImage: "person.fill")
-            }
-            .tag(3)
         }
         .tint(AppTheme.Colors.primary)
     }

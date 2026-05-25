@@ -43,15 +43,13 @@ struct AdminDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    // Profile button
-                    Button(action: { showProfile = true }) {
+                    // Profile navigation button
+                    NavigationLink(destination: AdminProfileView(dataStore: dataStore)) {
                         Image(systemName: "person.crop.circle.fill")
                             .font(.title)
                     }
                 }
-            }
-            .sheet(isPresented: $showProfile) {
-                adminProfileSheet
+                //.sharedBackgroundVisibility(.hidden)
             }
         }
     }
@@ -82,54 +80,92 @@ struct AdminDashboardView: View {
         .padding(.top, 8)
     }
 
-    // MARK: - Profile Sheet
+}
 
-    private var adminProfileSheet: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .fill(AppTheme.Colors.primary)
-                                .frame(width: 60, height: 60)
-                            Text(viewModel.adminName.prefix(1))
-                                .font(.title)
-                                .fontWeight(.bold)
-                                .foregroundStyle(.white)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(viewModel.adminName)
-                                .font(.headline)
-                            Text("System Administrator")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+// MARK: - Admin Profile View (Navigation Page)
+
+struct AdminProfileView: View {
+    @Environment(\.dismiss) private var dismiss
+    var dataStore: BankDataStore
+
+    var body: some View {
+        List {
+            // MARK: Avatar + Title
+            Section {
+                HStack(spacing: 18) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "7E58F4"), Color(hex: "9B78FF")],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 70, height: 70)
+                        Image(systemName: "person.badge.shield.checkmark.fill")
+                            .font(.system(size: 28))
+                            .foregroundStyle(.white)
                     }
-                    .padding(.vertical, 8)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("System Admin")
+                            .font(.title3)
+                            .fontWeight(.bold)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        Text("SYSTEM ADMINISTRATOR")
+                            .font(.system(size: 9, weight: .black))
+                            .kerning(1.2)
+                            .foregroundStyle(AppTheme.Colors.primary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(AppTheme.Colors.primaryLight)
+                            .clipShape(Capsule())
+                    }
                 }
-                Section {
-                    Button(action: {
-                        showProfile = false
-                        withAnimation(.easeInOut(duration: 0.4)) {
-                            dataStore.endSession()
-                        }
-                        TokenManager.shared.clearTokens()
-                    }) {
-                        HStack {
-                            Spacer()
-                            Text("Log Out")
-                                .foregroundStyle(AppTheme.Colors.danger)
-                                .fontWeight(.medium)
-                            Spacer()
-                        }
+                .padding(.vertical, 10)
+            }
+
+            // MARK: Credentials
+            Section(header: Label("Credentials", systemImage: "key.fill")) {
+                LabeledContent("Email") {
+                    Text(AdminAuthViewModel.dummyAdminEmail)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.subheadline)
+                }
+                LabeledContent("Password") {
+                    Text(String(repeating: "•", count: 8))
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .font(.subheadline)
+                }
+                LabeledContent("Role") {
+                    Text("Administrator")
+                        .foregroundStyle(AppTheme.Colors.primary)
+                        .fontWeight(.semibold)
+                        .font(.subheadline)
+                }
+            }
+
+            // MARK: Logout
+            Section {
+                Button(role: .destructive, action: {
+                    withAnimation(.easeInOut(duration: 0.4)) {
+                        dataStore.endSession()
+                    }
+                    TokenManager.shared.clearTokens()
+                }) {
+                    HStack {
+                        Spacer()
+                        Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(.red)
+                        Spacer()
                     }
                 }
             }
-            .navigationTitle("Profile")
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.large)
+        .background(AppTheme.Colors.background.ignoresSafeArea())
     }
 }
 

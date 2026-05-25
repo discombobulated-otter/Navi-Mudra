@@ -72,6 +72,8 @@ struct lms_adminApp: App {
             )
             if employeeRole == .manager {
                 ManagerViewModel.seedMockData(for: employee, in: dataStore)
+            } else if employeeRole == .officer {
+                LoanOfficerViewModel.seedMockData(for: employee, in: dataStore)
             }
             withAnimation(.easeInOut(duration: 0.4)) {
                 dataStore.createSession(employee: employee)

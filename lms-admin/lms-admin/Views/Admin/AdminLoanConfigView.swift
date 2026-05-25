@@ -215,16 +215,23 @@ struct AdminLoanConfigEditView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .symbolRenderingMode(.hierarchical)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save") {
+                    Button(action: {
                         onSave(config)
                         dismiss()
+                    }) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(AppTheme.Colors.primary)
+                            .symbolRenderingMode(.hierarchical)
                     }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AppTheme.Colors.primary)
                 }
             }
         }
