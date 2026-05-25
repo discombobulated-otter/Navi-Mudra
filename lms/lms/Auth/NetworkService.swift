@@ -78,8 +78,8 @@ public final class NetworkService {
             do {
                 let encoder = JSONEncoder()
                 // Format dates as ISO8601
-                let formatter = ISO8601DateFormatter()
                 encoder.dateEncodingStrategy = .custom { date, encoder in
+                    let formatter = ISO8601DateFormatter()
                     var container = encoder.singleValueContainer()
                     try container.encode(formatter.string(from: date))
                 }
@@ -98,7 +98,7 @@ public final class NetworkService {
         if httpResponse.statusCode == 401 && requiresAuth {
             // Attempt to refresh token and retry
             do {
-                let (newAccess, newRefresh) = try await refreshAccessTokenFlow()
+                let (newAccess, _) = try await refreshAccessTokenFlow()
                 // Retry request with new access token
                 var retryRequest = urlRequest
                 retryRequest.setValue("Bearer \(newAccess)", forHTTPHeaderField: "Authorization")
@@ -127,19 +127,23 @@ public final class NetworkService {
     private func decodeResponse<T: Codable>(data: Data, statusCode: Int) throws -> T {
         let decoder = JSONDecoder()
         // Handle custom date decoding
-        let formatter = ISO8601DateFormatter()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let dateStr = try container.decode(String.self)
-            if let date = formatter.date(from: dateStr) {
+
+            // Try ISO8601 first
+            if let date = ISO8601DateFormatter().date(from: dateStr) {
                 return date
             }
-            // fallback formats
+
+            // Fallback formats
             let fallbackFormatter = DateFormatter()
+            fallbackFormatter.locale = Locale(identifier: "en_US_POSIX")
             fallbackFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
             if let date = fallbackFormatter.date(from: dateStr) {
                 return date
             }
+
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
         }
         
@@ -223,3 +227,4 @@ public final class NetworkService {
         return try await task.value
     }
 }
+

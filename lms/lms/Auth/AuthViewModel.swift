@@ -57,7 +57,13 @@ public final class AuthViewModel {
     public var pendingEmail: String? = nil
     public var pendingPasswordHash: String? = nil
     public var pendingFirstName: String? = nil
+    public var pendingMiddleName: String? = nil
     public var pendingLastName: String? = nil
+    public var pendingDateOfBirth: Date? = nil
+    public var pendingGender: String? = nil
+    public var pendingEducationQualification: String? = nil
+    public var pendingNationality: String? = nil
+    public var pendingPhone: String? = nil
     public var resetToken: String? = nil
     
     // MARK: - Initializer
@@ -97,7 +103,18 @@ public final class AuthViewModel {
     }
     
     /// Demo sign up action
-    public func signUp(fullName: String, email: String, phone: String, password: String) async -> Bool {
+    public func signUp(
+        firstName: String,
+        middleName: String,
+        lastName: String,
+        dateOfBirth: Date,
+        gender: String,
+        educationQualification: String,
+        nationality: String,
+        email: String,
+        phone: String,
+        password: String
+    ) async -> Bool {
         isLoading = true
         errorMessage = nil
         
@@ -108,8 +125,14 @@ public final class AuthViewModel {
         }
         
         self.pendingEmail = email
-        self.pendingFirstName = fullName.components(separatedBy: " ").first ?? "Demo"
-        self.pendingLastName = fullName.components(separatedBy: " ").dropFirst().joined(separator: " ")
+        self.pendingFirstName = firstName
+        self.pendingMiddleName = middleName
+        self.pendingLastName = lastName
+        self.pendingDateOfBirth = dateOfBirth
+        self.pendingGender = gender
+        self.pendingEducationQualification = educationQualification
+        self.pendingNationality = nationality
+        self.pendingPhone = phone
         self.pendingPasswordHash = password
         
         signUpSuccess = true
