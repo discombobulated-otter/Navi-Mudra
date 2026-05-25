@@ -106,7 +106,19 @@ export class AuthService {
   // BORROWER AUTH FLOWS
   // ==========================================
 
-  async initiateBorrowerRegister(data: { email: string; passwordHash: string; name?: string; firstName: string; lastName: string }) {
+  async initiateBorrowerRegister(data: {
+    email: string;
+    passwordHash: string;
+    name?: string;
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+    dateOfBirth?: string | Date;
+    gender?: string;
+    educationQualification?: string;
+    nationality?: string;
+    phone?: string;
+  }) {
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
@@ -139,7 +151,7 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'OTP has expired');
     }
 
-    const { passwordHash, name, firstName, lastName } = cache.data;
+    const { passwordHash, name, firstName, middleName, lastName, dateOfBirth, gender, educationQualification, nationality, phone } = cache.data;
 
     // Transaction to create User and BorrowerProfile
     const result = await prisma.$transaction(async (tx:any) => {
@@ -155,7 +167,13 @@ export class AuthService {
         data: {
           userId: user.id,
           firstName,
+          middleName,
           lastName,
+          dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
+          gender,
+          educationQualification,
+          nationality,
+          phone,
         },
       });
 

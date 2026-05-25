@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DB_URL")
+  url      = env( "DATABASE_URL")
 }
 
 model Otp {
@@ -163,10 +163,12 @@ model BorrowerProfile {
   user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   firstName             String
+  middleName            String?
   lastName              String
   gender                String?
   dateOfBirth           DateTime?
   
+  phone                 String?           @unique
   panNumber             String?           @unique
   aadharNumber          String?           @unique
   
