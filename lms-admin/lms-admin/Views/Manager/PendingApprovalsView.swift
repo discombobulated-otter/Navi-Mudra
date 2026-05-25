@@ -12,6 +12,9 @@ struct PendingApprovalsView: View {
     // The search text for filtering by borrower name
     @State private var searchText = ""
     
+    // The selected status tab
+    @State private var selectedTab: ApplicationStatusTab = .pending
+    
     // Which sort order is active
     @State private var selectedSort: ApprovalSort = .newest
     
@@ -34,6 +37,14 @@ struct PendingApprovalsView: View {
                     // MARK: - Search Bar
                     searchBar
                         .padding(.top, 4)
+                        
+                    // MARK: - Segmented Tab
+                    Picker("Status", selection: $selectedTab) {
+                        ForEach(ApplicationStatusTab.allCases, id: \.self) { tab in
+                            Text(tab.rawValue).tag(tab)
+                        }
+                    }
+                    .pickerStyle(.segmented)
                     
                     // MARK: - Status Bar (count + sort)
                     statusBar
@@ -43,20 +54,21 @@ struct PendingApprovalsView: View {
                         if let detailItem = viewModel.buildLoanDetail(for: item.id) {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
-                                onApprove: { viewModel.processApplication(id: item.id) },
-                                onReject: { viewModel.processApplication(id: item.id) },
-                                onSendBack: { viewModel.processApplication(id: item.id) }
+                                onApprove: { viewModel.processApplication(id: item.id, newStatus: "approved") },
+                                onReject: { viewModel.processApplication(id: item.id, newStatus: "rejected") },
+                                onSendBack: { viewModel.processApplication(id: item.id, newStatus: "under_review") }
                             )) {
                                 ApprovalCardView(
                                     item: item,
+                                    showActions: selectedTab == .pending,
                                     onApprove: {
-                                        viewModel.processApplication(id: item.id)
+                                        viewModel.processApplication(id: item.id, newStatus: "approved")
                                     },
                                     onReject: {
-                                        viewModel.processApplication(id: item.id)
+                                        viewModel.processApplication(id: item.id, newStatus: "rejected")
                                     },
                                     onSendBack: {
-                                        viewModel.processApplication(id: item.id)
+                                        viewModel.processApplication(id: item.id, newStatus: "under_review")
                                     }
                                 )
                             }
@@ -163,14 +175,27 @@ struct PendingApprovalsView: View {
         }
     }
     
+    // MARK: - Base Items
+    // Returns items based on the selected tab
+    private var baseItems: [PendingApprovalItem] {
+        switch selectedTab {
+        case .pending:
+            return viewModel.approvalItems(for: "under_review")
+        case .approved:
+            return viewModel.approvalItems(for: "approved")
+        case .rejected:
+            return viewModel.approvalItems(for: "rejected")
+        }
+    }
+    
     // MARK: - Filtered Items
     // Returns the items based on search text
     
     private var filteredItems: [PendingApprovalItem] {
         if searchText.isEmpty {
-            return viewModel.pendingApprovalItems
+            return baseItems
         } else {
-            return viewModel.pendingApprovalItems.filter { item in
+            return baseItems.filter { item in
                 item.borrowerName.localizedCaseInsensitiveContains(searchText) ||
                 item.loanType.localizedCaseInsensitiveContains(searchText) ||
                 item.applicationCode.localizedCaseInsensitiveContains(searchText)
@@ -214,6 +239,12 @@ enum ApprovalFilter {
     case all        // Show all pending approvals
     case escalated  // Show only escalated by officer
     case highRisk   // Show only high/very-high risk
+}
+
+enum ApplicationStatusTab: String, CaseIterable {
+    case pending = "Pending"
+    case approved = "Approved"
+    case rejected = "Rejected"
 }
 
 // MARK: - Sort Options

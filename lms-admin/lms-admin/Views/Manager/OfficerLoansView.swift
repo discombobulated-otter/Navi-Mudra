@@ -25,9 +25,9 @@ struct OfficerLoansView: View {
                         if let detailItem = viewModel.buildLoanDetail(for: loan.id) {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
-                                onApprove: { viewModel.processApplication(id: loan.id) },
-                                onReject: { viewModel.processApplication(id: loan.id) },
-                                onSendBack: { viewModel.processApplication(id: loan.id) }
+                                onApprove: { viewModel.processApplication(id: loan.id, newStatus: "approved") },
+                                onReject: { viewModel.processApplication(id: loan.id, newStatus: "rejected") },
+                                onSendBack: { viewModel.processApplication(id: loan.id, newStatus: "under_review") }
                             )) {
                                 loanRow(for: loan)
                             }

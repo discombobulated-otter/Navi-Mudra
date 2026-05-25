@@ -213,82 +213,77 @@ public class ManagerViewModel {
     public var processedApplicationIds: Set<UUID> = []
     
     // Process an application (approve, reject, send back)
-    public func processApplication(id: UUID) {
-        processedApplicationIds.insert(id)
+    public func processApplication(id: UUID, newStatus: String) {
+        if let index = dataStore.applications.firstIndex(where: { $0.id == id }) {
+            dataStore.applications[index].status = newStatus
+        }
     }
     
     // MARK: - Pending Approvals Data
-    // Builds a list of PendingApprovalItem by combining data from
-    // applications, officer reviews, risk assessments, and employees.
+    
+    // Fetch approval items by status
+    public func approvalItems(for status: String) -> [PendingApprovalItem] {
+        let apps = dataStore.applications.filter {
+            $0.assignedManagerId == manager.id && $0.status == status
+        }
+        return apps.compactMap { mapToApprovalItem($0) }
+    }
     
     // All applications that are waiting for this manager's decision
     public var pendingApprovalItems: [PendingApprovalItem] {
-        // Filter applications assigned to this manager with "under_review" status
-        let pendingApps = dataStore.applications.filter {
-            $0.assignedManagerId == manager.id && $0.status == "under_review" && !processedApplicationIds.contains($0.id)
+        return approvalItems(for: "under_review")
+    }
+    
+    private func mapToApprovalItem(_ app: ApplicationSummary) -> PendingApprovalItem {
+        let officerReview = dataStore.officerReviews.first(where: { $0.applicationId == app.id })
+        let riskAssessment = dataStore.riskAssessments.first(where: { $0.applicationId == app.id })
+        
+        let officer = app.assignedOfficerId.flatMap { officerId in
+            dataStore.employees.first(where: { $0.id == officerId })
         }
         
-        return pendingApps.map { app in
-            // Find the officer review for this application (if any)
-            let officerReview = dataStore.officerReviews.first(where: { $0.applicationId == app.id })
-            
-            // Find the risk assessment for this application (if any)
-            let riskAssessment = dataStore.riskAssessments.first(where: { $0.applicationId == app.id })
-            
-            // Find the assigned officer's name
-            let officer = app.assignedOfficerId.flatMap { officerId in
-                dataStore.employees.first(where: { $0.id == officerId })
+        let initials = app.borrowerName
+            .split(separator: " ")
+            .prefix(2)
+            .compactMap { $0.first.map(String.init) }
+            .joined()
+        
+        let year = Calendar.current.component(.year, from: app.submittedDate)
+        let code = String(format: "%04d", abs(app.id.hashValue) % 10000)
+        let appCode = "LMS-\(year)-\(code)"
+        
+        let isEscalated = officerReview?.status == .sendToManager
+        
+        let risk = riskAssessment?.riskLevel ?? .medium
+        let isHighRisk = risk == .high || risk == .veryHigh
+        
+        let riskLabel: String = {
+            switch risk {
+            case .low:      return "Low"
+            case .medium:   return "Medium"
+            case .high:     return "High"
+            case .veryHigh: return "Very High"
             }
-            
-            // Build initials from borrower name (e.g. "Sanjay Kumar" → "SK")
-            let initials = app.borrowerName
-                .split(separator: " ")
-                .prefix(2)
-                .compactMap { $0.first.map(String.init) }
-                .joined()
-            
-            // Generate application code like "LMS-2024-0841"
-            let year = Calendar.current.component(.year, from: app.submittedDate)
-            let code = String(format: "%04d", abs(app.id.hashValue) % 10000)
-            let appCode = "LMS-\(year)-\(code)"
-            
-            // Check if escalated (officer explicitly sent to manager)
-            let isEscalated = officerReview?.status == .sendToManager
-            
-            // Get risk level from assessment
-            let risk = riskAssessment?.riskLevel ?? .medium
-            let isHighRisk = risk == .high || risk == .veryHigh
-            
-            // Convert risk level to display text
-            let riskLabel: String = {
-                switch risk {
-                case .low:      return "Low"
-                case .medium:   return "Medium"
-                case .high:     return "High"
-                case .veryHigh: return "Very High"
-                }
-            }()
-            
-            // Format loan type for display (e.g. "home" → "HOME LOAN")
-            let loanTypeDisplay = app.loanType
-                .replacingOccurrences(of: "_", with: " ")
-                .uppercased() + " LOAN"
-            
-            return PendingApprovalItem(
-                id: app.id,
-                borrowerName: app.borrowerName,
-                borrowerInitials: initials.uppercased(),
-                applicationCode: appCode,
-                loanType: loanTypeDisplay,
-                requestedAmount: app.requestedAmount,
-                officerName: officer?.fullName ?? "Unassigned",
-                isRecommended: officerReview?.status == .approved,
-                requestedDate: app.submittedDate,
-                riskLevel: riskLabel,
-                isEscalated: isEscalated,
-                isHighRisk: isHighRisk
-            )
-        }
+        }()
+        
+        let loanTypeDisplay = app.loanType
+            .replacingOccurrences(of: "_", with: " ")
+            .uppercased() + " LOAN"
+        
+        return PendingApprovalItem(
+            id: app.id,
+            borrowerName: app.borrowerName,
+            borrowerInitials: initials.uppercased(),
+            applicationCode: appCode,
+            loanType: loanTypeDisplay,
+            requestedAmount: app.requestedAmount,
+            officerName: officer?.fullName ?? "Unassigned",
+            isRecommended: officerReview?.status == .approved,
+            requestedDate: app.submittedDate,
+            riskLevel: riskLabel,
+            isEscalated: isEscalated,
+            isHighRisk: isHighRisk
+        )
     }
     
     // Only the escalated items (officer explicitly sent to manager for decision)

@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Officer View
 // Displays a list of all officers reporting to the current manager.
-// Shows officer details and performance metrics.
+// Shows team analytics and a compact list of officers.
 
 struct OfficerView: View {
     @Environment(\.dismiss) private var dismiss
@@ -12,26 +12,30 @@ struct OfficerView: View {
     
     var isPresentedAsTab: Bool = false
     
-
-    
     var body: some View {
         VStack(spacing: 0) {
-            
-
-            // MARK: - Officers List
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 24) {
                     
-
-                    // Officer Cards
-                    // Officer Cards
-                    ForEach(viewModel.officersUnderManager) { officer in
-                        NavigationLink(destination: OfficerLoansView(viewModel: viewModel, officer: officer)) {
-                            officerCard(for: officer)
+                    // MARK: - Team Analytics Overview
+                    teamAnalyticsHeader
+                    
+                    // MARK: - Officers List
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Team Members")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 4)
+                        
+                        LazyVStack(spacing: 12) {
+                            ForEach(viewModel.officersUnderManager) { officer in
+                                NavigationLink(destination: OfficerLoansView(viewModel: viewModel, officer: officer)) {
+                                    officerRow(for: officer)
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    
                 }
                 .padding(18)
             }
@@ -44,131 +48,149 @@ struct OfficerView: View {
         .navigationBarTitleDisplayMode(.large)
     }
     
-
+    // MARK: - Team Analytics Header
     
-    // MARK: - Officer Card
-    
-    private func officerCard(for officer: BankEmployee) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+    private var teamAnalyticsHeader: some View {
+        let officers = viewModel.officersUnderManager
+        let allApps = officers.flatMap { viewModel.applications(forOfficer: $0.id) }
+        let totalVolume = allApps.reduce(0) { $0 + $1.requestedAmount }
+        
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Team Analytics")
+                .font(.headline)
+                .foregroundStyle(.primary)
             
-            // Top Section: Avatar, Name, Employee Code
-            HStack(spacing: 14) {
-                // Purple Avatar Circle
-                ZStack {
-                    Circle()
-                        .fill(Color(red: 0.48, green: 0.18, blue: 0.95))
-                        .frame(width: 50, height: 50)
-                    
-                    Text(initials(for: officer.fullName))
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                }
-                
-                // Name and details
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(officer.fullName)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                    
-                    HStack(spacing: 6) {
-                        Image(systemName: "briefcase.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                        Text(officer.employeeCode)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                
-                Spacer()
-                
-                // Branch Badge
-                Text(officer.branchName)
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.15))
-                    )
-                
-                Image(systemName: "chevron.right")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 8)
-            }
-            
-            Divider()
-            
-            // Middle Section: Contact Info
-            HStack(spacing: 20) {
-                contactLabel(icon: "envelope.fill", text: officer.email)
-                contactLabel(icon: "phone.fill", text: officer.phoneNumber)
-            }
-            
-            // Bottom Section: Performance Metrics Grid
             HStack(spacing: 12) {
-                metricBox(
-                    title: "Applications",
-                    value: "\(officer.handledApplications)",
-                    icon: "doc.text.fill",
+                // Total Officers Metric
+                metricCard(
+                    title: "Active Officers",
+                    value: "\(officers.count)",
+                    icon: "person.2.fill",
                     color: Color(red: 0.48, green: 0.18, blue: 0.95)
                 )
                 
-                metricBox(
-                    title: "Approval Rate",
-                    value: String(format: "%.0f%%", officer.approvalRate),
-                    icon: "checkmark.seal.fill",
+                // Total Apps Metric
+                metricCard(
+                    title: "Total Apps",
+                    value: "\(allApps.count)",
+                    icon: "doc.on.doc.fill",
                     color: Color(red: 0.18, green: 0.75, blue: 0.35)
                 )
             }
+            
+            // Total Volume Metric
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Total Pipeline Volume")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    
+                    Text(ManagerViewModel.formatIndianAmount(totalVolume))
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(.primary)
+                }
+                Spacer()
+                Image(systemName: "chart.bar.fill")
+                    .font(.title)
+                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.5))
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color(uiColor: .systemBackground))
+                    .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
+            )
         }
-        .padding(20)
+    }
+    
+    // MARK: - Officer Row
+    
+    private func officerRow(for officer: BankEmployee) -> some View {
+        let appsForOfficer = viewModel.applications(forOfficer: officer.id)
+        let appsCount = appsForOfficer.count
+        let totalVolume = appsForOfficer.reduce(0) { $0 + $1.requestedAmount }
+        
+        return HStack(spacing: 16) {
+            // Avatar
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.15))
+                    .frame(width: 48, height: 48)
+                
+                Text(initials(for: officer.fullName))
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+            }
+            
+            // Info
+            VStack(alignment: .leading, spacing: 4) {
+                Text(officer.fullName)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                
+                HStack(spacing: 8) {
+                    Text("\(appsCount) Apps")
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.blue.opacity(0.1))
+                        .foregroundStyle(.blue)
+                        .cornerRadius(4)
+                    
+                    Text(ManagerViewModel.formatIndianAmount(totalVolume))
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.green.opacity(0.1))
+                        .foregroundStyle(.green)
+                        .cornerRadius(4)
+                }
+            }
+            
+            Spacer()
+            
+            Image(systemName: "chevron.right")
+                .font(.footnote)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: 16)
                 .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.04), radius: 10, y: 3)
+                .shadow(color: .black.opacity(0.03), radius: 5, y: 1)
         )
     }
     
     // MARK: - Helpers
     
-    private func contactLabel(icon: String, text: String) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 10))
-                .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-            
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-    
-    private func metricBox(title: String, value: String, icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func metricCard(title: String, value: String, icon: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(color)
                 
                 Text(title)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.caption)
+                    .fontWeight(.medium)
                     .foregroundStyle(.secondary)
             }
             
             Text(value)
-                .font(.subheadline)
+                .font(.title3)
                 .fontWeight(.bold)
                 .foregroundStyle(.primary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(uiColor: .systemGray6))
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Color(uiColor: .systemBackground))
+                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
         )
     }
     

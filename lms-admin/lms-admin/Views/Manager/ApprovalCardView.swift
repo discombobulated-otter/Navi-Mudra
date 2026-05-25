@@ -10,6 +10,8 @@ struct ApprovalCardView: View {
     // The approval item data to display
     let item: PendingApprovalItem
     
+    var showActions: Bool = true
+    
     // Action callbacks — connected by the parent view
     var onApprove: () -> Void = {}
     var onReject: () -> Void = {}
@@ -37,15 +39,19 @@ struct ApprovalCardView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 14)
             
-            // Thin divider line
-            Divider()
-                .padding(.horizontal, 18)
-            
-            // MARK: - Action Buttons: Reject, Approve
-            actionButtons
-                .padding(.horizontal, 18)
-                .padding(.top, 14)
-                .padding(.bottom, 16)
+            if showActions {
+                // Thin divider line
+                Divider()
+                    .padding(.horizontal, 18)
+                
+                // MARK: - Action Buttons: Reject, Approve
+                actionButtons
+                    .padding(.horizontal, 18)
+                    .padding(.top, 14)
+                    .padding(.bottom, 16)
+            } else {
+                Color.clear.frame(height: 4)
+            }
         }
         .background(
             RoundedRectangle(cornerRadius: 20)
