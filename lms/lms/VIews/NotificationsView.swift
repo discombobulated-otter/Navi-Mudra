@@ -81,7 +81,7 @@ struct NotificationsView: View {
         }
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Notifications")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             // Auto mark-all-read on view appear
             for notif in notifications where !notif.isRead {

@@ -2,7 +2,8 @@
 //  AuthViewModel.swift
 //  lms
 //
-//  Created by AI Agent on 21/05/26.
+//  Created by AI Agent.
+//  Demo Mock Version.
 //
 
 import Foundation
@@ -50,13 +51,32 @@ public final class AuthViewModel {
     public var otpSent: Bool = false
     public var otpVerified: Bool = false
     public var resetPasswordSuccess: Bool = false
+    public var shouldShowKYCAfterSignUp: Bool = false
+    
+    // MARK: - Mock SignUp Cache for restoreSession mapping
+    public struct MockSignUpData {
+        public static var firstName: String? = nil
+        public static var lastName: String? = nil
+        public static var email: String? = nil
+        public static var phone: String? = nil
+        public static var dateOfBirth: Date? = nil
+        public static var gender: String? = nil
+        public static var educationQualification: String? = nil
+        public static var nationality: String? = nil
+    }
     
     // MARK: - Flow Context Properties
     public var loggedInUser: UserResponse? = nil
     public var pendingEmail: String? = nil
-    public var pendingPasswordHash: String? = nil // Store password to allow resending OTP by re-registering
+    public var pendingPasswordHash: String? = nil
     public var pendingFirstName: String? = nil
+    public var pendingMiddleName: String? = nil
     public var pendingLastName: String? = nil
+    public var pendingDateOfBirth: Date? = nil
+    public var pendingGender: String? = nil
+    public var pendingEducationQualification: String? = nil
+    public var pendingNationality: String? = nil
+    public var pendingPhone: String? = nil
     public var resetToken: String? = nil
     
     // MARK: - Initializer
@@ -64,251 +84,144 @@ public final class AuthViewModel {
     
     // MARK: - Auth Actions
     
-    /// Real sign in action
+    /// Demo sign in action
     public func signIn(email: String, password: String) async -> Bool {
-        guard validateEmail(email) else {
-            errorMessage = "Please enter a valid email address."
-            return false
-        }
-        
-        guard password.count >= 6 else {
-            errorMessage = "Password must be at least 6 characters long."
-            return false
-        }
-        
         isLoading = true
         errorMessage = nil
+        
+        // Simulate network delay
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
         
         defer {
             isLoading = false
         }
         
-        do {
-            struct LoginBody: Codable {
-                let email: String
-                let password: String
-            }
-            
-            let body = LoginBody(email: email, password: password)
-            let loginData: LoginData = try await NetworkService.shared.request(
-                path: "borrower/login",
-                method: "POST",
-                body: body,
-                requiresAuth: false
+        // Bypass everything with demo credentials
+        let mockUser = UserResponse(
+            id: UUID().uuidString,
+            email: email.isEmpty ? "demo.borrower@example.com" : email,
+            name: "Demo Borrower",
+            role: "borrower",
+            image: "https://ui-avatars.com/api/?name=Demo+Borrower&background=6366f1&color=fff&bold=true"
+        )
+        
+        self.loggedInUser = mockUser
+        shouldShowKYCAfterSignUp = false
+        
+        // Mock token
+        TokenManager.shared.accessToken = "demo_access_token"
+        TokenManager.shared.refreshToken = "demo_refresh_token"
+        
+        isAuthenticated = true
+        return true
+    }
+    
+    /// Demo sign up action
+    public func signUp(
+        firstName: String,
+        middleName: String,
+        lastName: String,
+        dateOfBirth: Date,
+        gender: String,
+        educationQualification: String,
+        nationality: String,
+        email: String,
+        phone: String,
+        password: String
+    ) async -> Bool {
+        isLoading = true
+        errorMessage = nil
+        
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
+        defer {
+            isLoading = false
+        }
+        
+        self.pendingEmail = email
+        self.pendingFirstName = firstName
+        self.pendingMiddleName = middleName
+        self.pendingLastName = lastName
+        self.pendingDateOfBirth = dateOfBirth
+        self.pendingGender = gender
+        self.pendingEducationQualification = educationQualification
+        self.pendingNationality = nationality
+        self.pendingPhone = phone
+        self.pendingPasswordHash = password
+        
+        // Cache in MockSignUpData
+        MockSignUpData.firstName = firstName
+        MockSignUpData.lastName = lastName
+        MockSignUpData.email = email
+        MockSignUpData.phone = phone
+        MockSignUpData.dateOfBirth = dateOfBirth
+        MockSignUpData.gender = gender
+        MockSignUpData.educationQualification = educationQualification
+        MockSignUpData.nationality = nationality
+        
+        shouldShowKYCAfterSignUp = false
+        
+        signUpSuccess = true
+        return true
+    }
+    
+    /// Demo OTP dispatch & Resend code handling
+    public func sendOTP(emailOrPhone: String) async -> Bool {
+        isLoading = true
+        errorMessage = nil
+        
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
+        defer {
+            isLoading = false
+        }
+        
+        self.pendingEmail = emailOrPhone
+        self.resetToken = "demo_reset_token"
+        otpSent = true
+        return true
+    }
+    
+    /// Demo OTP verification
+    public func verifyOTP(otp: String) async -> Bool {
+        isLoading = true
+        errorMessage = nil
+        
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
+        defer {
+            isLoading = false
+        }
+        
+        let emailToUse = pendingEmail ?? "demo.borrower@example.com"
+        
+        if resetToken == nil {
+            // Registration/Login flow
+            let mockUser = UserResponse(
+                id: UUID().uuidString,
+                email: emailToUse,
+                name: pendingFirstName != nil ? "\(pendingFirstName!) \(pendingLastName ?? "")" : "Demo Borrower",
+                role: "borrower",
+                image: "https://ui-avatars.com/api/?name=Demo+Borrower&background=6366f1&color=fff&bold=true"
             )
             
-            TokenManager.shared.accessToken = loginData.tokens.accessToken
-            TokenManager.shared.refreshToken = loginData.tokens.refreshToken
-            self.loggedInUser = loginData.user
+            TokenManager.shared.accessToken = "demo_access_token"
+            TokenManager.shared.refreshToken = "demo_refresh_token"
+            self.loggedInUser = mockUser
             
+            otpVerified = true
+            shouldShowKYCAfterSignUp = true
             isAuthenticated = true
             return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
-    }
-    
-    /// Real sign up action
-    public func signUp(fullName: String, email: String, phone: String, password: String) async -> Bool {
-        guard !fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "Please enter your full name."
-            return false
-        }
-        
-        guard validateEmail(email) else {
-            errorMessage = "Please enter a valid email address."
-            return false
-        }
-        
-        guard validatePhone(phone) else {
-            errorMessage = "Please enter a valid 10-digit phone number."
-            return false
-        }
-        
-        guard password.count >= 8 else {
-            errorMessage = "Password must be at least 8 characters long."
-            return false
-        }
-        
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
-        }
-        
-        do {
-            let nameParts = fullName.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: " ")
-            let firstName = nameParts.first ?? fullName
-            let lastName = nameParts.dropFirst().joined(separator: " ")
-            let finalLastName = lastName.isEmpty ? "Borrower" : lastName
-            
-            struct RegisterBody: Codable {
-                let email: String
-                let password: String
-                let firstName: String
-                let lastName: String
-                let name: String?
-            }
-            
-            let body = RegisterBody(
-                email: email,
-                password: password,
-                firstName: firstName,
-                lastName: finalLastName,
-                name: fullName
-            )
-            
-            let registerData: RegisterResponseData = try await NetworkService.shared.request(
-                path: "borrower/register",
-                method: "POST",
-                body: body,
-                requiresAuth: false
-            )
-            
-            self.pendingEmail = email
-            self.pendingFirstName = firstName
-            self.pendingLastName = finalLastName
-            self.pendingPasswordHash = password
-            
-            signUpSuccess = true
+        } else {
+            // Forgot password flow
+            otpVerified = true
             return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
         }
     }
     
-    /// Real OTP dispatch & Resend code handling
-    public func sendOTP(emailOrPhone: String) async -> Bool {
-        let trimmed = emailOrPhone.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard validateEmail(trimmed) || validatePhone(trimmed) else {
-            errorMessage = "Please enter a valid email or 10-digit phone number."
-            return false
-        }
-        
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
-        }
-        
-        do {
-            // Resend code path for registration
-            if let pendingEmail = pendingEmail, pendingEmail == trimmed, let pendingPassword = pendingPasswordHash, let firstName = pendingFirstName, let lastName = pendingLastName {
-                struct RegisterBody: Codable {
-                    let email: String
-                    let password: String
-                    let firstName: String
-                    let lastName: String
-                    let name: String?
-                }
-                
-                let body = RegisterBody(
-                    email: pendingEmail,
-                    password: pendingPassword,
-                    firstName: firstName,
-                    lastName: lastName,
-                    name: "\(firstName) \(lastName)"
-                )
-                
-                let _: RegisterResponseData = try await NetworkService.shared.request(
-                    path: "borrower/register",
-                    method: "POST",
-                    body: body,
-                    requiresAuth: false
-                )
-                
-                otpSent = true
-                return true
-            } else {
-                // Forgot password path
-                struct ForgotBody: Codable {
-                    let email: String
-                }
-                
-                let body = ForgotBody(email: trimmed)
-                let forgotData: ForgotPasswordResponseData = try await NetworkService.shared.request(
-                    path: "borrower/forget-password",
-                    method: "POST",
-                    body: body,
-                    requiresAuth: false
-                )
-                
-                self.pendingEmail = trimmed
-                self.resetToken = forgotData.devToken
-                
-                otpSent = true
-                return true
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
-    }
-    
-    /// Real OTP verification
-    public func verifyOTP(otp: String) async -> Bool {
-        guard otp.count == 6, otp.allSatisfy({ $0.isNumber }) else {
-            errorMessage = "Verification code must be exactly 6 digits."
-            return false
-        }
-        
-        isLoading = true
-        errorMessage = nil
-        
-        defer {
-            isLoading = false
-        }
-        
-        do {
-            guard let email = pendingEmail else {
-                errorMessage = "No pending verification found."
-                return false
-            }
-            
-            if resetToken == nil {
-                struct VerifyBody: Codable {
-                    let email: String
-                    let otp: String
-                }
-                
-                let body = VerifyBody(email: email, otp: otp)
-                let loginData: LoginData = try await NetworkService.shared.request(
-                    path: "borrower/verify-otp",
-                    method: "POST",
-                    body: body,
-                    requiresAuth: false
-                )
-                
-                TokenManager.shared.accessToken = loginData.tokens.accessToken
-                TokenManager.shared.refreshToken = loginData.tokens.refreshToken
-                self.loggedInUser = loginData.user
-                
-                otpVerified = true
-                isAuthenticated = true
-                return true
-            } else {
-                // Forgot password flow: no verification endpoint exists on backend.
-                // Simply mock verification success to transition to new password screen.
-                otpVerified = true
-                return true
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
-    }
-    
-    /// Real Reset Password
+    /// Demo Reset Password
     public func resetPassword(password: String, confirmPassword: String) async -> Bool {
-        guard password.count >= 8 else {
-            errorMessage = "Password must be at least 8 characters long."
-            return false
-        }
-        
         guard password == confirmPassword else {
             errorMessage = "Passwords do not match."
             return false
@@ -317,61 +230,17 @@ public final class AuthViewModel {
         isLoading = true
         errorMessage = nil
         
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        
         defer {
             isLoading = false
         }
         
-        do {
-            guard let email = pendingEmail else {
-                errorMessage = "No pending email found for password reset."
-                return false
-            }
-            
-            guard let token = resetToken else {
-                errorMessage = "Reset token missing. Please initiate forgot password again."
-                return false
-            }
-            
-            struct ChangePasswordBody: Codable {
-                let email: String
-                let otp: String
-                let newPassword: String
-            }
-            
-            // To pass validation, we send the required body with dummy otp "123456"
-            // and pass the actual JWT token in the Authorization: Bearer header.
-            let body = ChangePasswordBody(email: email, otp: "123456", newPassword: password)
-            let headers = ["Authorization": "Bearer \(token)"]
-            
-            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
-                path: "borrower/change-password",
-                method: "POST",
-                body: body,
-                headers: headers,
-                requiresAuth: false
-            )
-            
-            resetPasswordSuccess = true
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
+        resetPasswordSuccess = true
+        return true
     }
     
     // MARK: - Validation Helpers
-    private func validateEmail(_ email: String) -> Bool {
-        let emailRegEx = "[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}"
-        let emailPred = NSPredicate(format:"SELF MATCHES %@", emailRegEx)
-        return emailPred.evaluate(with: email)
-    }
-    
-    private func validatePhone(_ phone: String) -> Bool {
-        let phoneRegEx = "^[0-9]{10}$"
-        let phonePred = NSPredicate(format:"SELF MATCHES %@", phoneRegEx)
-        return phonePred.evaluate(with: phone)
-    }
-    
     public func clearError() {
         errorMessage = nil
     }
@@ -383,5 +252,6 @@ public final class AuthViewModel {
         otpSent = false
         otpVerified = false
         resetPasswordSuccess = false
+        shouldShowKYCAfterSignUp = false
     }
 }

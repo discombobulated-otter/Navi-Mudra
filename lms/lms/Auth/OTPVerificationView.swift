@@ -264,42 +264,43 @@ struct OTPVerificationView: View {
                         .padding()
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                         
-                    } else {
-                        // MARK: - Success States
-                        VStack(spacing: 24) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 80))
-                                .foregroundStyle(AppTheme.Colors.primary)
-                                .padding(.top, 48)
-                            
-                            Text(isSignUpFlow ? "Registration Complete!" : "Password Reset Successfully!")
-                                .font(.title)
-                                .fontWeight(.bold)
-                                .foregroundStyle(AppTheme.Colors.textPrimary)
-                                .multilineTextAlignment(.center)
-                            
-                            Text(isSignUpFlow
-                                 ? "Thank you for registering. You can now log in using your credentials."
-                                 : "Your password has been changed. Use your new password to sign in.")
-                                .font(.body)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 24)
-                            
-                            Button(action: navigateToSignIn) {
-                                Text("Back to Sign In")
-                                    .font(.headline)
-                                    .fontWeight(.bold)
-                                    .frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(AppTheme.Colors.primary)
-                            .controlSize(.large)
-                            .buttonBorderShape(.roundedRectangle(radius: 12))
-                        }
-                        .padding()
-                        .transition(.scale.combined(with: .opacity))
                     }
+                    //                    else {
+                    // MARK: - Success States
+                    //                        VStack(spacing: 24) {
+                    //                            Image(systemName: "checkmark.seal.fill")
+                    //                                .font(.system(size: 80))
+                    //                                .foregroundStyle(AppTheme.Colors.primary)
+                    //                                .padding(.top, 48)
+                    //
+                    //                            Text(isSignUpFlow ? "Registration Complete!" : "Password Reset Successfully!")
+                    //                                .font(.title)
+                    //                                .fontWeight(.bold)
+                    //                                .foregroundStyle(AppTheme.Colors.textPrimary)
+                    //                                .multilineTextAlignment(.center)
+                    //
+                    //                            Text(isSignUpFlow
+                    //                                 ? "Thank you for registering. You can now log in using your credentials."
+                    //                                 : "Your password has been changed. Use your new password to sign in.")
+                    //                                .font(.body)
+                    //                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                    //                                .multilineTextAlignment(.center)
+                    //                                .padding(.horizontal, 24)
+                    //
+                    //                            Button(action: navigateToSignIn) {
+                    //                                Text("Back to Sign In")
+                    //                                    .font(.headline)
+                    //                                    .fontWeight(.bold)
+                    //                                    .frame(maxWidth: .infinity)
+                    //                            }
+                    //                            .buttonStyle(.borderedProminent)
+                    //                            .tint(AppTheme.Colors.primary)
+                    //                            .controlSize(.large)
+                    //                            .buttonBorderShape(.roundedRectangle(radius: 12))
+                    //                        }
+                    //                        .padding()
+                    //                        .transition(.scale.combined(with: .opacity))
+            
                 }
                 .padding()
             }

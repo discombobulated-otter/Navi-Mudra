@@ -1,0 +1,350 @@
+//
+//  AdminViewModel.swift
+//  lms-admin
+//
+//  Observable view model powering all 4 Admin tabs.
+//  Data is local/mock — consistent with Manager & Officer views.
+//
+
+import SwiftUI
+
+// MARK: - Admin-specific Models
+
+public struct AdminUser: Identifiable {
+    public let id: UUID
+    public var name: String
+    public var email: String
+    public var role: AdminUserRole
+    public var status: AdminUserStatus
+    public let joinedDate: Date
+    public var branch: String
+    public var employeeCode: String?
+}
+
+public enum AdminUserRole: String, CaseIterable {
+    case manager  = "Manager"
+    case officer  = "Loan Officer"
+    case borrower = "Borrower"
+
+    var icon: String {
+        switch self {
+        case .manager:  return "person.badge.shield.checkmark.fill"
+        case .officer:  return "person.text.rectangle.fill"
+        case .borrower: return "person.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .manager:  return AppTheme.Colors.primary
+        case .officer:  return AppTheme.Colors.success
+        case .borrower: return AppTheme.Colors.warning
+        }
+    }
+}
+
+public enum AdminUserStatus: String, CaseIterable {
+    case active      = "Active"
+    case suspended   = "Suspended"
+    case deactivated = "Deactivated"
+
+    var color: Color {
+        switch self {
+        case .active:      return AppTheme.Colors.success
+        case .suspended:   return AppTheme.Colors.warning
+        case .deactivated: return AppTheme.Colors.danger
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .active:      return "checkmark.circle.fill"
+        case .suspended:   return "pause.circle.fill"
+        case .deactivated: return "xmark.circle.fill"
+        }
+    }
+}
+
+public struct AdminLoanConfig: Identifiable {
+    public let id: UUID
+    public var loanType: LoanType
+    public var name: String
+    public var icon: String
+    public var iconColor: Color
+    public var interestRate: Double      // annual %
+    public var processingFee: Double     // %
+    public var penaltyRate: Double       // %
+    public var minAmount: Double         // ₹
+    public var maxAmount: Double         // ₹
+    public var minTenureMonths: Int
+    public var maxTenureMonths: Int
+    public var minMonthlySalary: Double  // ₹
+    public var minCreditScore: Int
+    public var isActive: Bool
+}
+
+public enum AuditEntityType: String, CaseIterable {
+    case application = "Application"
+    case kyc         = "KYC"
+    case user        = "User"
+    case loanConfig  = "Loan Config"
+
+    var icon: String {
+        switch self {
+        case .application: return "doc.text.fill"
+        case .kyc:         return "checkmark.shield.fill"
+        case .user:        return "person.fill"
+        case .loanConfig:  return "slider.horizontal.3"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .application: return AppTheme.Colors.primary
+        case .kyc:         return AppTheme.Colors.success
+        case .user:        return AppTheme.Colors.warning
+        case .loanConfig:  return Color(hex: "E05050")
+        }
+    }
+}
+
+public enum AuditActorRole: String, CaseIterable {
+    case admin    = "Admin"
+    case manager  = "Manager"
+    case officer  = "Officer"
+    case borrower = "Borrower"
+
+    var color: Color {
+        switch self {
+        case .admin:    return AppTheme.Colors.primary
+        case .manager:  return Color(hex: "0891B2")
+        case .officer:  return AppTheme.Colors.success
+        case .borrower: return AppTheme.Colors.textSecondary
+        }
+    }
+}
+
+public struct AdminAuditEntry: Identifiable {
+    public let id: UUID
+    public let actorName: String
+    public let actorRole: AuditActorRole
+    public let action: String
+    public let entityType: AuditEntityType
+    public let entityRef: String
+    public let timestamp: Date
+    public let details: String?
+}
+
+public enum AuditDateFilter: String, CaseIterable {
+    case today   = "Today"
+    case week    = "This Week"
+    case month   = "This Month"
+    case allTime = "All Time"
+
+    func startDate() -> Date? {
+        let cal = Calendar.current
+        switch self {
+        case .today:   return cal.startOfDay(for: Date())
+        case .week:    return cal.date(byAdding: .day,   value: -7,  to: Date())
+        case .month:   return cal.date(byAdding: .month, value: -1,  to: Date())
+        case .allTime: return nil
+        }
+    }
+}
+
+// MARK: - Admin View Model
+
+@Observable
+public final class AdminViewModel {
+
+    // MARK: Bank-wide Stats
+    public var totalApplications: Int    = 1_284
+    public var totalBorrowers: Int       = 847
+    public var totalEmployees: Int       = 63
+    public var totalBranches: Int        = 12
+    public var totalDisbursedAmount: Double = 284_600_000
+    public var activeLoans: Int          = 612
+    public var npaRatio: Double          = 3.2
+
+    // Application status breakdown
+    public var pendingCount: Int         = 142
+    public var approvedCount: Int        = 891
+    public var rejectedCount: Int        = 187
+    public var disbursedCount: Int       = 64
+
+    // Loan type mini-distribution (dashboard chip row)
+    public let loanTypeCounts: [(name: String, count: Int, icon: String)] = [
+        ("Home",     312, "house.fill"),
+        ("Personal", 287, "person.fill"),
+        ("Business", 198, "briefcase.fill"),
+        ("Vehicle",  156, "car.fill"),
+        ("Education",143, "graduationcap.fill"),
+        ("Gold",      87, "star.fill"),
+        ("Quick",     62, "bolt.fill"),
+        ("Govt",      39, "building.columns.fill"),
+    ]
+
+    // MARK: - User Management
+    public var users: [AdminUser] = []
+
+    // MARK: - Loan Configuration
+    public var loanConfigs: [AdminLoanConfig] = []
+
+    // MARK: - Audit Logs
+    public var auditLogs: [AdminAuditEntry] = []
+
+    // MARK: - Toast
+    public var showToast: Bool    = false
+    public var toastMessage: String = ""
+
+    // MARK: - Admin Identity
+    public var adminName: String
+
+    public var greetingText: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        if hour < 12 { return "Good Morning," }
+        else if hour < 17 { return "Good Afternoon," }
+        else { return "Good Evening," }
+    }
+
+    public var totalDisbursedText: String {
+        if totalDisbursedAmount >= 10_000_000 {
+            return "₹\(String(format: "%.1f", totalDisbursedAmount / 10_000_000)) Cr"
+        }
+        return "₹\(String(format: "%.1f", totalDisbursedAmount / 100_000)) L"
+    }
+
+    // MARK: - Init
+
+    public init(adminName: String = "Raj Kumar") {
+        self.adminName = adminName
+        seedUsers()
+        seedLoanConfigs()
+        seedAuditLogs()
+    }
+
+    // MARK: - Actions
+
+    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) {
+        let code = "\(role == .manager ? "MGR" : "LO")-\(Int.random(in: 100...999))"
+        let user = AdminUser(
+            id: UUID(), name: name, email: email,
+            role: role, status: .active,
+            joinedDate: Date(), branch: branch, employeeCode: code
+        )
+        users.insert(user, at: 0)
+        showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
+    }
+
+    public func addBorrower(name: String, email: String) {
+        let user = AdminUser(
+            id: UUID(), name: name, email: email,
+            role: .borrower, status: .active,
+            joinedDate: Date(), branch: "Self-Registered", employeeCode: nil
+        )
+        users.insert(user, at: 0)
+        showToastMessage("✅ Borrower account created for \(name)")
+    }
+
+    public func updateUserStatus(id: UUID, status: AdminUserStatus) {
+        if let idx = users.firstIndex(where: { $0.id == id }) {
+            users[idx].status = status
+        }
+        showToastMessage("✅ User status updated to \(status.rawValue)")
+    }
+
+    public func updateLoanConfig(_ config: AdminLoanConfig) {
+        if let idx = loanConfigs.firstIndex(where: { $0.id == config.id }) {
+            loanConfigs[idx] = config
+        }
+        showToastMessage("✅ \(config.name) configuration saved")
+    }
+
+    private func showToastMessage(_ message: String) {
+        toastMessage = message
+        withAnimation(.spring(duration: 0.3)) { showToast = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            withAnimation(.spring(duration: 0.3)) { self?.showToast = false }
+        }
+    }
+
+    // MARK: - Preview Helper
+
+    public static func preview() -> AdminViewModel {
+        AdminViewModel(adminName: "Raj Kumar")
+    }
+
+    // MARK: - Seeding
+
+    private func seedUsers() {
+        func past(_ d: Int) -> Date {
+            Calendar.current.date(byAdding: .day, value: -d, to: Date()) ?? Date()
+        }
+        users = [
+            // Managers
+            AdminUser(id: UUID(), name: "Arjun Mehta",   email: "arjun.mehta@bank.in",   role: .manager,  status: .active,      joinedDate: past(180), branch: "Mumbai HQ",       employeeCode: "MGR-001"),
+            AdminUser(id: UUID(), name: "Priya Singh",   email: "priya.singh@bank.in",    role: .manager,  status: .active,      joinedDate: past(240), branch: "Delhi Central",   employeeCode: "MGR-002"),
+            AdminUser(id: UUID(), name: "Vikram Nair",   email: "vikram.nair@bank.in",    role: .manager,  status: .suspended,   joinedDate: past(300), branch: "Bengaluru South", employeeCode: "MGR-003"),
+            AdminUser(id: UUID(), name: "Kavya Reddy",   email: "kavya.reddy@bank.in",    role: .manager,  status: .active,      joinedDate: past(90),  branch: "Hyderabad",       employeeCode: "MGR-004"),
+            // Officers
+            AdminUser(id: UUID(), name: "Neha Sharma",   email: "neha.sharma@bank.in",    role: .officer,  status: .active,      joinedDate: past(120), branch: "Mumbai HQ",       employeeCode: "LO-001"),
+            AdminUser(id: UUID(), name: "Amit Patel",    email: "amit.patel@bank.in",     role: .officer,  status: .active,      joinedDate: past(150), branch: "Delhi Central",   employeeCode: "LO-002"),
+            AdminUser(id: UUID(), name: "Riya Kapoor",   email: "riya.kapoor@bank.in",    role: .officer,  status: .active,      joinedDate: past(80),  branch: "Mumbai HQ",       employeeCode: "LO-003"),
+            AdminUser(id: UUID(), name: "Rohan Desai",   email: "rohan.desai@bank.in",    role: .officer,  status: .deactivated, joinedDate: past(400), branch: "Pune",            employeeCode: "LO-004"),
+            AdminUser(id: UUID(), name: "Sanya Iyer",    email: "sanya.iyer@bank.in",     role: .officer,  status: .active,      joinedDate: past(60),  branch: "Chennai",         employeeCode: "LO-005"),
+            // Borrowers
+            AdminUser(id: UUID(), name: "Rahul Sharma",  email: "rahul.sharma@email.com", role: .borrower, status: .active,      joinedDate: past(30),  branch: "Self-Registered", employeeCode: nil),
+            AdminUser(id: UUID(), name: "Ananya Singh",  email: "ananya.singh@email.com", role: .borrower, status: .active,      joinedDate: past(45),  branch: "Self-Registered", employeeCode: nil),
+            AdminUser(id: UUID(), name: "Rohit Verma",   email: "rohit.verma@email.com",  role: .borrower, status: .active,      joinedDate: past(20),  branch: "Self-Registered", employeeCode: nil),
+            AdminUser(id: UUID(), name: "Priya Mehta",   email: "priya.mehta@email.com",  role: .borrower, status: .suspended,   joinedDate: past(60),  branch: "Self-Registered", employeeCode: nil),
+            AdminUser(id: UUID(), name: "Karan Patel",   email: "karan.patel@email.com",  role: .borrower, status: .active,      joinedDate: past(10),  branch: "Self-Registered", employeeCode: nil),
+            AdminUser(id: UUID(), name: "Meera Nair",    email: "meera.nair@email.com",   role: .borrower, status: .active,      joinedDate: past(25),  branch: "Self-Registered", employeeCode: nil),
+        ]
+    }
+
+    private func seedLoanConfigs() {
+        loanConfigs = [
+            AdminLoanConfig(id: UUID(), loanType: .personal,   name: "Personal Loan",    icon: "person.fill",           iconColor: AppTheme.Colors.primary,           interestRate: 11.5, processingFee: 2.0,  penaltyRate: 3.0, minAmount: 50_000,      maxAmount: 25_00_000,   minTenureMonths: 12, maxTenureMonths: 60,  minMonthlySalary: 20_000, minCreditScore: 600, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .home,        name: "Home Loan",        icon: "house.fill",            iconColor: AppTheme.Colors.success,           interestRate: 8.5,  processingFee: 0.5,  penaltyRate: 2.0, minAmount: 5_00_000,    maxAmount: 100_00_000,  minTenureMonths: 60, maxTenureMonths: 300, minMonthlySalary: 35_000, minCreditScore: 700, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .vehicle,     name: "Vehicle Loan",     icon: "car.fill",              iconColor: AppTheme.Colors.warning,           interestRate: 9.2,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 84,  minMonthlySalary: 25_000, minCreditScore: 650, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .business,    name: "Business Loan",    icon: "briefcase.fill",        iconColor: AppTheme.Colors.danger,            interestRate: 12.0, processingFee: 1.5,  penaltyRate: 4.0, minAmount: 2_00_000,    maxAmount: 200_00_000,  minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 50_000, minCreditScore: 675, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .education,   name: "Education Loan",   icon: "graduationcap.fill",    iconColor: Color(hex: "0EA5E9"),               interestRate: 7.5,  processingFee: 0.5,  penaltyRate: 1.5, minAmount: 1_00_000,    maxAmount: 30_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 0,      minCreditScore: 550, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .gold,        name: "Gold Loan",        icon: "star.fill",             iconColor: Color(hex: "D97706"),               interestRate: 10.0, processingFee: 0.5,  penaltyRate: 2.0, minAmount: 20_000,      maxAmount: 50_00_000,   minTenureMonths: 3,  maxTenureMonths: 36,  minMonthlySalary: 10_000, minCreditScore: 500, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .insurance,   name: "Insurance Loan",   icon: "shield.fill",           iconColor: Color(hex: "8B5CF6"),               interestRate: 9.0,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 50_000,      maxAmount: 10_00_000,   minTenureMonths: 6,  maxTenureMonths: 60,  minMonthlySalary: 15_000, minCreditScore: 580, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .taxation,    name: "Taxation Loan",    icon: "doc.text.fill",         iconColor: Color(hex: "059669"),               interestRate: 8.0,  processingFee: 1.0,  penaltyRate: 2.0, minAmount: 50_000,      maxAmount: 20_00_000,   minTenureMonths: 6,  maxTenureMonths: 48,  minMonthlySalary: 30_000, minCreditScore: 620, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .quick,       name: "Quick Loan",       icon: "bolt.fill",             iconColor: Color(hex: "F59E0B"),               interestRate: 14.5, processingFee: 3.0,  penaltyRate: 5.0, minAmount: 10_000,      maxAmount: 5_00_000,    minTenureMonths: 1,  maxTenureMonths: 12,  minMonthlySalary: 15_000, minCreditScore: 550, isActive: true),
+            AdminLoanConfig(id: UUID(), loanType: .government,  name: "Government Loan",  icon: "building.columns.fill", iconColor: Color(hex: "0891B2"),               interestRate: 6.5,  processingFee: 0.25, penaltyRate: 1.0, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 20_000, minCreditScore: 650, isActive: true),
+        ]
+    }
+
+    private func seedAuditLogs() {
+        func past(_ h: Int) -> Date {
+            Calendar.current.date(byAdding: .hour, value: -h, to: Date()) ?? Date()
+        }
+        auditLogs = [
+            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0042",   timestamp: past(2),   details: "Home Loan ₹15L approved for Rahul Sharma"),
+            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Rahul Sharma",   timestamp: past(3),   details: "All 4 documents verified successfully"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Loan Officer",          entityType: .user,        entityRef: "Sanya Iyer",     timestamp: past(4),   details: "New officer assigned to Chennai branch"),
+            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Rejected application",        entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(5),   details: "Business Loan — high debt-to-income ratio"),
+            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Requested missing documents", entityType: .kyc,         entityRef: "LN-2025-0051",   timestamp: past(6),   details: "Salary slip and bank statement missing"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Home Loan",      timestamp: past(8),   details: "Interest rate updated from 9.0% → 8.5%"),
+            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved sanction letter",    entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(24),  details: "Personal Loan ₹4.2L sanctioned for Rohit Verma"),
+            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Verified KYC document",       entityType: .kyc,         entityRef: "Ananya Singh",   timestamp: past(26),  details: "Aadhar Card verified successfully"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Suspended user account",      entityType: .user,        entityRef: "Vikram Nair",    timestamp: past(28),  details: "Account suspended pending HR investigation"),
+            AdminAuditEntry(id: UUID(), actorName: "Meera Nair",   actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0029",   timestamp: past(48),  details: "Education Loan ₹12L application submitted"),
+            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Disbursed loan",              entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(72),  details: "₹4.2L transferred to Rohit Verma's account"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Education Loan", timestamp: past(96),  details: "Interest rate updated to 7.5%"),
+            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved KYC",               entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(100), details: "KYC fully reviewed and approved"),
+            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Sent for re-verification",    entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(120), details: "PAN Card image blurry — sent for re-upload"),
+            AdminAuditEntry(id: UUID(), actorName: "Rahul Sharma", actorRole: .borrower, action: "Updated profile information", entityType: .user,        entityRef: "Rahul Sharma",   timestamp: past(130), details: "Phone number and permanent address updated"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Branch Manager",        entityType: .user,        entityRef: "Kavya Reddy",    timestamp: past(144), details: "New manager assigned to Hyderabad branch"),
+            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Reviewed risk assessment",    entityType: .application, entityRef: "LN-2025-0047",   timestamp: past(150), details: "Risk score 55 (medium) — forwarded to sanction"),
+            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Created loan application",    entityType: .application, entityRef: "LN-2025-0051",   timestamp: past(168), details: "Home Loan ₹25L initiated for Priya Mehta"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Deactivated account",         entityType: .user,        entityRef: "Rohan Desai",    timestamp: past(170), details: "Officer account deactivated — resigned"),
+            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Quick Loan",     timestamp: past(192), details: "Processing fee updated from 2.5% to 3.0%"),
+            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0060",   timestamp: past(200), details: "Gold Loan ₹3.5L approved for Meera Nair"),
+            AdminAuditEntry(id: UUID(), actorName: "Sanya Iyer",   actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(210), details: "All documents verified — forwarded to manager"),
+            AdminAuditEntry(id: UUID(), actorName: "Ananya Singh", actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(216), details: "Business Loan ₹8.5L application submitted"),
+        ]
+    }
+}

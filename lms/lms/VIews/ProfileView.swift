@@ -13,8 +13,9 @@ struct ProfileView: View {
 
     @State private var activeSheet: ProfileSheet?
     @State private var showLogoutAlert = false
-    @State private var email = "arjun.mehta@email.com"
-    @State private var phone = "+91 98765 43210"
+    @State private var showKYCForm = false
+    @State private var email = ""
+    @State private var phone = ""
 
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
@@ -40,7 +41,7 @@ struct ProfileView: View {
                     } else {
                         StartKYCCard(
                             status: kycProfile?.overallStatus ?? .pending,
-                            onStart: { activeSheet = .kyc }
+                            onStart: { showKYCForm = true }
                         )
                     }
 
@@ -197,6 +198,9 @@ struct ProfileView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showKYCForm) {
+            KYCFormView(viewModel: viewModel)
+        }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
         }
@@ -207,6 +211,16 @@ struct ProfileView: View {
             }
         } message: {
             Text("You can sign back in with your registered mobile number.")
+        }
+        .onAppear {
+            if let profile = profile {
+                if email.isEmpty {
+                    email = profile.email ?? "arjun.mehta@email.com"
+                }
+                if phone.isEmpty {
+                    phone = profile.phone ?? "+91 98765 43210"
+                }
+            }
         }
     }
 
@@ -233,6 +247,13 @@ struct ProfileView: View {
                 ApplicationDetailsSheet(application: application)
             case .contact(let kind):
                 ContactDetailsSheet(kind: kind, email: $email, phone: $phone) {
+                    if var updatedProfile = profile {
+                        updatedProfile.email = email
+                        updatedProfile.phone = phone
+                        Task {
+                            try? await viewModel.updateProfile(updatedProfile)
+                        }
+                    }
                     activeSheet = nil
                 }
             case .bank:

@@ -7,6 +7,9 @@ import PhotosUI
 struct KYCFormView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BorrowerViewModel
+    var showsSkipButton = false
+    var onSkip: (() -> Void)? = nil
+    var onFinish: (() -> Void)? = nil
 
     // Form inputs
     @State private var occupation: String = ""
@@ -288,6 +291,8 @@ struct KYCFormView: View {
                 }
                 .navigationTitle("KYC Verification")
                 .navigationBarTitleDisplayMode(.inline)
+                .scrollContentBackground(.hidden)
+                .background(AppTheme.Colors.background.ignoresSafeArea())
                 .onChange(of: permanentAddressLine1) { _, newValue in
                     if isCurrentSameAsPermanent { currentAddressLine1 = newValue }
                 }
@@ -305,7 +310,21 @@ struct KYCFormView: View {
                 }
             }
         }
+        .background(AppTheme.Colors.background.ignoresSafeArea())
         .onAppear { prefillFromSession() }
+        .toolbar {
+            if showsSkipButton {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Skip") {
+                        if let onSkip {
+                            onSkip()
+                        } else {
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Upload Row
@@ -431,7 +450,13 @@ struct KYCFormView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Button { dismiss() } label: {
+            Button {
+                if let onFinish {
+                    onFinish()
+                } else {
+                    dismiss()
+                }
+            } label: {
                 Text("Back to Home")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.white)

@@ -26,7 +26,7 @@ struct SignInView: View {
                 VStack(spacing: 32) {
                     // Header Section
                     VStack(spacing: 12) {
-                        Image(systemName: "building.columns.circle.fill")
+                        Image(systemName: "nairasign.bank.building")
                             .font(.system(size: 64))
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 24)
