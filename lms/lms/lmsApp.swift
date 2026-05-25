@@ -47,6 +47,25 @@ struct lmsApp: App {
     
     private func restoreSession() async {
         guard TokenManager.shared.hasTokens else { return }
+        
+        // Mock Session Interceptor
+        if TokenManager.shared.accessToken == "demo_access_token" {
+            let userUUID = UUID()
+            let profile: BorrowerProfile
+            if let existing = dataStore.borrowers.first {
+                profile = existing
+            } else {
+                profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: "Demo", lastName: "Borrower")
+            }
+            
+            withAnimation(.easeInOut(duration: 0.4)) {
+                let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
+                vm.session.isLoggedIn = true
+                viewModel = vm
+            }
+            return
+        }
+        
         do {
             struct ProfileResponse: Codable {
                 let userId: String

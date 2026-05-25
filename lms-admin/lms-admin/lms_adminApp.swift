@@ -92,7 +92,7 @@ struct lms_adminApp: App {
         case .manager:
             ManagerTabView(viewModel: ManagerViewModel(manager: employee, dataStore: dataStore))
         case .admin:
-            ContentView(dataStore: dataStore)
+            AdminTabView(dataStore: dataStore)
         }
     }
     
