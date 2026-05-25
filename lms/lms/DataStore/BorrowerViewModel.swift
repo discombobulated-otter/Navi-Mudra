@@ -281,7 +281,7 @@ public final class BorrowerViewModel {
         let token = TokenManager.shared.accessToken
         TokenManager.shared.clearTokens()
         
-        if let token = token {
+        if token != nil {
             Task {
                 do {
                     let _: NetworkService.EmptyData = try await NetworkService.shared.request(
