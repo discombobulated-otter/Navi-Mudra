@@ -41,8 +41,8 @@ struct LoanOfficerDashboardView: View {
                 .padding()
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Dashboard")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .withTopBarActions()
         }
     }
