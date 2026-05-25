@@ -125,6 +125,14 @@ struct SignUpView: View {
                         
                         CustomInputField(title: "Confirm Password", icon: "lock.shield.fill", placeholder: "Repeat password", text: $confirmPassword, field: .confirmPassword, focusedField: $focusedField, nextField: nil, isSecure: true) {
                             performSignUp()
+                    // Terms & Conditions - tappable row that opens sheet
+                    Button {
+                        focusedField = nil
+                        if agreeToTerms {
+                            agreeToTerms = false
+                        } else {
+                            agreeToTerms = true
+                            showTermsSheet = true
                         }
                     }
                 }
@@ -219,6 +227,8 @@ struct SignUpView: View {
         }
         .sheet(isPresented: $showTermsSheet) {
             TermsAndConditionsView(agreeToTerms: $agreeToTerms)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
     

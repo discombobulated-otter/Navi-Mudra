@@ -12,6 +12,7 @@ struct lmsApp: App {
 
     @State private var dataStore = BorrowerDataStore()
     @State private var viewModel: BorrowerViewModel
+    @State private var showPostSignUpKYC = false
 
     init() {
         let store = BorrowerDataStore()
@@ -30,9 +31,12 @@ struct lmsApp: App {
                     ContentView(viewModel: viewModel)
                         .transition(.opacity.combined(with: .scale(scale: 0.95)))
                 } else {
-                    SignInSignUpPage(onSignInSuccess: {
+                    SignInSignUpPage(onSignInSuccess: { shouldShowKYC in
                         Task {
                             await restoreSession()
+                            if shouldShowKYC {
+                                showPostSignUpKYC = true
+                            }
                         }
                     })
                     .transition(.opacity.combined(with: .scale(scale: 1.05)))
@@ -41,6 +45,20 @@ struct lmsApp: App {
             .animation(.easeInOut(duration: 0.4), value: viewModel.session.isLoggedIn)
             .task {
                 await restoreSession()
+            }
+            .fullScreenCover(isPresented: $showPostSignUpKYC) {
+                NavigationStack {
+                    KYCFormView(
+                        viewModel: viewModel,
+                        showsSkipButton: true,
+                        onSkip: {
+                            showPostSignUpKYC = false
+                        },
+                        onFinish: {
+                            showPostSignUpKYC = false
+                        }
+                    )
+                }
             }
         }
     }

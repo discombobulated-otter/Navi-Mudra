@@ -298,11 +298,10 @@ struct TermsAndConditionsView: View {
                     .padding()
                 }
                 
-                // Bottom action bar
-                VStack(spacing: 12) {
-                    Divider()
-                    
-                    if !hasScrolledToBottom {
+                if !hasScrolledToBottom {
+                    VStack(spacing: 12) {
+                        Divider()
+
                         HStack(spacing: 6) {
                             Image(systemName: "arrow.down.circle.fill")
                                 .foregroundStyle(AppTheme.Colors.primary)
@@ -311,6 +310,7 @@ struct TermsAndConditionsView: View {
                                 .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         .transition(.opacity)
+                        .padding(.bottom, 12)
                     }
                     
 //                    HStack(spacing: 12) {
@@ -347,7 +347,6 @@ struct TermsAndConditionsView: View {
 //                    .padding(.horizontal)
 //                    .padding(.bottom, 8)
                 }
-                .background(AppTheme.Colors.surface)
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Terms & Conditions")
