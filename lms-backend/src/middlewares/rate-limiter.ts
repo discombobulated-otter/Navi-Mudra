@@ -12,9 +12,13 @@ export const apiLimiter = rateLimit({
 });
 
 export const authLimiter = rateLimit({
-  windowMs: isProd ? 60 * 60 * 1000 : 60 * 1000, // 1 hour in prod, 1 minute in dev
-  limit: isProd ? 5 : 1000, // 5 requests in prod, 1000 in dev
+  windowMs: 15 * 60 * 1000, // 15 minute window
+  limit: isProd ? 10 : 10000, // 10 attempts in prod; effectively unlimited in dev/test
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  message: 'Too many authentication attempts from this IP, please try again after an hour',
+  // Skip rate limiting entirely in non-production environments.
+  // In dev, requests via a tunnel (e.g. Cloudflare) all share the same
+  // proxy IP, so even modest test traffic would trip the limiter.
+  skip: () => !isProd,
+  message: 'Too many authentication attempts from this IP, please try again after 15 minutes',
 });
