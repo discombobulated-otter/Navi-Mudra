@@ -51,6 +51,7 @@ public final class AuthViewModel {
     public var otpSent: Bool = false
     public var otpVerified: Bool = false
     public var resetPasswordSuccess: Bool = false
+    public var shouldShowKYCAfterSignUp: Bool = false
     
     // MARK: - Flow Context Properties
     public var loggedInUser: UserResponse? = nil
@@ -87,6 +88,7 @@ public final class AuthViewModel {
         )
         
         self.loggedInUser = mockUser
+        shouldShowKYCAfterSignUp = false
         
         // Mock token
         TokenManager.shared.accessToken = "demo_access_token"
@@ -111,6 +113,7 @@ public final class AuthViewModel {
         self.pendingFirstName = fullName.components(separatedBy: " ").first ?? "Demo"
         self.pendingLastName = fullName.components(separatedBy: " ").dropFirst().joined(separator: " ")
         self.pendingPasswordHash = password
+        shouldShowKYCAfterSignUp = false
         
         signUpSuccess = true
         return true
@@ -161,6 +164,7 @@ public final class AuthViewModel {
             self.loggedInUser = mockUser
             
             otpVerified = true
+            shouldShowKYCAfterSignUp = true
             isAuthenticated = true
             return true
         } else {
@@ -202,5 +206,6 @@ public final class AuthViewModel {
         otpSent = false
         otpVerified = false
         resetPasswordSuccess = false
+        shouldShowKYCAfterSignUp = false
     }
 }

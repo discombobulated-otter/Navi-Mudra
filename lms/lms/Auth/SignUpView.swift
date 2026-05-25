@@ -179,6 +179,7 @@ struct SignUpView: View {
                         if agreeToTerms {
                             agreeToTerms = false
                         } else {
+                            agreeToTerms = true
                             showTermsSheet = true
                         }
                     } label: {
@@ -264,8 +265,10 @@ struct SignUpView: View {
         .onAppear {
             viewModel.clearError()
         }
-        .fullScreenCover(isPresented: $showTermsSheet) {
+        .sheet(isPresented: $showTermsSheet) {
             TermsAndConditionsView(agreeToTerms: $agreeToTerms)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
     
