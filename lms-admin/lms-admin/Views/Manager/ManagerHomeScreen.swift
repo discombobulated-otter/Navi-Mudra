@@ -61,15 +61,15 @@ struct ManagerHomeScreen: View {
                         .buttonStyle(.plain)
                     }
                     
-//                    // MARK: - Quick Actions Section
-//                    VStack(alignment: .leading, spacing: 12) {
-//                        Text("Quick Actions")
-//                            .font(.headline)
-//                            .foregroundStyle(.primary)
-//                        
-//                        ActionGridView(viewModel: viewModel)
-//                    }
-//                    .padding(.top, 8)
+                    // MARK: - Quick Actions Section
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Quick Actions")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        
+                        ActionGridView(viewModel: viewModel)
+                    }
+                    .padding(.top, 8)
                     
                     // MARK: - Configuration Card
                     NavigationLink(destination: LoanProductsConfigView()) {
@@ -119,8 +119,6 @@ struct ManagerHomeScreen: View {
                 Color(red: 0.95, green: 0.93, blue: 0.99)
                     .ignoresSafeArea()
             )
-            .navigationTitle("Dashboard")
-            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Notification bell with badge
