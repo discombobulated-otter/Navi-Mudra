@@ -46,44 +46,44 @@ struct LoanOfficerDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
-//            .withTopBarActions()
+            .withTopBarActions()
             
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    // Notification bell with badge
-                    Button(action: {
-                        showingNotifications = true
-                    }) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "bell.fill")
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                            
-                            if viewModel.unreadNotificationCount > 0 {
-                                Circle()
-                                    .fill(.red)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 2, y: -2)
-                            }
-                        }
-                    }
-                    
-                    // Profile avatar circle
-                    Button(action: {
-                        showingProfile = true
-                    }) {
-                        ZStack {
-                            Circle()
-                                .stroke(.primary, lineWidth: 1.5)
-                                .frame(width: 32, height: 32)
-                            
-                            Image(systemName: "person.fill")
-                                .font(.caption)
-                                .foregroundStyle(.primary)
-                        }
-                    }
-                }
-            }
+//            .toolbar {
+//                ToolbarItemGroup(placement: .topBarTrailing) {
+//                    // Notification bell with badge
+//                    Button(action: {
+//                        showingNotifications = true
+//                    }) {
+//                        ZStack(alignment: .topTrailing) {
+//                            Image(systemName: "bell.fill")
+//                                .font(.body)
+//                                .foregroundStyle(.primary)
+//                            
+//                            if viewModel.unreadNotificationCount > 0 {
+//                                Circle()
+//                                    .fill(.red)
+//                                    .frame(width: 8, height: 8)
+//                                    .offset(x: 2, y: -2)
+//                            }
+//                        }
+//                    }
+//                    
+//                    // Profile avatar circle
+//                    Button(action: {
+//                        showingProfile = true
+//                    }) {
+//                        ZStack {
+//                            Circle()
+//                                .stroke(.primary, lineWidth: 1.5)
+//                                .frame(width: 32, height: 32)
+//                            
+//                            Image(systemName: "person.fill")
+//                                .font(.caption)
+//                                .foregroundStyle(.primary)
+//                        }
+//                    }
+//                }
+//            }
         }
     }
 }
