@@ -62,20 +62,20 @@ struct LODocumentViewerScreen: View {
                     rejectReason = ""
                     showRejectAlert = true
                 } label: {
-                    actionBtn(title: "Reject", color: AppTheme.Colors.danger)
+                    actionBtn(title: "Reject", color: AppTheme.Colors.primary)
                 }
                 Button {
                     resubmitReason = ""
                     showResubmitAlert = true
                 } label: {
-                    actionBtn(title: "Resubmit", color: AppTheme.Colors.warning)
+                    actionBtn(title: "Resubmit", color: AppTheme.Colors.primary)
                 }
                 Button {
                     document.status  = .verified
                     document.remarks = ""
                     dismiss()
                 } label: {
-                    actionBtn(title: "Verify", color: AppTheme.Colors.success)
+                    actionBtn(title: "Verify", color: AppTheme.Colors.primary)
                 }
             }
             .padding(.horizontal)
@@ -86,12 +86,6 @@ struct LODocumentViewerScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-//                ZStack {
-//                    Circle().fill(Color(.systemGray6)).frame(width: 36, height: 36)
-//                    Image(systemName: "xmark")
-//                        .font(.system(size: 14, weight: .bold))
-//                        .foregroundColor(AppTheme.Colors.textPrimary)
-//                }
                 
                 Button {
                             dismiss()
@@ -105,6 +99,8 @@ struct LODocumentViewerScreen: View {
                 .onTapGesture { dismiss() }
             }
         }
+        
+        
         .alert("Reject Document", isPresented: $showRejectAlert) {
             TextField("Enter reason...", text: $rejectReason)
             Button("Reject", role: .destructive) {

@@ -96,7 +96,7 @@ struct LOApplicationsListScreen: View {
 
                 // Segmented control
                 Picker("Application Status", selection: $selectedSegment) {
-                    Text("Total").tag(0)
+                    Text("Pending").tag(0)
                     Text("Approved").tag(1)
                     Text("Rejected").tag(2)
                 }

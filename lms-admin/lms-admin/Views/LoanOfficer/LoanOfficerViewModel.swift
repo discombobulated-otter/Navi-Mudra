@@ -130,6 +130,11 @@ class LoanOfficerViewModel {
         []
     }
     
+    public var unreadNotificationCount: Int {
+        let pendingTasks = dataStore.loanProcessingTasks.filter { $0.status == "pending" }.count
+        return pendingTasks
+    }
+    
     // MARK: - Actions
     
     // Submits the officer's recommendation and forwards to the Manager
