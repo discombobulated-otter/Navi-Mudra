@@ -64,7 +64,7 @@ struct LoanView: View {
                                 showAllCategories = true
                             } label: {
                                 HStack(spacing: 4) {
-                                    Text("View All")
+//                                    Text("View All")
                                     Image(systemName: "chevron.right")
                                         .font(.system(size: 10, weight: .bold))
                                 }
@@ -109,7 +109,7 @@ struct LoanView: View {
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Loan")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbarTitleDisplayMode(.inlineLarge)
             .onTapGesture { amountFieldFocused = false }
             .navigationDestination(isPresented: $showAllCategories) {
                 AllLoanCategoriesPage(selectedTypeItem: $selectedTypeItem) { item in
@@ -127,7 +127,7 @@ struct LoanView: View {
                         .navigationBarBackButtonHidden()
                 }
             }
-            .onChange(of: selectedTypeItem) { newItem in
+            .onChange(of: selectedTypeItem) { _, newItem in
                 selectedTenure = newItem.tenureOptions.contains(selectedTenure)
                     ? selectedTenure
                     : (newItem.tenureOptions.first ?? 12)
@@ -309,7 +309,7 @@ private struct EMICalculatorCard: View {
                                 .multilineTextAlignment(.trailing)
                                 .focused(amountFieldFocused)
                                 .frame(minWidth: 60, maxWidth: 140)
-                                .onChange(of: loanAmountText) { val in
+                                .onChange(of: loanAmountText) { _, val in
                                     let clean = val.replacingOccurrences(of: ",", with: "")
                                     if let d = Double(clean) {
                                         sliderAmount = min(max(d, 0), maxAmount)
@@ -323,7 +323,7 @@ private struct EMICalculatorCard: View {
                     // Slider
                     Slider(value: $sliderAmount, in: 10_000...maxAmount, step: 5_000)
                         .tint(AppTheme.Colors.primary)
-                        .onChange(of: sliderAmount) { val in
+                        .onChange(of: sliderAmount) { _, val in
                             let s = String(format: "%.0f", val)
                             if s != loanAmountText.replacingOccurrences(of: ",", with: "") {
                                 loanAmountText = s

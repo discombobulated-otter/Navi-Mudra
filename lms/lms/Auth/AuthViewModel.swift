@@ -51,13 +51,32 @@ public final class AuthViewModel {
     public var otpSent: Bool = false
     public var otpVerified: Bool = false
     public var resetPasswordSuccess: Bool = false
+    public var shouldShowKYCAfterSignUp: Bool = false
+    
+    // MARK: - Mock SignUp Cache for restoreSession mapping
+    public struct MockSignUpData {
+        public static var firstName: String? = nil
+        public static var lastName: String? = nil
+        public static var email: String? = nil
+        public static var phone: String? = nil
+        public static var dateOfBirth: Date? = nil
+        public static var gender: String? = nil
+        public static var educationQualification: String? = nil
+        public static var nationality: String? = nil
+    }
     
     // MARK: - Flow Context Properties
     public var loggedInUser: UserResponse? = nil
     public var pendingEmail: String? = nil
     public var pendingPasswordHash: String? = nil
     public var pendingFirstName: String? = nil
+    public var pendingMiddleName: String? = nil
     public var pendingLastName: String? = nil
+    public var pendingDateOfBirth: Date? = nil
+    public var pendingGender: String? = nil
+    public var pendingEducationQualification: String? = nil
+    public var pendingNationality: String? = nil
+    public var pendingPhone: String? = nil
     public var resetToken: String? = nil
     
     // MARK: - Initializer
@@ -65,129 +84,242 @@ public final class AuthViewModel {
     
     // MARK: - Auth Actions
     
-    /// Demo sign in action
+    /// Real sign in action
     public func signIn(email: String, password: String) async -> Bool {
         isLoading = true
         errorMessage = nil
         
-        // Simulate network delay
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        
         defer {
             isLoading = false
         }
         
-        // Bypass everything with demo credentials
-        let mockUser = UserResponse(
-            id: UUID().uuidString,
-            email: email.isEmpty ? "demo.borrower@example.com" : email,
-            name: "Demo Borrower",
-            role: "borrower",
-            image: "https://ui-avatars.com/api/?name=Demo+Borrower&background=6366f1&color=fff&bold=true"
-        )
-        
-        self.loggedInUser = mockUser
-        
-        // Mock token
-        TokenManager.shared.accessToken = "demo_access_token"
-        TokenManager.shared.refreshToken = "demo_refresh_token"
-        
-        isAuthenticated = true
-        return true
+        do {
+            struct LoginRequest: Codable {
+                let email: String
+                let password: String
+            }
+            let body = LoginRequest(email: email, password: password)
+            let response: LoginData = try await NetworkService.shared.request(
+                path: "borrower/login",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            
+            self.loggedInUser = response.user
+            shouldShowKYCAfterSignUp = false
+            
+            TokenManager.shared.accessToken = response.tokens.accessToken
+            TokenManager.shared.refreshToken = response.tokens.refreshToken
+            
+            isAuthenticated = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
-    /// Demo sign up action
-    public func signUp(fullName: String, email: String, phone: String, password: String) async -> Bool {
+    /// Real sign up action
+    public func signUp(
+        firstName: String,
+        middleName: String,
+        lastName: String,
+        dateOfBirth: Date,
+        gender: String,
+        educationQualification: String,
+        nationality: String,
+        email: String,
+        phone: String,
+        password: String
+    ) async -> Bool {
         isLoading = true
         errorMessage = nil
         
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        
         defer {
             isLoading = false
         }
         
-        self.pendingEmail = email
-        self.pendingFirstName = fullName.components(separatedBy: " ").first ?? "Demo"
-        self.pendingLastName = fullName.components(separatedBy: " ").dropFirst().joined(separator: " ")
-        self.pendingPasswordHash = password
-        
-        signUpSuccess = true
-        return true
+        do {
+            struct SignUpRequest: Codable {
+                let firstName: String
+                let middleName: String
+                let lastName: String
+                let dateOfBirth: Date
+                let gender: String
+                let educationQualification: String
+                let nationality: String
+                let email: String
+                let phone: String
+                let password: String
+            }
+            
+            let requestBody = SignUpRequest(
+                firstName: firstName,
+                middleName: middleName,
+                lastName: lastName,
+                dateOfBirth: dateOfBirth,
+                gender: gender,
+                educationQualification: educationQualification,
+                nationality: nationality,
+                email: email,
+                phone: phone,
+                password: password
+            )
+            
+            let _: RegisterResponseData = try await NetworkService.shared.request(
+                path: "borrower/register",
+                method: "POST",
+                body: requestBody,
+                requiresAuth: false
+            )
+            
+            self.pendingEmail = email
+            shouldShowKYCAfterSignUp = false
+            signUpSuccess = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
-    /// Demo OTP dispatch & Resend code handling
+    /// Real OTP dispatch (Forgot password)
     public func sendOTP(emailOrPhone: String) async -> Bool {
         isLoading = true
         errorMessage = nil
         
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        
         defer {
             isLoading = false
         }
         
-        self.pendingEmail = emailOrPhone
-        self.resetToken = "demo_reset_token"
-        otpSent = true
-        return true
+        do {
+            struct ForgotPasswordRequest: Codable {
+                let email: String
+            }
+            let body = ForgotPasswordRequest(email: emailOrPhone)
+            let _: ForgotPasswordResponseData = try await NetworkService.shared.request(
+                path: "borrower/forget-password",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            self.pendingEmail = emailOrPhone
+            self.resetToken = "pending_reset_token" // Flag to indicate forgot password flow
+            otpSent = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
-    /// Demo OTP verification
+    /// Real OTP verification
     public func verifyOTP(otp: String) async -> Bool {
         isLoading = true
         errorMessage = nil
         
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
-        
         defer {
             isLoading = false
         }
         
-        let emailToUse = pendingEmail ?? "demo.borrower@example.com"
+        guard let email = pendingEmail else {
+            self.errorMessage = "Email not found for verification."
+            return false
+        }
         
-        if resetToken == nil {
-            // Registration/Login flow
-            let mockUser = UserResponse(
-                id: UUID().uuidString,
-                email: emailToUse,
-                name: pendingFirstName != nil ? "\(pendingFirstName!) \(pendingLastName ?? "")" : "Demo Borrower",
-                role: "borrower",
-                image: "https://ui-avatars.com/api/?name=Demo+Borrower&background=6366f1&color=fff&bold=true"
-            )
-            
-            TokenManager.shared.accessToken = "demo_access_token"
-            TokenManager.shared.refreshToken = "demo_refresh_token"
-            self.loggedInUser = mockUser
-            
-            otpVerified = true
-            isAuthenticated = true
-            return true
-        } else {
-            // Forgot password flow
-            otpVerified = true
-            return true
+        do {
+            if resetToken == nil {
+                // Registration flow
+                struct VerifyRegisterRequest: Codable {
+                    let email: String
+                    let otp: String
+                }
+                let body = VerifyRegisterRequest(email: email, otp: otp)
+                let response: LoginData = try await NetworkService.shared.request(
+                    path: "borrower/verify-otp",
+                    method: "POST",
+                    body: body,
+                    requiresAuth: false
+                )
+                
+                TokenManager.shared.accessToken = response.tokens.accessToken
+                TokenManager.shared.refreshToken = response.tokens.refreshToken
+                self.loggedInUser = response.user
+                
+                otpVerified = true
+                shouldShowKYCAfterSignUp = true
+                isAuthenticated = true
+                return true
+            } else {
+                // Forgot password flow
+                struct VerifyForgotRequest: Codable {
+                    let email: String
+                    let otp: String
+                }
+                let body = VerifyForgotRequest(email: email, otp: otp)
+                
+                struct ResetTokenResponse: Codable {
+                    let message: String
+                    let token: String
+                }
+                
+                let response: ResetTokenResponse = try await NetworkService.shared.request(
+                    path: "borrower/verify-forgot-password-otp",
+                    method: "POST",
+                    body: body,
+                    requiresAuth: false
+                )
+                
+                self.resetToken = response.token
+                otpVerified = true
+                return true
+            }
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
         }
     }
     
-    /// Demo Reset Password
+    /// Real Reset Password
     public func resetPassword(password: String, confirmPassword: String) async -> Bool {
         guard password == confirmPassword else {
             errorMessage = "Passwords do not match."
             return false
         }
         
+        guard let token = resetToken else {
+            errorMessage = "Reset token missing."
+            return false
+        }
+        
         isLoading = true
         errorMessage = nil
-        
-        try? await Task.sleep(nanoseconds: 1_000_000_000)
         
         defer {
             isLoading = false
         }
         
-        resetPasswordSuccess = true
-        return true
+        do {
+            struct ResetPasswordRequest: Codable {
+                let newPassword: String
+            }
+            let body = ResetPasswordRequest(newPassword: password)
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "borrower/change-password",
+                method: "POST",
+                body: body,
+                headers: ["Authorization": "Bearer \(token)"],
+                requiresAuth: false
+            )
+            
+            resetPasswordSuccess = true
+            self.resetToken = nil // Clear token after success
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
     // MARK: - Validation Helpers
@@ -202,5 +334,6 @@ public final class AuthViewModel {
         otpSent = false
         otpVerified = false
         resetPasswordSuccess = false
+        shouldShowKYCAfterSignUp = false
     }
 }

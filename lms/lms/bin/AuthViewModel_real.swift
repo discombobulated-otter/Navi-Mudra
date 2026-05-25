@@ -56,7 +56,13 @@ public final class AuthViewModelReal {
     public var pendingEmail: String? = nil
     public var pendingPasswordHash: String? = nil // Store password to allow resending OTP by re-registering
     public var pendingFirstName: String? = nil
+    public var pendingMiddleName: String? = nil
     public var pendingLastName: String? = nil
+    public var pendingDateOfBirth: Date? = nil
+    public var pendingGender: String? = nil
+    public var pendingEducationQualification: String? = nil
+    public var pendingNationality: String? = nil
+    public var pendingPhone: String? = nil
     public var resetToken: String? = nil
     
     // MARK: - Initializer
@@ -110,9 +116,24 @@ public final class AuthViewModelReal {
     }
     
     /// Real sign up action
-    public func signUp(fullName: String, email: String, phone: String, password: String) async -> Bool {
-        guard !fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "Please enter your full name."
+    public func signUp(
+        firstName: String,
+        middleName: String,
+        lastName: String,
+        dateOfBirth: Date,
+        gender: String,
+        educationQualification: String,
+        nationality: String,
+        email: String,
+        phone: String,
+        password: String
+    ) async -> Bool {
+        guard !firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMessage = "Please enter your first name."
+            return false
+        }
+        guard !lastName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            errorMessage = "Please enter your last name."
             return false
         }
         
@@ -139,16 +160,17 @@ public final class AuthViewModelReal {
         }
         
         do {
-            let nameParts = fullName.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: " ")
-            let firstName = nameParts.first ?? fullName
-            let lastName = nameParts.dropFirst().joined(separator: " ")
-            let finalLastName = lastName.isEmpty ? "Borrower" : lastName
-            
             struct RegisterBody: Codable {
                 let email: String
                 let password: String
                 let firstName: String
+                let middleName: String?
                 let lastName: String
+                let dateOfBirth: Date?
+                let gender: String?
+                let educationQualification: String?
+                let nationality: String?
+                let phone: String?
                 let name: String?
             }
             
@@ -156,11 +178,17 @@ public final class AuthViewModelReal {
                 email: email,
                 password: password,
                 firstName: firstName,
-                lastName: finalLastName,
-                name: fullName
+                middleName: middleName.isEmpty ? nil : middleName,
+                lastName: lastName,
+                dateOfBirth: dateOfBirth,
+                gender: gender == "Select" ? nil : gender,
+                educationQualification: educationQualification.isEmpty ? nil : educationQualification,
+                nationality: nationality.isEmpty ? nil : nationality,
+                phone: phone,
+                name: "\(firstName) \(lastName)"
             )
             
-            let registerData: RegisterResponseData = try await NetworkService.shared.request(
+            let _: RegisterResponseData = try await NetworkService.shared.request(
                 path: "borrower/register",
                 method: "POST",
                 body: body,
@@ -169,7 +197,13 @@ public final class AuthViewModelReal {
             
             self.pendingEmail = email
             self.pendingFirstName = firstName
-            self.pendingLastName = finalLastName
+            self.pendingMiddleName = middleName
+            self.pendingLastName = lastName
+            self.pendingDateOfBirth = dateOfBirth
+            self.pendingGender = gender
+            self.pendingEducationQualification = educationQualification
+            self.pendingNationality = nationality
+            self.pendingPhone = phone
             self.pendingPasswordHash = password
             
             signUpSuccess = true
@@ -202,7 +236,13 @@ public final class AuthViewModelReal {
                     let email: String
                     let password: String
                     let firstName: String
+                    let middleName: String?
                     let lastName: String
+                    let dateOfBirth: Date?
+                    let gender: String?
+                    let educationQualification: String?
+                    let nationality: String?
+                    let phone: String?
                     let name: String?
                 }
                 
@@ -210,7 +250,13 @@ public final class AuthViewModelReal {
                     email: pendingEmail,
                     password: pendingPassword,
                     firstName: firstName,
+                    middleName: pendingMiddleName?.isEmpty == true ? nil : pendingMiddleName,
                     lastName: lastName,
+                    dateOfBirth: pendingDateOfBirth,
+                    gender: pendingGender == "Select" ? nil : pendingGender,
+                    educationQualification: pendingEducationQualification?.isEmpty == true ? nil : pendingEducationQualification,
+                    nationality: pendingNationality?.isEmpty == true ? nil : pendingNationality,
+                    phone: pendingPhone,
                     name: "\(firstName) \(lastName)"
                 )
                 

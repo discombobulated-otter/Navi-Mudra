@@ -11,9 +11,9 @@ public struct SignInSignUpPage: View {
     @State private var path: [AuthRoute] = []
     @State private var viewModel = AuthViewModel()
     
-    public var onSignInSuccess: (() -> Void)?
+    public var onSignInSuccess: ((Bool) -> Void)?
     
-    public init(onSignInSuccess: (() -> Void)? = nil) {
+    public init(onSignInSuccess: ((Bool) -> Void)? = nil) {
         self.onSignInSuccess = onSignInSuccess
     }
     
@@ -22,6 +22,7 @@ public struct SignInSignUpPage: View {
             if viewModel.isAuthenticated && onSignInSuccess == nil {
                 // Mock dashboard shown upon successful login
                 DashboardView(viewModel: viewModel)
+                    
             } else {
                 NavigationStack(path: $path) {
                     SignInView(viewModel: viewModel)
@@ -47,7 +48,7 @@ public struct SignInSignUpPage: View {
         .animation(.default, value: viewModel.isAuthenticated)
         .onChange(of: viewModel.isAuthenticated) { oldValue, newValue in
             if newValue {
-                onSignInSuccess?()
+                onSignInSuccess?(viewModel.shouldShowKYCAfterSignUp)
             }
         }
     }
@@ -101,8 +102,8 @@ struct DashboardView: View {
                 .padding(.bottom, 24)
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
-            .navigationTitle("Dashboard")
-            .navigationBarTitleDisplayMode(.inline)
+
+//            .toolbarTitleDisplayMode(.inlineLarge)
         }
     }
 }
