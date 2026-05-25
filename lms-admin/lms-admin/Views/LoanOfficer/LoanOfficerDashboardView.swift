@@ -1,0 +1,377 @@
+import SwiftUI
+
+// MARK: - Loan Officer Dashboard View
+// Main dashboard for the Loan Officer.
+// Ported from the loan officer team's DashboardView.swift and adapted
+// to receive the logged-in BankEmployee instead of using a hardcoded name.
+//
+// User Stories 1, 2, 10: Dashboard, Search/Filter, EMI Alerts.
+
+struct LoanOfficerDashboardView: View {
+    var viewModel: LoanOfficerViewModel
+    var officer: BankEmployee { viewModel.officer }
+
+    var overdueAlerts: [(LOLoanApplication, LOEMIRecord)] {
+        viewModel.overdueAlerts
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 24) {
+
+                    // Greeting
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(greetingText)
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                        Text(officer.firstName)
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, -12)
+
+                    pipelineSection
+                    analyticsOverviewSection
+                    recentActivitySection
+
+                    Spacer(minLength: 40)
+                }
+                .padding()
+            }
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("Dashboard")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .withTopBarActions()
+        }
+    }
+}
+
+// MARK: - Greeting
+
+extension LoanOfficerDashboardView {
+    var greetingText: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        if hour < 12 { return "Good Morning" }
+        else if hour < 17 { return "Good Afternoon" }
+        else { return "Good Evening" }
+    }
+}
+
+// MARK: - Pipeline (Daily Progress Card)
+
+extension LoanOfficerDashboardView {
+
+    var dailyCompletedCount: Int {
+        viewModel.applications.filter {
+            $0.stage == .approved || $0.stage == .sanctioned || $0.stage == .disbursed
+        }.count
+    }
+
+    var pipelineSection: some View {
+        HStack(spacing: 24) {
+
+            // LEFT: Circular progress ring
+            let done       = dailyCompletedCount
+            let total      = viewModel.applications.count
+            let percent    = Double(done) / Double(max(total, 1))
+            let percentInt = Int(percent * 100)
+
+            VStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.white.opacity(0.12), lineWidth: 8)
+                        .frame(width: 80, height: 80)
+
+                    Circle()
+                        .trim(from: 0.0, to: CGFloat(percent))
+                        .stroke(
+                            LinearGradient(
+                                colors: [.white, .white.opacity(0.85)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            style: StrokeStyle(lineWidth: 8, lineCap: .round)
+                        )
+                        .frame(width: 80, height: 80)
+                        .rotationEffect(Angle(degrees: -90))
+
+                    VStack(spacing: 1) {
+                        Text("\(percentInt)%")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundColor(.white)
+                        Text("Processed")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(.white.opacity(0.8))
+                    }
+                }
+                Text("Tasks")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.white.opacity(0.9))
+            }
+            .frame(width: 90)
+
+            // Divider
+            RoundedRectangle(cornerRadius: 1)
+                .fill(Color.white.opacity(0.15))
+                .frame(width: 1.5, height: 90)
+
+            // RIGHT: Pipeline rows
+            VStack(alignment: .leading, spacing: 14) {
+                let kycPending = viewModel.applications.filter { $0.stage == .kycPending }.count
+                let riskReview = viewModel.applications.filter { $0.stage == .riskReview }.count
+
+                Text("Today's Pipeline")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.white)
+                    .padding(.bottom, 2)
+
+                VStack(spacing: 10) {
+                    metricRow(icon: "briefcase.fill",          value: "\(total)",      label: "Total Active")
+                    metricRow(icon: "doc.text.viewfinder",     value: "\(kycPending)", label: "KYC Pending")
+                    metricRow(icon: "exclamationmark.shield.fill", value: "\(riskReview)", label: "Risk Reviews")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 22)
+        .padding(.horizontal, 20)
+        .background(
+            ZStack {
+                AppTheme.Colors.primary
+                LinearGradient(
+                    colors: [Color.clear, Color.black.opacity(0.12)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                Circle()
+                    .fill(Color.white.opacity(0.08))
+                    .frame(width: 120, height: 120)
+                    .offset(x: 130, y: -50)
+                Circle()
+                    .fill(Color.white.opacity(0.06))
+                    .frame(width: 90, height: 90)
+                    .offset(x: -120, y: 55)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+        .shadow(color: AppTheme.Colors.primary.opacity(0.3), radius: 14, x: 0, y: 8)
+    }
+
+    func metricRow(icon: String, value: String, label: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(.white)
+                .frame(width: 24, height: 24)
+                .background(Color.white.opacity(0.15))
+                .clipShape(Circle())
+
+            Text(label)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(.white.opacity(0.85))
+
+            Spacer()
+
+            Text(value)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundColor(.white)
+        }
+    }
+}
+
+// MARK: - Performance Analytics Overview
+
+extension LoanOfficerDashboardView {
+
+    var analyticsOverviewSection: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SectionLabel(text: "Performance & Insights")
+
+            VStack(spacing: 16) {
+
+                // Monthly disbursement target card
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Monthly Disbursement Target")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(AppTheme.Colors.textSecondary)
+                            Text("₹8.4 Cr / ₹10.0 Cr Reached")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(AppTheme.Colors.textPrimary)
+                        }
+                        Spacer()
+                        Text("84%")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.primary)
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(AppTheme.Colors.primaryLight)
+                                .frame(height: 10)
+                            Capsule()
+                                .fill(LinearGradient(
+                                    colors: [AppTheme.Colors.primary, Color.indigoTwilight],
+                                    startPoint: .leading, endPoint: .trailing
+                                ))
+                                .frame(width: geo.size.width * 0.84, height: 10)
+                        }
+                    }
+                    .frame(height: 10)
+                }
+                .cardStyle()
+
+                // KPI grid
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                    statCard(icon: "checkmark.shield.fill", iconBg: AppTheme.Colors.successLight,
+                             iconColor: AppTheme.Colors.success,
+                             value: "92.5%", label: "KYC Approval Rate")
+
+                    statCard(icon: "hourglass.badge.plus", iconBg: .orange.opacity(0.12),
+                             iconColor: .orange,
+                             value: "2.4 Days", label: "Avg. Underwrite Time")
+                }
+
+                // Repayment health card
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Repayment & Portfolio Health")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text("98.2%")
+                                    .font(.system(size: 26, weight: .bold))
+                                    .foregroundColor(AppTheme.Colors.success)
+                                Image(systemName: "arrow.up.forward.circle.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(AppTheme.Colors.success)
+                            }
+                            Text("Collection Efficiency")
+                                .font(.system(size: 11))
+                                .foregroundColor(AppTheme.Colors.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Rectangle()
+                            .fill(Color.gray.opacity(0.15))
+                            .frame(width: 1, height: 40)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            miniProgressRow(label: "Overdue Recovery", value: "86.4%",
+                                            fraction: 0.864, color: AppTheme.Colors.primary)
+                            miniProgressRow(label: "NPL Ratio", value: "1.1%",
+                                            fraction: 0.11, color: AppTheme.Colors.danger)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .cardStyle()
+            }
+        }
+    }
+
+    func statCard(icon: String, iconBg: Color, iconColor: Color, value: String, label: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                ZStack {
+                    Circle()
+                        .fill(iconBg)
+                        .frame(width: 32, height: 32)
+                    Image(systemName: icon)
+                        .font(.system(size: 13))
+                        .foregroundColor(iconColor)
+                }
+                Spacer()
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(value)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(label)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+        }
+        .padding(14)
+        .background(AppTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+        .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 3)
+    }
+
+    func miniProgressRow(label: String, value: String, fraction: Double, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+                Spacer()
+                Text(value)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(AppTheme.Colors.primaryLight).frame(height: 4)
+                    Capsule().fill(color).frame(width: geo.size.width * fraction, height: 4)
+                }
+            }
+            .frame(height: 4)
+        }
+    }
+}
+
+// MARK: - Recent Activity
+
+extension LoanOfficerDashboardView {
+
+    var recentActivitySection: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SectionLabel(text: "Recent Activity")
+
+            VStack(spacing: 22) {
+                ActivityRow(title: "KYC Approved",
+                            subtitle: "Rahul Sharma — 2 mins ago",
+                            icon: "checkmark.circle.fill",
+                            color: AppTheme.Colors.success)
+                ActivityRow(title: "Risk Review Completed",
+                            subtitle: "Ananya Singh — 10 mins ago",
+                            icon: "chart.bar.fill",
+                            color: AppTheme.Colors.warning)
+                ActivityRow(title: "Documents Uploaded",
+                            subtitle: "Rohit Verma — 1 hour ago",
+                            icon: "doc.fill",
+                            color: AppTheme.Colors.primary)
+                ActivityRow(title: "EMI Payment Received",
+                            subtitle: "Meera Nair — 3 hours ago",
+                            icon: "indianrupeesign.circle.fill",
+                            color: AppTheme.Colors.success)
+                ActivityRow(title: "Application Submitted",
+                            subtitle: "Karan Patel — Yesterday",
+                            icon: "plus.circle.fill",
+                            color: AppTheme.Colors.primary)
+            }
+            .padding()
+            .background(AppTheme.Colors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+        }
+    }
+}
+
+#Preview {
+    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
+        userId: UUID(),
+        employeeCode: "LO-001",
+        firstName: "Neha",
+        lastName: "Sharma",
+        email: "neha.sharma@bank.com",
+        phoneNumber: "+91 98765 43210",
+        branchName: "Mumbai HQ",
+        branchId: "BR001",
+        region: "West",
+        role: .officer
+    ), dataStore: BankDataStore()))
+}

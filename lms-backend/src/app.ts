@@ -11,6 +11,7 @@ import { env } from './config/env';
 import routes from './routes';
 
 const app: Express = express();
+app.set('trust proxy', 1); // Trust first proxy (like Cloudflare) to get real client IP
 
 // Security Middlewares
 app.use(helmet());
@@ -20,6 +21,10 @@ app.use(
     credentials: true,
   })
 );
+
+// Body Parsing Middlewares
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // Logging Middleware
 app.use(
@@ -40,7 +45,7 @@ app.use(
 );
 
 // Rate Limiting
-app.use('/api', apiLimiter);
+// app.use('/api', apiLimiter);
 
 // Root Route
 app.get('/', (req: Request, res: Response) => {
