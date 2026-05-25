@@ -17,7 +17,15 @@ struct lmsApp: App {
     init() {
         let store = BorrowerDataStore()
         let userId = UUID()
-        let profile = store.createBorrowerProfile(userId: userId, firstName: "Arjun", lastName: "Mehta")
+        var profile = store.createBorrowerProfile(userId: userId, firstName: "Arjun", lastName: "Mehta")
+        profile.email = "arjun.mehta@email.com"
+        profile.phone = "+91 98765 43210"
+        profile.gender = "Male"
+        profile.dateOfBirth = Calendar.current.date(byAdding: .year, value: -28, to: Date())
+        profile.nationality = "Indian"
+        profile.educationQualification = "B.Tech"
+        try? store.updateBorrowerProfile(profile)
+        
         self._dataStore = State(wrappedValue: store)
         let vm = BorrowerViewModel(borrower: profile, dataStore: store)
         vm.session.isLoggedIn = false
@@ -69,11 +77,25 @@ struct lmsApp: App {
         // Mock Session Interceptor
         if TokenManager.shared.accessToken == "demo_access_token" {
             let userUUID = UUID()
-            let profile: BorrowerProfile
+            var profile: BorrowerProfile
             if let existing = dataStore.borrowers.first {
                 profile = existing
             } else {
                 profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: "Demo", lastName: "Borrower")
+            }
+            
+            // Connect with signup details if available
+            if let signUpEmail = AuthViewModel.MockSignUpData.email {
+                profile.firstName = AuthViewModel.MockSignUpData.firstName ?? profile.firstName
+                profile.lastName = AuthViewModel.MockSignUpData.lastName ?? profile.lastName
+                profile.email = signUpEmail
+                profile.phone = AuthViewModel.MockSignUpData.phone
+                profile.gender = AuthViewModel.MockSignUpData.gender
+                profile.dateOfBirth = AuthViewModel.MockSignUpData.dateOfBirth
+                profile.educationQualification = AuthViewModel.MockSignUpData.educationQualification
+                profile.nationality = AuthViewModel.MockSignUpData.nationality
+                
+                try? dataStore.updateBorrowerProfile(profile)
             }
             
             withAnimation(.easeInOut(duration: 0.4)) {

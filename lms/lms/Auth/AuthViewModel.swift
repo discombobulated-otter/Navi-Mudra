@@ -53,6 +53,18 @@ public final class AuthViewModel {
     public var resetPasswordSuccess: Bool = false
     public var shouldShowKYCAfterSignUp: Bool = false
     
+    // MARK: - Mock SignUp Cache for restoreSession mapping
+    public struct MockSignUpData {
+        public static var firstName: String? = nil
+        public static var lastName: String? = nil
+        public static var email: String? = nil
+        public static var phone: String? = nil
+        public static var dateOfBirth: Date? = nil
+        public static var gender: String? = nil
+        public static var educationQualification: String? = nil
+        public static var nationality: String? = nil
+    }
+    
     // MARK: - Flow Context Properties
     public var loggedInUser: UserResponse? = nil
     public var pendingEmail: String? = nil
@@ -136,6 +148,17 @@ public final class AuthViewModel {
         self.pendingNationality = nationality
         self.pendingPhone = phone
         self.pendingPasswordHash = password
+        
+        // Cache in MockSignUpData
+        MockSignUpData.firstName = firstName
+        MockSignUpData.lastName = lastName
+        MockSignUpData.email = email
+        MockSignUpData.phone = phone
+        MockSignUpData.dateOfBirth = dateOfBirth
+        MockSignUpData.gender = gender
+        MockSignUpData.educationQualification = educationQualification
+        MockSignUpData.nationality = nationality
+        
         shouldShowKYCAfterSignUp = false
         
         signUpSuccess = true
