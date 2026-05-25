@@ -95,6 +95,8 @@ public final class NetworkService {
             throw NetworkError.noData
         }
         
+        print(response)
+        
         if httpResponse.statusCode == 401 && requiresAuth {
             // Attempt to refresh token and retry
             do {
