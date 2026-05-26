@@ -47,6 +47,19 @@ struct KYCFormView: View {
     @State private var isPanUploaded:          Bool = false
     @State private var isSelfieUploaded:       Bool = false
     @State private var isSignatureUploaded:    Bool = false
+    
+    // OCR Verification states
+    @State private var isAadhaarFrontVerifying = false
+    @State private var isAadhaarBackVerifying = false
+    @State private var isPanVerifying = false
+    
+    @State private var aadhaarFrontOCRError: String? = nil
+    @State private var aadhaarBackOCRError: String? = nil
+    @State private var panOCRError: String? = nil
+    
+    // Alert state for OCR rejections
+    @State private var showOCRAlert: Bool = false
+    @State private var ocrAlertMessage: String = ""
 
     // Submission state
     @State private var isSubmitting:     Bool    = false
@@ -229,6 +242,9 @@ struct KYCFormView: View {
                             title:          "Aadhaar Card (Front)",
                             isUploaded:     $isAadhaarFrontUploaded,
                             pickerItem:     $aadhaarFrontItem,
+                            isVerifying:    $isAadhaarFrontVerifying,
+                            ocrError:       $aadhaarFrontOCRError,
+                            documentType:   .aadhaarFront,
                             needsReupload:  aadhaarNeedsReupload,
                             rejectionNotes: aadhaarRejectionNotes
                         )
@@ -236,6 +252,9 @@ struct KYCFormView: View {
                             title:         "Aadhaar Card (Back)",
                             isUploaded:    $isAadhaarBackUploaded,
                             pickerItem:    $aadhaarBackItem,
+                            isVerifying:   $isAadhaarBackVerifying,
+                            ocrError:      $aadhaarBackOCRError,
+                            documentType:  .aadhaarBack,
                             needsReupload: aadhaarNeedsReupload
                         )
                     }
@@ -246,6 +265,9 @@ struct KYCFormView: View {
                             title:          "PAN Card",
                             isUploaded:     $isPanUploaded,
                             pickerItem:     $panItem,
+                            isVerifying:    $isPanVerifying,
+                            ocrError:       $panOCRError,
+                            documentType:   .panCard,
                             needsReupload:  panNeedsReupload,
                             rejectionNotes: panRejectionNotes
                         )
@@ -300,7 +322,12 @@ struct KYCFormView: View {
                         .disabled(!isFormValid || isSubmitting)
                     }
                 }
-                .navigationTitle("KYC Verification")
+                .alert("Document Rejected", isPresented: $showOCRAlert) {
+                    Button("OK", role: .cancel) { }
+                } message: {
+                    Text(ocrAlertMessage)
+                }
+                .navigationTitle("Complete KYC")
                 .navigationBarTitleDisplayMode(.inline)
                 .scrollContentBackground(.hidden)
                 .background(AppTheme.Colors.background.ignoresSafeArea())
@@ -427,6 +454,9 @@ struct KYCFormView: View {
         title:          String,
         isUploaded:     Binding<Bool>,
         pickerItem:     Binding<PhotosPickerItem?>,
+        isVerifying:    Binding<Bool>? = nil,
+        ocrError:       Binding<String?>? = nil,
+        documentType:   DocumentType? = nil,
         needsReupload:  Bool    = false,
         rejectionNotes: String? = nil
     ) -> some View {
@@ -444,15 +474,21 @@ struct KYCFormView: View {
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Spacer()
 
-                        if isUploaded.wrappedValue {
+                        if isVerifying?.wrappedValue == true {
+                            HStack(spacing: 6) {
+                                Text("Verifying...")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(AppTheme.Colors.primary)
+                                ProgressView()
+                                    .scaleEffect(0.6)
+                                    .tint(AppTheme.Colors.primary)
+                            }
+                        } else if isUploaded.wrappedValue {
                             // Uploaded state
                             HStack(spacing: 4) {
-                                Text("Uploaded")
-                                    .font(.system(size: 13))
+                                Text("Verified ✓")
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(AppTheme.Colors.success)
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(AppTheme.Colors.success)
-                                    .font(.system(size: 15))
                             }
                         } else if needsReupload {
                             // Re-upload required
@@ -478,16 +514,59 @@ struct KYCFormView: View {
                     }
                     .contentShape(Rectangle())
                 }
+                .disabled(isVerifying?.wrappedValue == true)
                 .onChange(of: pickerItem.wrappedValue) { _, item in
-                    if item != nil { isUploaded.wrappedValue = true }
+                    guard let item = item else {
+                        isUploaded.wrappedValue = false
+                        ocrError?.wrappedValue = nil
+                        return
+                    }
+                    
+                    if let docType = documentType {
+                        // OCR Flow
+                        ocrError?.wrappedValue = nil
+                        isVerifying?.wrappedValue = true
+                        isUploaded.wrappedValue = false
+                        
+                        Task {
+                            if let data = try? await item.loadTransferable(type: Data.self),
+                               let image = UIImage(data: data) {
+                                let result = await DocumentOCRVerifier.shared.verifyDocument(image, type: docType)
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    switch result {
+                                    case .valid:
+                                        isUploaded.wrappedValue = true
+                                    case .invalid(let reason):
+                                        ocrError?.wrappedValue = reason
+                                        ocrAlertMessage = reason
+                                        showOCRAlert = true
+                                        pickerItem.wrappedValue = nil // Clear invalid item
+                                    }
+                                }
+                            } else {
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    ocrError?.wrappedValue = "Failed to load image."
+                                    ocrAlertMessage = "Failed to load image."
+                                    showOCRAlert = true
+                                    pickerItem.wrappedValue = nil
+                                }
+                            }
+                        }
+                    } else {
+                        // Immediate upload (e.g. signature)
+                        isUploaded.wrappedValue = true
+                    }
                 }
 
-                // ── Right: ✕ clear button — only shown when something is uploaded
-                if isUploaded.wrappedValue || needsReupload && pickerItem.wrappedValue != nil {
+                // ── Right: ✕ clear button — only shown when something is uploaded or error occurs
+                if isUploaded.wrappedValue || (needsReupload && pickerItem.wrappedValue != nil) || ocrError?.wrappedValue != nil {
                     Button {
                         // Clear selection and reset uploaded flag
                         pickerItem.wrappedValue  = nil
                         isUploaded.wrappedValue  = false
+                        ocrError?.wrappedValue = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 18))
@@ -497,9 +576,21 @@ struct KYCFormView: View {
                     .padding(.leading, 10)
                 }
             }
+            
+            // ── OCR Error message
+            if let errorMsg = ocrError?.wrappedValue {
+                Text(errorMsg)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(AppTheme.Colors.danger)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.Colors.danger.opacity(0.08))
+                    .cornerRadius(4)
+                    .padding(.top, 2)
+            }
 
             // ── Rejection note (shown only when re-upload is required)
-            if needsReupload, let notes = rejectionNotes {
+            if needsReupload, let notes = rejectionNotes, ocrError?.wrappedValue == nil {
                 Text("Note: \(notes)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(AppTheme.Colors.danger)
