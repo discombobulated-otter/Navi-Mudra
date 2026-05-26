@@ -314,19 +314,20 @@ public class ManagerViewModel {
                 requestedDate: app.submittedDate,
                 riskLevel: riskLabel,
                 isEscalated: isEscalated,
-                isHighRisk: isHighRisk
+                isHighRisk: isHighRisk,
+                isRejected: officerReview?.status == .rejected
             )
         }
     }
     
-    // Only the escalated items (officer explicitly sent to manager for decision)
-    public var escalatedApprovalItems: [PendingApprovalItem] {
-        pendingApprovalItems.filter { $0.isEscalated }
+    // Only the approved items (officer explicitly approved/recommended)
+    public var approvedApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isRecommended }
     }
     
-    // Only the high-risk items (risk level is High or Very High)
-    public var highRiskApprovalItems: [PendingApprovalItem] {
-        pendingApprovalItems.filter { $0.isHighRisk }
+    // Only the rejected items (officer explicitly rejected)
+    public var rejectedApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isRejected }
     }
     
     // MARK: - Loan Detail Builder
@@ -633,6 +634,7 @@ public struct PendingApprovalItem: Identifiable {
     public let riskLevel: String      // "Low", "Medium", "High", "Very High"
     public let isEscalated: Bool      // Officer explicitly escalated to manager
     public let isHighRisk: Bool       // Risk is High or Very High
+    public let isRejected: Bool       // Officer explicitly rejected
 }
 
 // MARK: - Loan Detail Item
