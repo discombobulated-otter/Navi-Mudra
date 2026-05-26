@@ -55,7 +55,6 @@ struct PendingApprovalsView: View {
                             )) {
                                 ApprovalCardView(
                                     item: item,
-                                    showActions: selectedFilter == .all,
                                     onApprove: {
                                         viewModel.processApplication(id: item.id)
                                     },
@@ -72,7 +71,6 @@ struct PendingApprovalsView: View {
                             // Fallback if data is somehow missing
                             ApprovalCardView(
                                 item: item,
-                                showActions: selectedFilter == .all,
                                 onApprove: {}, onReject: {}, onSendBack: {}
                             )
                         }
@@ -123,11 +121,9 @@ struct PendingApprovalsView: View {
     
     private var statusBar: some View {
         HStack {
-            if selectedFilter == .all {
-                Text("\(filteredItems.count) awaiting your decision")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            Text("\(filteredItems.count) awaiting your decision")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             
             Spacer()
             
@@ -181,10 +177,10 @@ struct PendingApprovalsView: View {
         switch selectedFilter {
         case .all:
             baseItems = viewModel.pendingApprovalItems
-        case .approved:
-            baseItems = viewModel.approvedApprovalItems
-        case .rejected:
-            baseItems = viewModel.rejectedApprovalItems
+        case .escalated:
+            baseItems = viewModel.escalatedApprovalItems
+        case .highRisk:
+            baseItems = viewModel.highRiskApprovalItems
         }
         
         if searchText.isEmpty {
@@ -203,8 +199,8 @@ struct PendingApprovalsView: View {
     private var filterTabs: some View {
         HStack(spacing: 8) {
             filterTabButton(title: "All", filter: .all, count: viewModel.pendingApprovalItems.count)
-            filterTabButton(title: "Approved", filter: .approved, count: viewModel.approvedApprovalItems.count)
-            filterTabButton(title: "Rejected", filter: .rejected, count: viewModel.rejectedApprovalItems.count)
+            filterTabButton(title: "Escalated", filter: .escalated, count: viewModel.escalatedApprovalItems.count)
+            filterTabButton(title: "High Risk", filter: .highRisk, count: viewModel.highRiskApprovalItems.count)
         }
         .padding(4)
         .background(Color(uiColor: .systemGray6))
@@ -278,8 +274,8 @@ struct PendingApprovalsView: View {
 
 enum ApprovalFilter {
     case all        // Show all pending approvals
-    case approved   // Show only recommended/approved by officer
-    case rejected   // Show only rejected by officer
+    case escalated  // Show only escalated by officer
+    case highRisk   // Show only high/very-high risk
 }
 
 // MARK: - Sort Options

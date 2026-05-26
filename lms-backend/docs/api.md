@@ -29,8 +29,13 @@ Authorization: Bearer <access_token>
     "email": "user@example.com",
     "password": "PlainTextPassword",
     "firstName": "John",
+    "middleName": "M",
     "lastName": "Doe",
-    "name": "Optional Full Name"
+    "dateOfBirth": "1990-01-01T00:00:00.000Z",
+    "gender": "Male",
+    "educationQualification": "B.Tech",
+    "nationality": "Indian",
+    "phone": "9876543210"
   }
   ```
 - **Description**: Creates a pending user, generates a 6‑digit OTP, stores it in Redis (with DB fallback) and emails it. In non‑production the OTP is returned for testing.

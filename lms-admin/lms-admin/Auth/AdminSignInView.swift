@@ -30,10 +30,16 @@ struct AdminSignInView: View {
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 40)
                         
-                        Text("LMS Manager Login")
+                        Text("LMS Admin Portal")
                             .font(.title)
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
+                        
+                        Text("Sign in with your credentials to access the console")
+                            .font(.subheadline)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 16)
                     }
                     
                     // Form Fields

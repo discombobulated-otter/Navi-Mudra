@@ -13,6 +13,9 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var firstName: String
     public var lastName: String
 
+    public var email: String?
+    public var phone: String?
+
     public var gender: String?
     public var dateOfBirth: Date?
 
