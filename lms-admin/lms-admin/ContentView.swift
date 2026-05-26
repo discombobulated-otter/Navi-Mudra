@@ -130,7 +130,7 @@ struct ContentView: View {
         let token = TokenManager.shared.accessToken
         TokenManager.shared.clearTokens()
         
-        if let token = token {
+        if let token = token, !token.hasPrefix("dummy-") {
             Task {
                 do {
                     let _: NetworkService.EmptyData = try await NetworkService.shared.request(

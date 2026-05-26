@@ -19,15 +19,16 @@ struct OfficerLoansView: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     ForEach(officerLoans) { loan in
                         if let detailItem = viewModel.buildLoanDetail(for: loan.id) {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
-                                onApprove: { viewModel.processApplication(id: loan.id, newStatus: "approved") },
-                                onReject: { viewModel.processApplication(id: loan.id, newStatus: "rejected") },
-                                onSendBack: { viewModel.processApplication(id: loan.id, newStatus: "under_review") }
+                                onApprove: { viewModel.processApplication(id: loan.id) },
+                                onReject: { viewModel.processApplication(id: loan.id) },
+                                onSendBack: { viewModel.processApplication(id: loan.id) }
                             )) {
                                 loanRow(for: loan)
                             }
@@ -39,7 +40,7 @@ struct OfficerLoansView: View {
                 .listStyle(.insetGrouped)
             }
         }
-        .navigationTitle("\(officer.firstName)'s Loans")
+        .navigationTitle(officer.fullName)
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(uiColor: .systemGroupedBackground))
     }

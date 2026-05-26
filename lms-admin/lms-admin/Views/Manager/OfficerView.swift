@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Officer View
 // Displays a list of all officers reporting to the current manager.
-// Shows team analytics and a compact list of officers.
+// Shows officer details and performance metrics using native iOS elements.
 
 struct OfficerView: View {
     @Environment(\.dismiss) private var dismiss
@@ -12,187 +12,212 @@ struct OfficerView: View {
     
     var isPresentedAsTab: Bool = false
     
+    @State private var showingAddSheet = false
+    @State private var newFirstName = ""
+    @State private var newLastName = ""
+    @State private var newEmail = ""
+    @State private var newPhone = ""
+    @State private var newBranch = "Mumbai Central"
+    
+    // Derived Analytics
+    private var totalAppsCount: Int {
+        viewModel.officersUnderManager.reduce(0) { sum, officer in
+            sum + viewModel.applications(forOfficer: officer.id).count
+        }
+    }
+    
+    private var totalPipelineVolume: Double {
+        viewModel.officersUnderManager.reduce(0) { sum, officer in
+            sum + viewModel.applications(forOfficer: officer.id).reduce(0) { $0 + $1.requestedAmount }
+        }
+    }
+    
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 24) {
-                    
-                    // MARK: - Team Analytics Overview
-                    teamAnalyticsHeader
-                    
-                    // MARK: - Officers List
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Team Members")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
-                            .padding(.horizontal, 4)
-                        
-                        LazyVStack(spacing: 12) {
-                            ForEach(viewModel.officersUnderManager) { officer in
-                                NavigationLink(destination: OfficerLoansView(viewModel: viewModel, officer: officer)) {
-                                    officerRow(for: officer)
-                                }
-                                .buttonStyle(.plain)
-                            }
+        List {
+            // MARK: - Team Analytics Section
+            Section {
+                // Side-by-side cards (Active Officers & Total Apps)
+                HStack(spacing: 16) {
+                    // Active Officers
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "person.2.fill")
+                                .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            Text("Active Officers")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        Text("\(viewModel.officerCount)")
+                            .font(.title2)
+                            .fontWeight(.bold)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    
+                    Divider()
+                    
+                    // Total Apps
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "doc.fill")
+                                .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35))
+                            Text("Total Apps")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("\(totalAppsCount)")
+                            .font(.title2)
+                            .fontWeight(.bold)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                
+                // Full-width card (Total Pipeline Volume)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Total Pipeline Volume")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text(ManagerViewModel.formatIndianAmount(totalPipelineVolume))
+                            .font(.title2)
+                            .fontWeight(.bold)
+                        Spacer()
+                        Image(systemName: "chart.bar.fill")
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.6))
+                            .font(.title2)
                     }
                 }
-                .padding(18)
-            }
-        }
-        .background(
-            Color(red: 0.95, green: 0.93, blue: 0.99)
-                .ignoresSafeArea()
-        )
-        .navigationTitle("Officers")
-        .navigationBarTitleDisplayMode(.large)
-    }
-    
-    // MARK: - Team Analytics Header
-    
-    private var teamAnalyticsHeader: some View {
-        let officers = viewModel.officersUnderManager
-        let allApps = officers.flatMap { viewModel.applications(forOfficer: $0.id) }
-        let totalVolume = allApps.reduce(0) { $0 + $1.requestedAmount }
-        
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("Team Analytics")
-                .font(.headline)
-                .foregroundStyle(.primary)
-            
-            HStack(spacing: 12) {
-                // Total Officers Metric
-                metricCard(
-                    title: "Active Officers",
-                    value: "\(officers.count)",
-                    icon: "person.2.fill",
-                    color: Color(red: 0.48, green: 0.18, blue: 0.95)
-                )
-                
-                // Total Apps Metric
-                metricCard(
-                    title: "Total Apps",
-                    value: "\(allApps.count)",
-                    icon: "doc.on.doc.fill",
-                    color: Color(red: 0.18, green: 0.75, blue: 0.35)
-                )
-            }
-            
-            // Total Volume Metric
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Total Pipeline Volume")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    
-                    Text(ManagerViewModel.formatIndianAmount(totalVolume))
-                        .font(.title2)
-                        .fontWeight(.bold)
-                        .foregroundStyle(.primary)
-                }
-                Spacer()
-                Image(systemName: "chart.bar.fill")
-                    .font(.title)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.5))
-            }
-            .padding(16)
-            .background(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color(uiColor: .systemBackground))
-                    .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-            )
-        }
-    }
-    
-    // MARK: - Officer Row
-    
-    private func officerRow(for officer: BankEmployee) -> some View {
-        let appsForOfficer = viewModel.applications(forOfficer: officer.id)
-        let appsCount = appsForOfficer.count
-        let totalVolume = appsForOfficer.reduce(0) { $0 + $1.requestedAmount }
-        
-        return HStack(spacing: 16) {
-            // Avatar
-            ZStack {
-                Circle()
-                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.15))
-                    .frame(width: 48, height: 48)
-                
-                Text(initials(for: officer.fullName))
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-            }
-            
-            // Info
-            VStack(alignment: .leading, spacing: 4) {
-                Text(officer.fullName)
+                .padding(.top, 8) // Slight padding to separate from the top HStack
+            } header: {
+                Text("Team Analytics")
                     .font(.headline)
                     .foregroundStyle(.primary)
-                
-                HStack(spacing: 8) {
-                    Text("\(appsCount) Apps")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.1))
-                        .foregroundStyle(.blue)
-                        .cornerRadius(4)
-                    
-                    Text(ManagerViewModel.formatIndianAmount(totalVolume))
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.green.opacity(0.1))
-                        .foregroundStyle(.green)
-                        .cornerRadius(4)
-                }
+                    .textCase(nil)
             }
             
-            Spacer()
-            
-            Image(systemName: "chevron.right")
-                .font(.footnote)
-                .foregroundStyle(.tertiary)
+            // MARK: - Team Members Section
+            Section {
+                ForEach(viewModel.officersUnderManager) { officer in
+                    let apps = viewModel.applications(forOfficer: officer.id)
+                    let officerAppsCount = apps.count
+                    let officerVolume = apps.reduce(0) { $0 + $1.requestedAmount }
+                    
+                    NavigationLink(destination: OfficerLoansView(viewModel: viewModel, officer: officer)) {
+                        HStack(spacing: 16) {
+                            // Avatar
+                            ZStack {
+                                Circle()
+                                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.15))
+                                    .frame(width: 44, height: 44)
+                                Text(initials(for: officer.fullName))
+                                    .font(.headline)
+                                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            }
+                            
+                            // Name & Badges
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(officer.fullName)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                
+                                HStack(spacing: 8) {
+                                    Text("\(officerAppsCount) Apps")
+                                        .font(.caption2)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(Color(red: 0.2, green: 0.6, blue: 1.0))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(Color(red: 0.2, green: 0.6, blue: 1.0).opacity(0.1))
+                                        .cornerRadius(4)
+                                    
+                                    Text(ManagerViewModel.formatIndianAmount(officerVolume))
+                                        .font(.caption2)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                        .background(Color(red: 0.18, green: 0.75, blue: 0.35).opacity(0.1))
+                                        .cornerRadius(4)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+            } header: {
+                Text("Team Members")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .textCase(nil)
+            }
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.03), radius: 5, y: 1)
-        )
+        .listStyle(.insetGrouped)
+        .navigationTitle("Officers")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: { showingAddSheet = true }) {
+                    Image(systemName: "person.badge.plus")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $showingAddSheet) {
+            NavigationStack {
+                Form {
+                    Section("Personal Info") {
+                        TextField("First Name", text: $newFirstName)
+                        TextField("Last Name", text: $newLastName)
+                    }
+                    Section("Contact Info") {
+                        TextField("Email Address", text: $newEmail)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                        TextField("Phone Number", text: $newPhone)
+                            .keyboardType(.phonePad)
+                    }
+                    Section("Branch Info") {
+                        TextField("Branch Name", text: $newBranch)
+                    }
+                }
+                .navigationTitle("Add Officer")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(action: {
+                            showingAddSheet = false
+                        }) {
+                            Image(systemName: "xmark")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(action: {
+                            viewModel.addOfficer(
+                                firstName: newFirstName,
+                                lastName: newLastName,
+                                email: newEmail,
+                                phone: newPhone,
+                                branch: newBranch
+                            )
+                            // Reset state
+                            newFirstName = ""
+                            newLastName = ""
+                            newEmail = ""
+                            newPhone = ""
+                            showingAddSheet = false
+                        }) {
+                            Image(systemName: "checkmark")
+                                .fontWeight(.bold)
+                        }
+                        .disabled(newFirstName.isEmpty || newLastName.isEmpty || newEmail.isEmpty)
+                    }
+                }
+            }
+        }
     }
     
     // MARK: - Helpers
-    
-    private func metricCard(title: String, value: String, icon: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.caption)
-                    .foregroundStyle(color)
-                
-                Text(title)
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
-            }
-            
-            Text(value)
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(.primary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-        )
-    }
     
     private func initials(for name: String) -> String {
         let components = name.split(separator: " ")

@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 // MARK: - Manager Home Screen
 // The main dashboard screen for the Branch Manager.
@@ -13,6 +14,16 @@ struct ManagerHomeScreen: View {
     @State private var showingNotifications = false
     @State private var showingProfile = false
 
+    // Mock data for Weekly Disbursals
+    private let weeklyDisbursals: [(day: String, loans: Int)] = [
+        ("Mon", 12),
+        ("Tue", 15),
+        ("Wed", 8),
+        ("Thu", 18),
+        ("Fri", 14),
+        ("Sat", 5),
+        ("Sun", 2)
+    ]
     
     var body: some View {
         NavigationStack {
@@ -52,13 +63,62 @@ struct ManagerHomeScreen: View {
                         )
                     ])
                     
-                    // MARK: - Overdue Alert Banner
-                    // Only shown when there are overdue loans
-                    if viewModel.hasOverdueLoans {
-                        NavigationLink(destination: OverdueLoansView()) {
-                            AlertBanner(overdueCount: viewModel.overdueLoansCount)
+
+                    
+//                    // MARK: - Quick Actions Section
+//                    VStack(alignment: .leading, spacing: 12) {
+//                        Text("Quick Actions")
+//                            .font(.headline)
+//                            .foregroundStyle(.primary)
+//                        
+//                        ActionGridView(viewModel: viewModel)
+//                    }
+//                    .padding(.top, 8)
+                    
+                    // MARK: - Weekly Disbursals Chart
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Weekly Disbursals")
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        
+                        Chart {
+                            let gradient = LinearGradient(
+                                colors: [Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.4), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            
+                            ForEach(weeklyDisbursals, id: \.day) { item in
+                                AreaMark(
+                                    x: .value("Day", item.day),
+                                    y: .value("Loans", item.loans)
+                                )
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(gradient)
+                                
+                                LineMark(
+                                    x: .value("Day", item.day),
+                                    y: .value("Loans", item.loans)
+                                )
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                                .lineStyle(StrokeStyle(lineWidth: 3))
+                                
+                                PointMark(
+                                    x: .value("Day", item.day),
+                                    y: .value("Loans", item.loans)
+                                )
+                                .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                                .symbolSize(50)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .frame(height: 180)
+                        .padding()
+                        .background(
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(Color(uiColor: .systemBackground))
+                                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
+                        )
                     }
                     
                     // MARK: - Configuration Card
@@ -109,6 +169,8 @@ struct ManagerHomeScreen: View {
                 Color(red: 0.95, green: 0.93, blue: 0.99)
                     .ignoresSafeArea()
             )
+            .navigationTitle("Dashboard")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Notification bell with badge
@@ -118,7 +180,7 @@ struct ManagerHomeScreen: View {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "bell.fill")
                                 .font(.body)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.black)
                             
                             if viewModel.unreadNotificationCount > 0 {
                                 Circle()
@@ -130,17 +192,15 @@ struct ManagerHomeScreen: View {
                     }
                     
                     // Profile avatar circle
-                    Button(action: {
-                        showingProfile = true
-                    }) {
+                    NavigationLink(destination: profileSheetView) {
                         ZStack {
                             Circle()
-                                .stroke(.primary, lineWidth: 1.5)
+                                .stroke(.black, lineWidth: 1.5)
                                 .frame(width: 32, height: 32)
                             
                             Image(systemName: "person.fill")
                                 .font(.caption)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(.black)
                         }
                     }
                 }
@@ -177,9 +237,6 @@ struct ManagerHomeScreen: View {
                 }
                 .presentationDetents([.medium, .large])
             }
-            .sheet(isPresented: $showingProfile) {
-                profileSheetView
-            }
         }
     }
     
@@ -212,61 +269,58 @@ struct ManagerHomeScreen: View {
 
     // Profile Sheet View
     private var profileSheetView: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .fill(Color(red: 0.48, green: 0.18, blue: 0.95))
-                                .frame(width: 60, height: 60)
-                            
-                            Text(viewModel.managerName.prefix(1))
-                                .font(.title)
-                                .fontWeight(.bold)
-                                .foregroundStyle(.white)
-                        }
+        List {
+            Section {
+                HStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .frame(width: 60, height: 60)
                         
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(viewModel.managerName)
-                                .font(.headline)
-                            Text("Branch Manager")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text(viewModel.managerName.prefix(1))
+                            .font(.title)
+                            .fontWeight(.bold)
+                            .foregroundStyle(.white)
                     }
-                    .padding(.vertical, 8)
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(viewModel.managerName)
+                            .font(.headline)
+                        Text("Branch Manager")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                
-                Section("Contact Information") {
-                    profileDetailRow(icon: "envelope.fill", label: "Email", value: viewModel.manager.email)
-                    profileDetailRow(icon: "phone.fill", label: "Phone", value: viewModel.manager.phoneNumber)
-                }
-                
-                Section("Branch Details") {
-                    profileDetailRow(icon: "building.2.fill", label: "Branch", value: viewModel.manager.branchName)
-                    profileDetailRow(icon: "mappin.and.ellipse", label: "Region", value: viewModel.manager.region)
-                    profileDetailRow(icon: "number.circle.fill", label: "Employee Code", value: viewModel.manager.employeeCode)
-                }
-                
-                Section {
-                    Button(action: {
-                        showingProfile = false
-                        // Logout logic would go here
-                    }) {
-                        HStack {
-                            Spacer()
-                            Text("Log Out")
-                                .foregroundStyle(.red)
-                                .fontWeight(.medium)
-                            Spacer()
-                        }
+                .padding(.vertical, 8)
+            }
+            
+            Section("Contact Information") {
+                profileDetailRow(icon: "envelope.fill", label: "Email", value: viewModel.manager.email)
+                profileDetailRow(icon: "phone.fill", label: "Phone", value: viewModel.manager.phoneNumber)
+            }
+            
+            Section("Branch Details") {
+                profileDetailRow(icon: "building.2.fill", label: "Branch", value: viewModel.manager.branchName)
+                profileDetailRow(icon: "mappin.and.ellipse", label: "Region", value: viewModel.manager.region)
+                profileDetailRow(icon: "number.circle.fill", label: "Employee Code", value: viewModel.manager.employeeCode)
+            }
+            
+            Section {
+                Button(action: {
+                    viewModel.performLogout()
+                }) {
+                    HStack {
+                        Spacer()
+                        Text("Log Out")
+                            .foregroundStyle(.red)
+                            .fontWeight(.medium)
+                        Spacer()
                     }
                 }
             }
-            .navigationTitle("Profile")
-            .navigationBarTitleDisplayMode(.inline)
         }
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.inline)
     }
     
     private func profileDetailRow(icon: String, label: String, value: String) -> some View {

@@ -10,12 +10,16 @@ struct ApprovalCardView: View {
     // The approval item data to display
     let item: PendingApprovalItem
     
+    // Whether to show the action buttons
     var showActions: Bool = true
     
     // Action callbacks — connected by the parent view
     var onApprove: () -> Void = {}
     var onReject: () -> Void = {}
     var onSendBack: () -> Void = {}
+    
+    @State private var showingApproveAlert = false
+    @State private var showingRejectAlert = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -50,7 +54,8 @@ struct ApprovalCardView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 16)
             } else {
-                Color.clear.frame(height: 4)
+                Spacer()
+                    .frame(height: 16)
             }
         }
         .background(
@@ -132,7 +137,7 @@ struct ApprovalCardView: View {
         HStack(spacing: 14) {
             
             // Reject button — outlined in purple
-            Button(action: onReject) {
+            Button(action: { showingRejectAlert = true }) {
                 Text("Reject")
                     .font(.subheadline)
                     .fontWeight(.semibold)
@@ -144,9 +149,15 @@ struct ApprovalCardView: View {
                             .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
                     )
             }
+            .alert("Reject Application", isPresented: $showingRejectAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Reject", role: .destructive) { onReject() }
+            } message: {
+                Text("Are you sure you want to reject this application? This action cannot be undone.")
+            }
             
             // Approve button — filled purple
-            Button(action: onApprove) {
+            Button(action: { showingApproveAlert = true }) {
                 Text("Approve")
                     .font(.subheadline)
                     .fontWeight(.semibold)
@@ -157,6 +168,12 @@ struct ApprovalCardView: View {
                         RoundedRectangle(cornerRadius: 25)
                             .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
                     )
+            }
+            .alert("Approve Application", isPresented: $showingApproveAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Approve") { onApprove() }
+            } message: {
+                Text("Are you sure you want to approve this application?")
             }
         }
     }
@@ -201,7 +218,8 @@ struct ApprovalCardView: View {
         requestedDate: Date(),
         riskLevel: "Medium",
         isEscalated: false,
-        isHighRisk: false
+        isHighRisk: false,
+        isRejected: false
     ))
     .padding()
     .background(Color(red: 0.95, green: 0.93, blue: 0.99))

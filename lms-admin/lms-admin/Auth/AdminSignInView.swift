@@ -30,23 +30,17 @@ struct AdminSignInView: View {
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 40)
                         
-                        Text("LMS Admin Portal")
+                        Text("LMS Manager Login")
                             .font(.title)
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
-                        
-                        Text("Sign in with your admin credentials to access the console")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
                     }
                     
                     // Form Fields
                     VStack(spacing: 20) {
                         // Email Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Admin Email Address")
+                            Text("Email Address")
                                 .font(.caption)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(AppTheme.Colors.textSecondary)
@@ -55,7 +49,7 @@ struct AdminSignInView: View {
                                 Image(systemName: "envelope.fill")
                                     .foregroundStyle(focusedField == .email ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 
-                                TextField("admin@bank.com", text: $email)
+                                TextField("you@bank.com", text: $email)
                                     .textInputAutocapitalization(.never)
                                     .keyboardType(.emailAddress)
                                     .focused($focusedField, equals: .email)
@@ -147,6 +141,7 @@ struct AdminSignInView: View {
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
                     .disabled(viewModel.isLoading)
+                    Spacer(minLength: 32)
                 }
                 .padding()
             }

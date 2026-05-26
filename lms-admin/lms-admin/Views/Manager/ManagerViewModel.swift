@@ -213,87 +213,121 @@ public class ManagerViewModel {
     public var processedApplicationIds: Set<UUID> = []
     
     // Process an application (approve, reject, send back)
-    public func processApplication(id: UUID, newStatus: String) {
-        if let index = dataStore.applications.firstIndex(where: { $0.id == id }) {
-            dataStore.applications[index].status = newStatus
-        }
+    public func processApplication(id: UUID) {
+        processedApplicationIds.insert(id)
+    }
+    
+    // Simulate a new borrower submission to test the sync workflow
+    public func simulateBorrowerSubmission(for officerId: UUID) {
+        let appId = UUID()
+        let app = ApplicationSummary(
+            id: appId,
+            borrowerId: UUID(),
+            borrowerName: "New Borrower \(Int.random(in: 1000...9999))",
+            loanType: "personal",
+            requestedAmount: Double(Int.random(in: 10...50) * 100000),
+            status: "kyc_pending",
+            assignedOfficerId: officerId,
+            assignedManagerId: nil,
+            submittedDate: Date(),
+            lastUpdated: Date()
+        )
+        dataStore.applications.insert(app, at: 0)
+        
+        let assessment = RiskAssessment(
+            applicationId: appId,
+            borrowerId: app.borrowerId,
+            creditScore: 720,
+            existingLoans: 0,
+            monthlyIncome: 60000,
+            existingDebts: 10000
+        )
+        dataStore.riskAssessments.append(assessment)
     }
     
     // MARK: - Pending Approvals Data
-    
-    // Fetch approval items by status
-    public func approvalItems(for status: String) -> [PendingApprovalItem] {
-        let apps = dataStore.applications.filter {
-            $0.assignedManagerId == manager.id && $0.status == status
-        }
-        return apps.compactMap { mapToApprovalItem($0) }
-    }
+    // Builds a list of PendingApprovalItem by combining data from
+    // applications, officer reviews, risk assessments, and employees.
     
     // All applications that are waiting for this manager's decision
     public var pendingApprovalItems: [PendingApprovalItem] {
-        return approvalItems(for: "under_review")
-    }
-    
-    private func mapToApprovalItem(_ app: ApplicationSummary) -> PendingApprovalItem {
-        let officerReview = dataStore.officerReviews.first(where: { $0.applicationId == app.id })
-        let riskAssessment = dataStore.riskAssessments.first(where: { $0.applicationId == app.id })
-        
-        let officer = app.assignedOfficerId.flatMap { officerId in
-            dataStore.employees.first(where: { $0.id == officerId })
+        // Filter applications assigned to this manager with "under_review" status
+        let pendingApps = dataStore.applications.filter {
+            $0.assignedManagerId == manager.id && $0.status == "under_review" && !processedApplicationIds.contains($0.id)
         }
         
-        let initials = app.borrowerName
-            .split(separator: " ")
-            .prefix(2)
-            .compactMap { $0.first.map(String.init) }
-            .joined()
-        
-        let year = Calendar.current.component(.year, from: app.submittedDate)
-        let code = String(format: "%04d", abs(app.id.hashValue) % 10000)
-        let appCode = "LMS-\(year)-\(code)"
-        
-        let isEscalated = officerReview?.status == .sendToManager
-        
-        let risk = riskAssessment?.riskLevel ?? .medium
-        let isHighRisk = risk == .high || risk == .veryHigh
-        
-        let riskLabel: String = {
-            switch risk {
-            case .low:      return "Low"
-            case .medium:   return "Medium"
-            case .high:     return "High"
-            case .veryHigh: return "Very High"
+        return pendingApps.map { app in
+            // Find the officer review for this application (if any)
+            let officerReview = dataStore.officerReviews.first(where: { $0.applicationId == app.id })
+            
+            // Find the risk assessment for this application (if any)
+            let riskAssessment = dataStore.riskAssessments.first(where: { $0.applicationId == app.id })
+            
+            // Find the assigned officer's name
+            let officer = app.assignedOfficerId.flatMap { officerId in
+                dataStore.employees.first(where: { $0.id == officerId })
             }
-        }()
-        
-        let loanTypeDisplay = app.loanType
-            .replacingOccurrences(of: "_", with: " ")
-            .uppercased() + " LOAN"
-        
-        return PendingApprovalItem(
-            id: app.id,
-            borrowerName: app.borrowerName,
-            borrowerInitials: initials.uppercased(),
-            applicationCode: appCode,
-            loanType: loanTypeDisplay,
-            requestedAmount: app.requestedAmount,
-            officerName: officer?.fullName ?? "Unassigned",
-            isRecommended: officerReview?.status == .approved,
-            requestedDate: app.submittedDate,
-            riskLevel: riskLabel,
-            isEscalated: isEscalated,
-            isHighRisk: isHighRisk
-        )
+            
+            // Build initials from borrower name (e.g. "Sanjay Kumar" → "SK")
+            let initials = app.borrowerName
+                .split(separator: " ")
+                .prefix(2)
+                .compactMap { $0.first.map(String.init) }
+                .joined()
+            
+            // Generate application code like "LMS-2024-0841"
+            let year = Calendar.current.component(.year, from: app.submittedDate)
+            let code = String(format: "%04d", abs(app.id.hashValue) % 10000)
+            let appCode = "LMS-\(year)-\(code)"
+            
+            // Check if escalated (officer explicitly sent to manager)
+            let isEscalated = officerReview?.status == .sendToManager
+            
+            // Get risk level from assessment
+            let risk = riskAssessment?.riskLevel ?? .medium
+            let isHighRisk = risk == .high || risk == .veryHigh
+            
+            // Convert risk level to display text
+            let riskLabel: String = {
+                switch risk {
+                case .low:      return "Low"
+                case .medium:   return "Medium"
+                case .high:     return "High"
+                case .veryHigh: return "Very High"
+                }
+            }()
+            
+            // Format loan type for display (e.g. "home" → "HOME LOAN")
+            let loanTypeDisplay = app.loanType
+                .replacingOccurrences(of: "_", with: " ")
+                .uppercased() + " LOAN"
+            
+            return PendingApprovalItem(
+                id: app.id,
+                borrowerName: app.borrowerName,
+                borrowerInitials: initials.uppercased(),
+                applicationCode: appCode,
+                loanType: loanTypeDisplay,
+                requestedAmount: app.requestedAmount,
+                officerName: officer?.fullName ?? "Unassigned",
+                isRecommended: officerReview?.status == .approved,
+                requestedDate: app.submittedDate,
+                riskLevel: riskLabel,
+                isEscalated: isEscalated,
+                isHighRisk: isHighRisk,
+                isRejected: officerReview?.status == .rejected
+            )
+        }
     }
     
-    // Only the escalated items (officer explicitly sent to manager for decision)
-    public var escalatedApprovalItems: [PendingApprovalItem] {
-        pendingApprovalItems.filter { $0.isEscalated }
+    // Only the approved items (officer explicitly approved/recommended)
+    public var approvedApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isRecommended }
     }
     
-    // Only the high-risk items (risk level is High or Very High)
-    public var highRiskApprovalItems: [PendingApprovalItem] {
-        pendingApprovalItems.filter { $0.isHighRisk }
+    // Only the rejected items (officer explicitly rejected)
+    public var rejectedApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isRejected }
     }
     
     // MARK: - Loan Detail Builder
@@ -383,6 +417,12 @@ public class ManagerViewModel {
         // Add the manager to the data store
         try? dataStore.addEmployee(manager)
         
+        seedMockData(for: manager, in: dataStore)
+        
+        return ManagerViewModel(manager: manager, dataStore: dataStore)
+    }
+    
+    public static func seedMockData(for manager: BankEmployee, in dataStore: BankDataStore) {
         // Add officers under this manager
         var officer1 = BankEmployee(
             userId: UUID(),
@@ -391,9 +431,9 @@ public class ManagerViewModel {
             lastName: "Mehta",
             email: "rahul.m@bank.com",
             phoneNumber: "+91-9876543211",
-            branchName: "Mumbai Central",
-            branchId: "BR001",
-            region: "West",
+            branchName: manager.branchName,
+            branchId: manager.branchId,
+            region: manager.region,
             role: .officer
         )
         officer1.managerId = manager.id
@@ -406,9 +446,9 @@ public class ManagerViewModel {
             lastName: "Singh",
             email: "priya.s@bank.com",
             phoneNumber: "+91-9876543212",
-            branchName: "Mumbai Central",
-            branchId: "BR001",
-            region: "West",
+            branchName: manager.branchName,
+            branchId: manager.branchId,
+            region: manager.region,
             role: .officer
         )
         officer2.managerId = manager.id
@@ -416,8 +456,8 @@ public class ManagerViewModel {
         
         // Add sample portfolio analytics for the branch
         _ = dataStore.createPortfolioAnalytics(
-            branchId: "BR001",
-            region: "West",
+            branchId: manager.branchId,
+            region: manager.region,
             totalApplications: 200,
             approvedLoans: 142,
             rejectedLoans: 30,
@@ -427,7 +467,7 @@ public class ManagerViewModel {
         )
         
         // Update analytics with NPA and collection efficiency
-        if let index = dataStore.portfolioAnalytics.firstIndex(where: { $0.branchId == "BR001" }) {
+        if let index = dataStore.portfolioAnalytics.firstIndex(where: { $0.branchId == manager.branchId }) {
             dataStore.portfolioAnalytics[index].npaRatio = 2.4
             dataStore.portfolioAnalytics[index].collectionEfficiency = 94.3
             dataStore.portfolioAnalytics[index].averageProcessingDays = 5
@@ -459,6 +499,9 @@ public class ManagerViewModel {
         for (index, data) in sampleData.enumerated() {
             let (name, loanType, amount, officerId, recommended, risk, escalated) = data
             
+            // To test sync, let's make the first 5 applications pending for the loan officer.
+            let isPendingForOfficer = index < 5
+            
             // Create the application
             let appId = UUID()
             let submittedDate = Calendar.current.date(byAdding: .day, value: -(index + 1), to: Date()) ?? Date()
@@ -468,9 +511,9 @@ public class ManagerViewModel {
                 borrowerName: name,
                 loanType: loanType,
                 requestedAmount: amount,
-                status: "under_review",
+                status: isPendingForOfficer ? "kyc_pending" : "under_review",
                 assignedOfficerId: officerId,
-                assignedManagerId: manager.id,
+                assignedManagerId: isPendingForOfficer ? nil : manager.id,
                 submittedDate: submittedDate,
                 lastUpdated: Date()
             )
@@ -488,25 +531,27 @@ public class ManagerViewModel {
             assessment.riskLevel = risk
             dataStore.riskAssessments.append(assessment)
             
-            // Create officer review for each application
-            var review = OfficerReview(
-                applicationId: appId,
-                officerId: officerId,
-                riskAssessmentId: assessment.id,
-                recommendedAmount: amount,
-                recommendedInterestRate: 9.5,
-                recommendedTenureMonths: 240
-            )
-            // Set review status based on whether it's recommended or escalated
-            if escalated {
-                review.status = .sendToManager
-            } else if recommended {
-                review.status = .approved
-            } else {
-                review.status = .rejected
+            // Create officer review for each application only if not pending for officer
+            if !isPendingForOfficer {
+                var review = OfficerReview(
+                    applicationId: appId,
+                    officerId: officerId,
+                    riskAssessmentId: assessment.id,
+                    recommendedAmount: amount,
+                    recommendedInterestRate: 9.5,
+                    recommendedTenureMonths: 240
+                )
+                // Set review status based on whether it's recommended or escalated
+                if escalated {
+                    review.status = .sendToManager
+                } else if recommended {
+                    review.status = .approved
+                } else {
+                    review.status = .rejected
+                }
+                review.reviewedAt = Date()
+                dataStore.officerReviews.append(review)
             }
-            review.reviewedAt = Date()
-            dataStore.officerReviews.append(review)
         }
         
         // Add some overdue tasks
@@ -520,8 +565,28 @@ public class ManagerViewModel {
             task.dueDate = Calendar.current.date(byAdding: .day, value: -i, to: Date())
             dataStore.loanProcessingTasks.append(task)
         }
+    }
+    
+    public func performLogout() {
+        withAnimation(.easeInOut(duration: 0.4)) {
+            dataStore.endSession()
+        }
+        let token = TokenManager.shared.accessToken
+        TokenManager.shared.clearTokens()
         
-        return ManagerViewModel(manager: manager, dataStore: dataStore)
+        if let token = token, !token.hasPrefix("dummy-") {
+            Task {
+                do {
+                    let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                        path: "auth/logout",
+                        method: "POST",
+                        requiresAuth: true
+                    )
+                } catch {
+                    print("Backend logout failed: \(error)")
+                }
+            }
+        }
     }
 }
 
@@ -569,6 +634,7 @@ public struct PendingApprovalItem: Identifiable {
     public let riskLevel: String      // "Low", "Medium", "High", "Very High"
     public let isEscalated: Bool      // Officer explicitly escalated to manager
     public let isHighRisk: Bool       // Risk is High or Very High
+    public let isRejected: Bool       // Officer explicitly rejected
 }
 
 // MARK: - Loan Detail Item

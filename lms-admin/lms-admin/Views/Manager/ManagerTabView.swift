@@ -12,7 +12,7 @@ struct ManagerTabView: View {
             // Tab 1: Dashboard
             ManagerHomeScreen(viewModel: viewModel)
                 .tabItem {
-                    Label("Dashboard", systemImage: "square.grid.2x2")
+                    Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
             
             // Tab 2: Applications (Pending Approvals)

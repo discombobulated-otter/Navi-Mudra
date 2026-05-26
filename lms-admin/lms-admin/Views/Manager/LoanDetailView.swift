@@ -244,14 +244,17 @@ struct LoanDetailView: View {
     private var bottomActionView: some View {
         VStack(spacing: 16) {
             
-
-            
             // Send Back Button
             Button(action: { showingSendBackAlert = true }) {
                 Text("Send Back with Remarks")
-                    .font(.subheadline)
+                    .font(.headline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    .cornerRadius(25)
+                    .shadow(color: Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.3), radius: 8, x: 0, y: 4)
             }
             .sheet(isPresented: $showingSendBackAlert) {
                 VStack(alignment: .leading, spacing: 20) {
@@ -282,6 +285,7 @@ struct LoanDetailView: View {
                         Button("Send Back") {
                             showingSendBackAlert = false
                             onSendBack()
+                            dismiss()
                         }
                         .font(.headline)
                         .foregroundStyle(.white)

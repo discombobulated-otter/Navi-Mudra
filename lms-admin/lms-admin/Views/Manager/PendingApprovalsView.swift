@@ -12,8 +12,8 @@ struct PendingApprovalsView: View {
     // The search text for filtering by borrower name
     @State private var searchText = ""
     
-    // The selected status tab
-    @State private var selectedTab: ApplicationStatusTab = .pending
+    // Which filter tab is active
+    @State private var selectedFilter: ApprovalFilter = .all
     
     // Which sort order is active
     @State private var selectedSort: ApprovalSort = .newest
@@ -37,14 +37,9 @@ struct PendingApprovalsView: View {
                     // MARK: - Search Bar
                     searchBar
                         .padding(.top, 4)
-                        
-                    // MARK: - Segmented Tab
-                    Picker("Status", selection: $selectedTab) {
-                        ForEach(ApplicationStatusTab.allCases, id: \.self) { tab in
-                            Text(tab.rawValue).tag(tab)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    
+                    // MARK: - Filter Tabs
+                    filterTabs
                     
                     // MARK: - Status Bar (count + sort)
                     statusBar
@@ -54,21 +49,21 @@ struct PendingApprovalsView: View {
                         if let detailItem = viewModel.buildLoanDetail(for: item.id) {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
-                                onApprove: { viewModel.processApplication(id: item.id, newStatus: "approved") },
-                                onReject: { viewModel.processApplication(id: item.id, newStatus: "rejected") },
-                                onSendBack: { viewModel.processApplication(id: item.id, newStatus: "under_review") }
+                                onApprove: { viewModel.processApplication(id: item.id) },
+                                onReject: { viewModel.processApplication(id: item.id) },
+                                onSendBack: { viewModel.processApplication(id: item.id) }
                             )) {
                                 ApprovalCardView(
                                     item: item,
-                                    showActions: selectedTab == .pending,
+                                    showActions: selectedFilter == .all,
                                     onApprove: {
-                                        viewModel.processApplication(id: item.id, newStatus: "approved")
+                                        viewModel.processApplication(id: item.id)
                                     },
                                     onReject: {
-                                        viewModel.processApplication(id: item.id, newStatus: "rejected")
+                                        viewModel.processApplication(id: item.id)
                                     },
                                     onSendBack: {
-                                        viewModel.processApplication(id: item.id, newStatus: "under_review")
+                                        viewModel.processApplication(id: item.id)
                                     }
                                 )
                             }
@@ -77,6 +72,7 @@ struct PendingApprovalsView: View {
                             // Fallback if data is somehow missing
                             ApprovalCardView(
                                 item: item,
+                                showActions: selectedFilter == .all,
                                 onApprove: {}, onReject: {}, onSendBack: {}
                             )
                         }
@@ -127,9 +123,11 @@ struct PendingApprovalsView: View {
     
     private var statusBar: some View {
         HStack {
-            Text("\(filteredItems.count) awaiting your decision")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if selectedFilter == .all {
+                Text("\(filteredItems.count) awaiting your decision")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
             
             Spacer()
             
@@ -175,23 +173,20 @@ struct PendingApprovalsView: View {
         }
     }
     
-    // MARK: - Base Items
-    // Returns items based on the selected tab
-    private var baseItems: [PendingApprovalItem] {
-        switch selectedTab {
-        case .pending:
-            return viewModel.approvalItems(for: "under_review")
-        case .approved:
-            return viewModel.approvalItems(for: "approved")
-        case .rejected:
-            return viewModel.approvalItems(for: "rejected")
-        }
-    }
-    
     // MARK: - Filtered Items
-    // Returns the items based on search text
+    // Returns the items based on selected filter and search text
     
     private var filteredItems: [PendingApprovalItem] {
+        let baseItems: [PendingApprovalItem]
+        switch selectedFilter {
+        case .all:
+            baseItems = viewModel.pendingApprovalItems
+        case .approved:
+            baseItems = viewModel.approvedApprovalItems
+        case .rejected:
+            baseItems = viewModel.rejectedApprovalItems
+        }
+        
         if searchText.isEmpty {
             return baseItems
         } else {
@@ -201,6 +196,52 @@ struct PendingApprovalsView: View {
                 item.applicationCode.localizedCaseInsensitiveContains(searchText)
             }
         }
+    }
+    
+    // MARK: - Filter Tabs View
+    
+    private var filterTabs: some View {
+        HStack(spacing: 8) {
+            filterTabButton(title: "All", filter: .all, count: viewModel.pendingApprovalItems.count)
+            filterTabButton(title: "Approved", filter: .approved, count: viewModel.approvedApprovalItems.count)
+            filterTabButton(title: "Rejected", filter: .rejected, count: viewModel.rejectedApprovalItems.count)
+        }
+        .padding(4)
+        .background(Color(uiColor: .systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+    
+    private func filterTabButton(title: String, filter: ApprovalFilter, count: Int) -> some View {
+        let isSelected = selectedFilter == filter
+        return Button(action: {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                selectedFilter = filter
+            }
+        }) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.subheadline)
+                    .fontWeight(isSelected ? .bold : .medium)
+                
+                Text("\(count)")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(isSelected ? Color(red: 0.48, green: 0.18, blue: 0.95) : Color(uiColor: .systemGray4))
+                    .foregroundStyle(isSelected ? .white : .secondary)
+                    .clipShape(Capsule())
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? Color(uiColor: .systemBackground) : Color.clear)
+                    .shadow(color: isSelected ? .black.opacity(0.06) : .clear, radius: 4, y: 1)
+            )
+            .foregroundStyle(isSelected ? Color(red: 0.48, green: 0.18, blue: 0.95) : .secondary)
+        }
+        .buttonStyle(.plain)
     }
     
     // MARK: - Sorted Items
@@ -237,14 +278,8 @@ struct PendingApprovalsView: View {
 
 enum ApprovalFilter {
     case all        // Show all pending approvals
-    case escalated  // Show only escalated by officer
-    case highRisk   // Show only high/very-high risk
-}
-
-enum ApplicationStatusTab: String, CaseIterable {
-    case pending = "Pending"
-    case approved = "Approved"
-    case rejected = "Rejected"
+    case approved   // Show only recommended/approved by officer
+    case rejected   // Show only rejected by officer
 }
 
 // MARK: - Sort Options
