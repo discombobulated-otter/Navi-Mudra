@@ -92,26 +92,33 @@ struct AdminUserManagementView: View {
 
                 // User List
                 ScrollView {
-                    LazyVStack(spacing: 10) {
-                        if filteredUsers.isEmpty {
-                            ContentUnavailableView(
-                                "No \(segment.rawValue) Found",
-                                systemImage: "person.slash",
-                                description: Text("Try adjusting your search.")
-                            )
-                            .padding(.top, 60)
+                    LazyVStack(spacing: 10){
+                    if filteredUsers.isEmpty {
+                            if viewModel.isLoadingUsers {
+                                ProgressView()
+                                    .padding(.top, 60)
+                            } else {
+                                ContentUnavailableView(
+                                    "No \(segment.rawValue) Found",
+                                    systemImage: "person.slash",
+                                    description: Text("Try adjusting your search.")
+                                )
+                                .padding(.top, 60)
+                            }
                         } else {
                             ForEach(filteredUsers) { user in
                                 NavigationLink(destination: AdminUserDetailView(user: user, viewModel: viewModel)) {
                                     AdminUserRowCard(user: user) { newStatus in
-                                        viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                        Task {
+                                            await viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                        }
                                     }
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 20)
                     .padding(.bottom, 100) // Space for FAB
                 }
             }
@@ -137,6 +144,9 @@ struct AdminUserManagementView: View {
         }
         .navigationTitle("User Management")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .task {
+            await viewModel.loadEmployees()
+        }
         .sheet(isPresented: $showAddUser) {
             AdminAddUserSheet(segment: segment, viewModel: viewModel, isPresented: $showAddUser)
         }
@@ -341,11 +351,11 @@ struct AdminAddUserSheet: View {
 
     private func submit() {
         isSubmitting = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+        Task {
             if segment == .borrowers {
                 viewModel.addBorrower(name: name, email: email)
             } else {
-                viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
+                await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
             }
             isSubmitting = false
             isPresented = false
@@ -517,7 +527,9 @@ struct AdminUserDetailView: View {
     }
 
     private func updateStatus(_ status: AdminUserStatus) {
-        viewModel.updateUserStatus(id: currentUser.id, status: status)
-        withAnimation { currentUser.status = status }
+        Task {
+            await viewModel.updateUserStatus(id: currentUser.id, status: status)
+            withAnimation { currentUser.status = status }
+        }
     }
 }

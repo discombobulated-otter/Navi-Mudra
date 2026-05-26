@@ -99,8 +99,19 @@ globalAuthRouter.get(
 import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
+import adminRouter from '../modules/admin/admin.routes';
+import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+
+// Employee authenticated routes (e.g., change password)
+employeeRouter.post(
+  '/change-password-auth',
+  authenticate,
+  validate(employeeChangePasswordSchema),
+  authController.employeeChangePassword
+);
 
 // Mount Sub-routers
+router.use('/admin', adminRouter);
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);

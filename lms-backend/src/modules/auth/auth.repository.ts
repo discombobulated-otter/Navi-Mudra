@@ -27,6 +27,14 @@ export class AuthRepository {
     });
   }
 
+  /** Used during employee login to get the BankEmployee record alongside the user. */
+  async findUserWithBankEmployee(email: string) {
+    return prisma.user.findUnique({
+      where: { email },
+      include: { bankEmployee: true },
+    });
+  }
+
   async createBorrowerProfile(borrowerData: Prisma.BorrowerProfileCreateInput): Promise<BorrowerProfile> {
     return prisma.borrowerProfile.create({ data: borrowerData });
   }
@@ -40,6 +48,23 @@ export class AuthRepository {
       where: { id: userId },
       data: { password: passwordHash },
     });
+  }
+
+  /**
+   * Updates the user's password AND clears the mustChangePassword flag on BankEmployee.
+   * Called when an employee changes their temporary password.
+   */
+  async updateBankEmployeePassword(email: string, passwordHash: string): Promise<void> {
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { email },
+        data: { password: passwordHash },
+      }),
+      prisma.bankEmployee.update({
+        where: { email },
+        data: { mustChangePassword: false },
+      }),
+    ]);
   }
 }
 

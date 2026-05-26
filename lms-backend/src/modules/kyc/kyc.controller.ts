@@ -3,6 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { kycService } from './kyc.service';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApiResponse } from '../../utils/ApiResponse';
+import { ApiError } from '../../utils/ApiError';
 
 class KycController {
   updateProfile = asyncHandler(async (req: Request, res: Response) => {

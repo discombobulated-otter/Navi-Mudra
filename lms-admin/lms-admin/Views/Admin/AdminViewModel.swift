@@ -218,25 +218,104 @@ public final class AdminViewModel {
 
     public init(adminName: String = "Raj Kumar") {
         self.adminName = adminName
-        seedUsers()
         seedLoanConfigs()
         seedAuditLogs()
     }
 
+    public var isLoadingUsers = false
+    
     // MARK: - Actions
 
-    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) {
-        let code = "\(role == .manager ? "MGR" : "LO")-\(Int.random(in: 100...999))"
-        let user = AdminUser(
-            id: UUID(), name: name, email: email,
-            role: role, status: .active,
-            joinedDate: Date(), branch: branch, employeeCode: code
-        )
-        users.insert(user, at: 0)
-        showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
+    public func loadEmployees() async {
+        isLoadingUsers = true
+        defer { isLoadingUsers = false }
+        
+        do {
+            struct EmployeeResponse: Codable {
+                let id: String
+                let name: String
+                let email: String
+                let role: String
+                let status: String
+                let createdAt: Date
+                let branch: String?
+                let employeeCode: String?
+            }
+            struct APIResponse: Codable {
+                let success: Bool
+                let message: String
+                let data: [EmployeeResponse]
+            }
+            
+            // The API response is wrapped in an envelope. If NetworkService unwraps it, we might just get [EmployeeResponse]
+            let employees: [EmployeeResponse] = try await NetworkService.shared.request(path: "admin/employees")
+            
+            DispatchQueue.main.async {
+                self.users = employees.map { emp in
+                    let role = AdminUserRole(rawValue: emp.role.capitalized) ?? (emp.role == "officer" ? .officer : (emp.role == "admin" ? .manager : .borrower)) // Defaulting to something for unknown
+                    
+                    let mappedRole: AdminUserRole
+                    if emp.role == "officer" { mappedRole = .officer }
+                    else if emp.role == "manager" { mappedRole = .manager }
+                    else { mappedRole = .borrower }
+                    
+                    let mappedStatus: AdminUserStatus
+                    if emp.status == "suspended" { mappedStatus = .suspended }
+                    else if emp.status == "deactivated" { mappedStatus = .deactivated }
+                    else { mappedStatus = .active }
+
+                    return AdminUser(
+                        id: UUID(uuidString: emp.id) ?? UUID(),
+                        name: emp.name,
+                        email: emp.email,
+                        role: mappedRole,
+                        status: mappedStatus,
+                        joinedDate: emp.createdAt,
+                        branch: emp.branch ?? "Head Office",
+                        employeeCode: emp.employeeCode
+                    )
+                }
+            }
+        } catch {
+            print("Failed to load employees: \(error)")
+        }
+    }
+
+    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) async {
+        do {
+            struct InviteBody: Codable {
+                let name: String
+                let email: String
+                let role: String
+                let branch: String
+            }
+            
+            let apiRole = role == .manager ? "manager" : "officer"
+            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch)
+            
+            struct InviteResponse: Codable {
+                let id: String
+                // ... we don't strictly need to parse the response if we just reload
+            }
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/employees",
+                method: "POST",
+                body: body
+            )
+            
+            await loadEmployees()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
+            }
+        } catch {
+            print("Failed to add employee: \(error)")
+        }
     }
 
     public func addBorrower(name: String, email: String) {
+        // Mocked - Not part of the employee auth task
         let user = AdminUser(
             id: UUID(), name: name, email: email,
             role: .borrower, status: .active,
@@ -246,11 +325,29 @@ public final class AdminViewModel {
         showToastMessage("✅ Borrower account created for \(name)")
     }
 
-    public func updateUserStatus(id: UUID, status: AdminUserStatus) {
-        if let idx = users.firstIndex(where: { $0.id == id }) {
-            users[idx].status = status
+    public func updateUserStatus(id: UUID, status: AdminUserStatus) async {
+        do {
+            struct StatusBody: Codable {
+                let status: String
+            }
+            let apiStatus = status == .active ? "active" : (status == .suspended ? "suspended" : "deactivated")
+            let body = StatusBody(status: apiStatus)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/employees/\(id.uuidString.lowercased())/status",
+                method: "PATCH",
+                body: body
+            )
+            
+            DispatchQueue.main.async {
+                if let idx = self.users.firstIndex(where: { $0.id == id }) {
+                    self.users[idx].status = status
+                }
+                self.showToastMessage("✅ User status updated to \(status.rawValue)")
+            }
+        } catch {
+            print("Failed to update status: \(error)")
         }
-        showToastMessage("✅ User status updated to \(status.rawValue)")
     }
 
     public func updateLoanConfig(_ config: AdminLoanConfig) {
