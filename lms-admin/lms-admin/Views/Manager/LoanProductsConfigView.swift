@@ -35,12 +35,7 @@ struct LoanProductsConfigView: View {
             
             ScrollView {
                 VStack(spacing: 16) {
-                Text("Configure the base parameters for the loan products offered by your branch. These settings apply to all future loan originations.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal)
-                        .padding(.bottom, 10)
-                        .padding(.top, 10)
+
                     
                     ForEach(products) { product in
                         productCard(for: product)

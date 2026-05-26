@@ -39,6 +39,20 @@ struct SignUpView: View {
         return dateOfBirth <= cutoffDate
     }
     
+    private var isFormValid: Bool {
+        !firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !lastName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        isOver18 &&
+        gender != "Select" &&
+        !educationQualification.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !nationality.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !phone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !password.isEmpty &&
+        !confirmPassword.isEmpty &&
+        agreeToTerms
+    }
+    
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -61,7 +75,7 @@ struct SignUpView: View {
                     Group {
                         CustomInputField(title: "First Name", icon: "person.fill", placeholder: "John", text: $firstName, field: .firstName, focusedField: $focusedField, nextField: .middleName)
                         
-                        CustomInputField(title: "Middle Name (Optional)", icon: "person.fill", placeholder: "M.", text: $middleName, field: .middleName, focusedField: $focusedField, nextField: .lastName)
+                        CustomInputField(title: "Middle Name (Optional)", icon: "person.fill", placeholder: "M.", text: $middleName, field: .middleName, focusedField: $focusedField, nextField: .lastName, isRequired: false)
                         
                         CustomInputField(title: "Last Name", icon: "person.fill", placeholder: "Doe", text: $lastName, field: .lastName, focusedField: $focusedField, nextField: .educationQualification)
                     }
@@ -70,10 +84,14 @@ struct SignUpView: View {
                     HStack(alignment: .top, spacing: 16) {
                         // Date of Birth Section
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Date of Birth")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Date of Birth")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack {
                                 Image(systemName: "calendar")
@@ -106,10 +124,14 @@ struct SignUpView: View {
                         
                         // Gender Section
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Gender")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Gender")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack {
                                 Image(systemName: "person.circle.fill")
@@ -229,7 +251,7 @@ struct SignUpView: View {
                         .tint(AppTheme.Colors.primary)
                         .controlSize(.large)
                         .buttonBorderShape(.roundedRectangle(radius: 34))
-                        .disabled(viewModel.isLoading)
+                        .disabled(!isFormValid || viewModel.isLoading)
                         
                         // Link back to Sign In
                         HStack(spacing: 4) {
@@ -368,14 +390,21 @@ struct SignUpView: View {
             var keyboardType: UIKeyboardType = .default
             var autoCapitalization: TextInputAutocapitalization = .sentences
             var isSecure: Bool = false
+            var isRequired: Bool = true
             var onSubmit: (() -> Void)? = nil
             
             var body: some View {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(title)
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                    HStack(spacing: 2) {
+                        Text(title)
+                        if isRequired {
+                            Text("*")
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                     
                     HStack(spacing: 34) {
                         Image(systemName: icon)
@@ -427,6 +456,8 @@ struct SignUpView: View {
             var focusedField: FocusState<SignUpView.Field?>.Binding
             let nextField: SignUpView.Field?
             
+            var isRequired: Bool = true
+            
             @State private var showSuggestions = false
             
             private var filteredSuggestions: [String] {
@@ -439,10 +470,16 @@ struct SignUpView: View {
             
             var body: some View {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(title)
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                    HStack(spacing: 2) {
+                        Text(title)
+                        if isRequired {
+                            Text("*")
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                     
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 34) {
