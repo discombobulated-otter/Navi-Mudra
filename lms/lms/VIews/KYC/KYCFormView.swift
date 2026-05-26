@@ -655,42 +655,67 @@ struct KYCFormView: View {
                 profile.currentPincode        = pincodeVal
                 profile.currentCountry        = "India"
                 
-                profile.userPhotoUrl        = isSelfieUploaded    ? "https://mock.lms.com/docs/selfie.jpg"    : nil
-                profile.digitalSignatureUrl = isSignatureUploaded ? "https://mock.lms.com/docs/signature.png" : nil
+                // Upload Selfie
+                var finalSelfieUrl: String? = nil
+                if isSelfieUploaded, let selfieImage = capturedSelfieImage, let data = selfieImage.jpegData(compressionQuality: 0.8) {
+                    finalSelfieUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "selfie.jpg").absoluteString
+                }
+
+                // Upload Signature
+                var finalSignatureUrl: String? = nil
+                if isSignatureUploaded, let data = try? await signatureItem?.loadTransferable(type: Data.self) {
+                    finalSignatureUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "signature.jpg").absoluteString
+                }
+
+                profile.userPhotoUrl        = finalSelfieUrl ?? profile.userPhotoUrl
+                profile.digitalSignatureUrl = finalSignatureUrl ?? profile.digitalSignatureUrl
 
                 try await viewModel.updateProfile(profile)
 
-                let aadhaarFrontUrl = URL(string: "https://mock.lms.com/docs/aadhaar_front.png")!
-                let aadhaarBackUrl  = URL(string: "https://mock.lms.com/docs/aadhaar_back.png")!
-                let panUrl          = URL(string: "https://mock.lms.com/docs/pan_card.png")!
+                // Upload Aadhaar Front
+                var aadhaarFrontUrl: URL? = nil
+                if isAadhaarFrontUploaded, let data = try? await aadhaarFrontItem?.loadTransferable(type: Data.self) {
+                    aadhaarFrontUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "aadhaar_front.jpg")
+                }
+                
+                // Upload Aadhaar Back
+                var aadhaarBackUrl: URL? = nil
+                if isAadhaarBackUploaded, let data = try? await aadhaarBackItem?.loadTransferable(type: Data.self) {
+                    aadhaarBackUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "aadhaar_back.jpg")
+                }
+                
+                // Upload PAN Card
+                var panUrl: URL? = nil
+                if isPanUploaded, let data = try? await panItem?.loadTransferable(type: Data.self) {
+                    panUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "pan.jpg")
+                }
 
                 if let doc = viewModel.session.kycProfile?.documents.first(where: {
                     $0.documentType.lowercased().contains("aadhaar") && $0.reuploadRequired
                 }) {
-                    try await viewModel.reuploadKYCDocument(documentId: doc.id,
-                                                             documentType: "Aadhaar Card Front",
-                                                             documentUrl: aadhaarFrontUrl)
-                    try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back",
-                                                          documentUrl: aadhaarBackUrl)
-                } else {
-                    let hasFront = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Front" } == true
-                    let hasBack  = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Back"  } == true
-                    if !hasFront || isAadhaarFrontUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: aadhaarFrontUrl)
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl)
                     }
-                    if !hasBack || isAadhaarBackUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: aadhaarBackUrl)
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
+                    }
+                } else {
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl)
+                    }
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
                     }
                 }
 
                 if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" }) {
-                    if existingPan.reuploadRequired {
-                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id,
-                                                                documentType: "PAN Card",
-                                                                documentUrl: panUrl)
+                    if existingPan.reuploadRequired, let pUrl = panUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl)
                     }
                 } else {
-                    try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: panUrl)
+                    if let pUrl = panUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl)
+                    }
                 }
 
                 withAnimation(.easeInOut(duration: 0.4)) {

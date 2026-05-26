@@ -125,6 +125,42 @@ public final class NetworkService {
         
         return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
     }
+    public func uploadFile<T: Codable>(
+        path: String,
+        fileData: Data,
+        filename: String = "file.jpg",
+        mimeType: String = "image/jpeg",
+        requiresAuth: Bool = true
+    ) async throws -> T {
+        let url = baseURL.appendingPathComponent(path)
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "POST"
+        
+        let boundary = "Boundary-\(UUID().uuidString)"
+        urlRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        
+        if requiresAuth, let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append(fileData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        
+        urlRequest.httpBody = body
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NetworkError.noData
+        }
+        
+        return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
+    }
     
     private func decodeResponse<T: Codable>(data: Data, statusCode: Int) throws -> T {
         let decoder = JSONDecoder()

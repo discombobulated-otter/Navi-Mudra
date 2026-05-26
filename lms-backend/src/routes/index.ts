@@ -98,6 +98,7 @@ globalAuthRouter.get(
 
 import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
+import uploadRouter from '../modules/upload/upload.routes';
 
 // Mount Sub-routers
 router.use('/borrower', borrowerRouter);
@@ -105,5 +106,6 @@ router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
+router.use('/upload', uploadRouter);
 
 export default router;
