@@ -320,6 +320,16 @@ public class ManagerViewModel {
         }
     }
     
+    // Only the escalated items (officer explicitly escalated to manager)
+    public var escalatedApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isEscalated }
+    }
+    
+    // Only the high risk items
+    public var highRiskApprovalItems: [PendingApprovalItem] {
+        pendingApprovalItems.filter { $0.isHighRisk }
+    }
+    
     // Only the approved items (officer explicitly approved/recommended)
     public var approvedApprovalItems: [PendingApprovalItem] {
         pendingApprovalItems.filter { $0.isRecommended }
