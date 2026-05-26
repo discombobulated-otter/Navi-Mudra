@@ -60,6 +60,11 @@ employeeRouter.post(
   authController.employeeLogin
 );
 employeeRouter.post(
+  '/change-password',
+  authenticate,
+  authController.employeeChangePassword
+);
+employeeRouter.post(
   '/forget-password',
   validate(forgetPasswordSchema),
   authController.forgotPassword
@@ -70,7 +75,7 @@ employeeRouter.post(
   authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
-  '/change-password',
+  '/reset-password',
   validate(changePasswordSchema),
   authController.resetPassword
 );

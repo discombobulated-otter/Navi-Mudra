@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../config/prisma';
+import { sendEmployeeCredentials } from '../../services/email.service';
 
 export class AdminService {
   async inviteEmployee(data: { name: string; email: string; role: string; branch?: string }) {
@@ -48,7 +49,16 @@ export class AdminService {
       return { user, employee };
     });
 
-    // We don't have a real email service implemented, so we log it for the admin to copy
+    // 4. Send the credentials via email
+    try {
+      await sendEmployeeCredentials(data.email, data.role, tempPassword);
+    } catch (error) {
+      console.error('Failed to send employee credentials email:', error);
+      // We don't throw here because the user is already created successfully.
+      // In a robust system, we might queue this or retry.
+    }
+
+    // We also log it for the admin as a fallback
     console.log(`\n========================================`);
     console.log(`NEW EMPLOYEE CREATED:`);
     console.log(`Email: ${data.email}`);

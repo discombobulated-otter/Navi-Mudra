@@ -27,6 +27,10 @@ public final class AdminAuthViewModel {
         public let tokens: TokensResponse
         public let mustChangePassword: Bool?
     }
+    
+    public struct ForgotPasswordResponseData: Codable {
+        public let message: String
+    }
 
     // MARK: - State Properties
     public var isLoading: Bool = false
@@ -41,19 +45,121 @@ public final class AdminAuthViewModel {
     // MARK: - Initializer
     public init() {}
     
+    // MARK: - State properties for Forgot Password flow
+    public var pendingEmail: String? = nil
+    public var resetToken: String? = nil
+    public var resetPasswordSuccess: Bool = false
+    
     // MARK: - Auth Actions
     
     public func sendOTP(email: String) async -> Bool {
-        // Mock OTP send for now
-        otpSent = true
-        return true
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        do {
+            struct ForgotPasswordRequest: Codable {
+                let email: String
+            }
+            let body = ForgotPasswordRequest(email: email)
+            let _: ForgotPasswordResponseData = try await NetworkService.shared.request(
+                path: "employee/forget-password",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            self.pendingEmail = email
+            self.resetToken = "pending_reset_token"
+            otpSent = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
     public func verifyOTP(otp: String) async -> Bool {
-        // Mock OTP verify for now
-        otpVerified = true
-        isAuthenticated = true
-        return true
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        guard let email = pendingEmail else {
+            self.errorMessage = "Email not found for verification."
+            return false
+        }
+        
+        do {
+            struct VerifyForgotRequest: Codable {
+                let email: String
+                let otp: String
+            }
+            let body = VerifyForgotRequest(email: email, otp: otp)
+            
+            struct ResetTokenResponse: Codable {
+                let message: String
+                let token: String
+            }
+            
+            let response: ResetTokenResponse = try await NetworkService.shared.request(
+                path: "employee/verify-forgot-password-otp",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            
+            self.resetToken = response.token
+            otpVerified = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
+    }
+    
+    public func resetPassword(password: String, confirmPassword: String) async -> Bool {
+        guard password == confirmPassword else {
+            errorMessage = "Passwords do not match."
+            return false
+        }
+        
+        guard let token = resetToken else {
+            errorMessage = "Reset token missing."
+            return false
+        }
+        
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        do {
+            struct ResetPasswordRequest: Codable {
+                let newPassword: String
+            }
+            let body = ResetPasswordRequest(newPassword: password)
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "employee/reset-password",
+                method: "POST",
+                body: body,
+                headers: ["Authorization": "Bearer \(token)"],
+                requiresAuth: false
+            )
+            
+            resetPasswordSuccess = true
+            self.resetToken = nil
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
     }
     
     /// Sign in with backend.
