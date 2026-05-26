@@ -39,6 +39,18 @@ public final class BorrowerViewModel {
         isLoading = true
         defer { isLoading = false }
         
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+        
         _ = try dataStore.addKYCDocument(borrowerId: session.borrowerId, documentType: documentType, documentUrl: documentUrl)
         
         // Refresh session
@@ -52,6 +64,18 @@ public final class BorrowerViewModel {
     public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL) async throws {
         isLoading = true
         defer { isLoading = false }
+        
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document/\(documentId.uuidString)",
+            method: "PUT",
+            body: body,
+            requiresAuth: true
+        )
         
         guard var kyc = session.kycProfile else {
             throw BorrowerError.kycNotComplete
@@ -233,6 +257,13 @@ public final class BorrowerViewModel {
     public func updateProfile(_ profile: BorrowerProfile) async throws {
         isLoading = true
         defer { isLoading = false }
+
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/profile",
+            method: "PUT",
+            body: profile,
+            requiresAuth: true
+        )
 
         var updatedProfile = profile
         updatedProfile.updatedAt = Date()

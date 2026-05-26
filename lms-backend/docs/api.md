@@ -148,6 +148,67 @@ Authorization: Bearer <access_token>
 
 ---
 
+### 🔟 Update KYC Profile
+- **URL**: `/kyc/profile`
+- **Method**: `PUT`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "occupation": "Salaried",
+    "companyName": "Tech Corp",
+    "monthlyIncome": 50000,
+    "yearlyIncome": 600000,
+    "panNumber": "ABCDE1234F",
+    "aadharNumber": "123456789012",
+    "permanentAddressLine1": "123 Main St",
+    "permanentAddressLine2": "Apt 4B",
+    "permanentCity": "Mumbai",
+    "permanentState": "Maharashtra",
+    "permanentPincode": "400001",
+    "permanentCountry": "India",
+    "currentAddressLine1": "456 Side St",
+    "currentCity": "Pune",
+    "currentState": "Maharashtra",
+    "currentPincode": "411001",
+    "currentCountry": "India",
+    "userPhotoUrl": "https://example.com/photo.jpg",
+    "digitalSignatureUrl": "https://example.com/signature.png"
+  }
+  ```
+- **Description**: Updates the borrower's profile with KYC details.
+- **Success** (`200`): Returns the updated profile.
+
+### 1️⃣1️⃣ Upload KYC Document
+- **URL**: `/kyc/document`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "documentType": "Aadhaar Card Front",
+    "documentUrl": "https://mock.lms.com/docs/aadhaar_front.png"
+  }
+  ```
+- **Description**: Uploads a new KYC document for the borrower.
+- **Success** (`201`): Returns the uploaded document record.
+
+### 1️⃣2️⃣ Reupload KYC Document
+- **URL**: `/kyc/document/:documentId`
+- **Method**: `PUT`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "documentType": "Aadhaar Card Front",
+    "documentUrl": "https://mock.lms.com/docs/aadhaar_front_new.png"
+  }
+  ```
+- **Description**: Re-uploads a rejected KYC document, changing its status back to pending.
+- **Success** (`200`): Returns the updated document record.
+
+---
+
 ## 📦 Common Response Envelope
 All endpoints return a JSON object with the following shape:
 ```json

@@ -169,42 +169,11 @@ model BorrowerProfile {
   dateOfBirth           DateTime?
   
   phone                 String?           @unique
-  panNumber             String?           @unique
-  aadharNumber          String?           @unique
-  
-  occupation            String?
-  companyName           String?
-  
-  monthlyIncome         Float?
-  yearlyIncome          Float?
-  existingDebts         Float?
-  creditScore           Int?
-  
-  permanentAddressLine1 String?
-  permanentAddressLine2 String?
-  permanentCity         String?
-  permanentState        String?
-  permanentPincode      String?
-  permanentCountry      String?
-  
-  currentAddressLine1   String?
-  currentAddressLine2   String?
-  currentCity           String?
-  currentState          String?
-  currentPincode        String?
-  currentCountry        String?
-  
-  guardianName          String?
-  guardianRelation      String?
-  maritalStatus         String?
   educationQualification String?
   nationality           String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
-  
-  userPhotoUrl          String?
-  digitalSignatureUrl   String?
   
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -263,6 +232,38 @@ model KYCProfile {
   officerAssigned   BankEmployee?     @relation("KYCOfficer", fields: [officerAssignedId], references: [id])
   
   documents         KYCDocument[]
+
+  panNumber             String?           @unique
+  aadharNumber          String?           @unique
+  
+  occupation            String?
+  companyName           String?
+  
+  monthlyIncome         Float?
+  yearlyIncome          Float?
+  existingDebts         Float?
+  creditScore           Int?
+  
+  permanentAddressLine1 String?
+  permanentAddressLine2 String?
+  permanentCity         String?
+  permanentState        String?
+  permanentPincode      String?
+  permanentCountry      String?
+  
+  currentAddressLine1   String?
+  currentAddressLine2   String?
+  currentCity           String?
+  currentState          String?
+  currentPincode        String?
+  currentCountry        String?
+  
+  guardianName          String?
+  guardianRelation      String?
+  maritalStatus         String?
+  
+  userPhotoUrl          String?
+  digitalSignatureUrl   String?
   
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
