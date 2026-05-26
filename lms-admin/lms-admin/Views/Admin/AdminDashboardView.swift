@@ -97,7 +97,7 @@ struct AdminProfileView: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: "7E58F4"), Color(hex: "9B78FF")],
+                                    colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -203,7 +203,7 @@ struct BankOverviewHeroCard: View {
         .padding(20)
         .background(
             LinearGradient(
-                colors: [Color(hex: "7E58F4"), Color(hex: "9B78FF")],
+                colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

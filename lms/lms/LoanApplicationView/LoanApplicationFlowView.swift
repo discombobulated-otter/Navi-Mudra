@@ -21,7 +21,7 @@ struct LoanApplicationFlowView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "F0EDFF").ignoresSafeArea()
+            AppTheme.Colors.background.ignoresSafeArea()
 
             switch flowVM.currentStep {
             case .loanDetails:
@@ -60,7 +60,7 @@ struct LoanApplicationFlowView: View {
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color(hex: "7E58F4"))
+                        .foregroundStyle(AppTheme.Colors.primary)
                 }
             }
         }
@@ -101,10 +101,10 @@ private struct FlowStepHeader: View {
             // ── Step title + counter
             HStack {
                 Text(stepLabel)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                 Spacer()
                 Text("Step \(step.rawValue) of \(allSteps.count)")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(Color(.secondaryLabel))
             }
 
@@ -154,14 +154,14 @@ private struct FlowStepHeader: View {
                     .fill(accentColor)
                     .frame(width: 28, height: 28)
                 Text("\(s.rawValue)")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.footnote.bold())
                     .foregroundStyle(.white)
             } else {
                 Circle()
                     .stroke(Color(.systemGray3), lineWidth: 1.5)
                     .frame(width: 28, height: 28)
                 Text("\(s.rawValue)")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.footnote.bold())
                     .foregroundStyle(Color(.systemGray2))
             }
         }
@@ -212,13 +212,13 @@ private struct LoanDetailsStepView: View {
                 // ── Loan amount card ──────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
                     Label("How much do you need?", systemImage: "indianrupeesign.circle")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.footnote.bold())
                         .foregroundStyle(Color(.secondaryLabel))
 
                     // Editable amount field
                     HStack {
                         Text("₹")
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.title2.weight(.semibold))
                             .foregroundStyle(loanAccentColor(product.loanType))
                         TextField("Enter amount", text: Binding(
                             get: { "\(Int(flowVM.requestedAmount).inrFormatted)" },
@@ -229,7 +229,7 @@ private struct LoanDetailsStepView: View {
                                 }
                             }
                         ))
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .font(.title2.weight(.semibold))
                         .foregroundStyle(loanAccentColor(product.loanType))
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.center)
@@ -237,7 +237,7 @@ private struct LoanDetailsStepView: View {
                     .frame(maxWidth: .infinity)
 
                     Text("Loan amount")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundStyle(Color(.secondaryLabel))
                         .frame(maxWidth: .infinity)
 
@@ -253,7 +253,7 @@ private struct LoanDetailsStepView: View {
                         Spacer()
                         Text("₹\(Int(product.maximumAmount).inrFormatted)")
                     }
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundStyle(Color(.tertiaryLabel))
                 }
                 .padding(14)
@@ -265,16 +265,16 @@ private struct LoanDetailsStepView: View {
                 // ── Tenure card ───────────────────────────────────────────
                 VStack(alignment: .leading, spacing: 12) {
                     Label("Repayment tenure", systemImage: "calendar")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.footnote.bold())
                         .foregroundStyle(Color(.secondaryLabel))
 
                     Text(tenureDisplay)
-                        .font(.system(size: 22, weight: .semibold, design: .rounded))
+                        .font(.title2.weight(.semibold))
                         .foregroundStyle(loanAccentColor(product.loanType))
                         .frame(maxWidth: .infinity)
 
                     Text("Repayment tenure")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundStyle(Color(.secondaryLabel))
                         .frame(maxWidth: .infinity)
 
@@ -293,7 +293,7 @@ private struct LoanDetailsStepView: View {
                         Spacer()
                         Text(tenureLabel(product.maximumTenure))
                     }
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundStyle(Color(.tertiaryLabel))
                 }
                 .padding(14)
@@ -305,7 +305,7 @@ private struct LoanDetailsStepView: View {
                 // ── EMI summary card ──────────────────────────────────────
                 VStack(alignment: .leading, spacing: 0) {
                     Label("EMI breakdown", systemImage: "chart.bar")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.subheadline.bold())
                         .foregroundStyle(Color(.label))
                         .padding(.bottom, 10)
 
@@ -366,11 +366,11 @@ private struct EMISummaryRow: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.system(size: 14, weight: highlight ? .medium : .regular))
+                .font(.subheadline.weight(highlight ? .medium : .regular))
                 .foregroundStyle(highlight ? Color(.label) : Color(.secondaryLabel))
             Spacer()
             Text(value)
-                .font(.system(size: 14, weight: highlight ? .semibold : .medium))
+                .font(.subheadline.weight(highlight ? .semibold : .medium))
                 .foregroundStyle(highlight ? color : Color(.label))
         }
         .padding(.vertical, 11)
@@ -414,9 +414,9 @@ private struct PersonalDetailsStepView: View {
                                 .frame(width: 32)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Date of birth")
-                                    .font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
+                                    .font(.caption).foregroundStyle(Color(.secondaryLabel))
                                 Text(flowVM.dateOfBirth, style: .date)
-                                    .font(.system(size: 15))
+                                    .font(.subheadline)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -515,8 +515,8 @@ private struct UploadDocumentsStepView: View {
     @State private var showPhotoPicker = false
     @State private var infoDocument: LoanDocumentRequirement? = nil
 
-    private let accent = Color(hex: "7E58F4")
-    private let bgTint = Color(hex: "F0EDFF")
+    private let accent = AppTheme.Colors.primary
+    private let bgTint = AppTheme.Colors.background
 
     var body: some View {
         ScrollView {
@@ -532,7 +532,7 @@ private struct UploadDocumentsStepView: View {
                                 .font(.system(size: 15))
                                 .foregroundStyle(.green)
                             Text("KYC Documents (auto-attached)")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.subheadline.bold())
                             Spacer()
                         }
                         .padding(.horizontal, 16)
@@ -547,9 +547,9 @@ private struct UploadDocumentsStepView: View {
                                     .frame(width: 32)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
-                                        .font(.system(size: 14, weight: .medium))
+                                        .font(.subheadline.bold())
                                     Text("Verified")
-                                        .font(.system(size: 11))
+                                        .font(.caption2)
                                         .foregroundStyle(.green)
                                 }
                                 Spacer()
@@ -572,10 +572,10 @@ private struct UploadDocumentsStepView: View {
                 // ── Required documents header ─────────────────────
                 HStack {
                     Text("Required Documents")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.bold())
                     Spacer()
                     Text("\(flowVM.uploadedCount) of \(flowVM.totalDocCount)")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.footnote.bold())
                         .foregroundStyle(accent)
                 }
                 .padding(.horizontal, 16)
@@ -598,22 +598,22 @@ private struct UploadDocumentsStepView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 5) {
                                     Text(req.displayName)
-                                        .font(.system(size: 15))
+                                        .font(.subheadline)
                                         .foregroundStyle(Color(.label))
                                     if req.isMandatory {
                                         Text("*")
-                                            .font(.system(size: 14, weight: .bold))
+                                            .font(.subheadline.bold())
                                             .foregroundStyle(.red)
                                     }
                                 }
                                 if isUploaded {
                                     Text(uploaded?.fileName ?? "Uploaded")
-                                        .font(.system(size: 12))
+                                        .font(.caption)
                                         .foregroundStyle(.green)
                                         .lineLimit(1)
                                 } else {
                                     Text(req.hint)
-                                        .font(.system(size: 12))
+                                        .font(.caption)
                                         .foregroundStyle(Color(.secondaryLabel))
                                         .lineLimit(1)
                                 }
@@ -658,7 +658,7 @@ private struct UploadDocumentsStepView: View {
                                         showSourcePicker = true
                                     } label: {
                                         Text("Upload")
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .font(.footnote.bold())
                                             .foregroundStyle(.white)
                                             .padding(.horizontal, 16)
                                             .padding(.vertical, 7)
@@ -685,7 +685,7 @@ private struct UploadDocumentsStepView: View {
                 // ── Guidelines ────────────────────────────────────
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Guidelines", systemImage: "info.circle")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.bold())
                         .foregroundStyle(Color(.secondaryLabel))
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -711,7 +711,7 @@ private struct UploadDocumentsStepView: View {
                 }
             }
         }
-        .background(Color(hex: "F0EDFF"))
+        .background(AppTheme.Colors.background)
         .alert(infoDocument?.displayName ?? "Document Info",
                isPresented: Binding(get: { infoDocument != nil }, set: { if !$0 { infoDocument = nil } })) {
             Button("OK", role: .cancel) { infoDocument = nil }
@@ -774,7 +774,7 @@ private struct UploadDocumentsStepView: View {
             VStack(spacing: 6) {
                 if !flowVM.allMandatoryUploaded {
                     Text("Upload all required (*) documents to submit")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(Color(.secondaryLabel))
                 }
                 FlowContinueButton(
@@ -795,7 +795,7 @@ private struct UploadDocumentsStepView: View {
                 .foregroundStyle(Color(.tertiaryLabel))
                 .padding(.top, 2)
             Text(text)
-                .font(.system(size: 12))
+                .font(.caption)
                 .foregroundStyle(Color(.secondaryLabel))
         }
     }
@@ -811,9 +811,9 @@ private struct KYCDocAttachedRow: View {
                 .font(.system(size: 18)).foregroundStyle(.green).frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.subheadline.bold())
                 Text("Verified during KYC onboarding")
-                    .font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
+                    .font(.caption).foregroundStyle(Color(.secondaryLabel))
             }
             Spacer()
             statusBadge
@@ -830,7 +830,7 @@ private struct KYCDocAttachedRow: View {
             }
         }()
         return Text(label)
-            .font(.system(size: 11, weight: .medium))
+            .font(.caption2.bold())
             .foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(color.opacity(0.1))
@@ -866,9 +866,9 @@ struct LoanSubmissionConfirmationView: View {
                         }
                         VStack(spacing: 6) {
                             Text("Application submitted!")
-                                .font(.system(size: 24, weight: .semibold))
+                                .font(.title.weight(.semibold))
                             Text("We'll review your \(product.name.lowercased()) application\nand keep you updated at every step.")
-                                .font(.system(size: 14))
+                                .font(.subheadline)
                                 .foregroundStyle(Color(.secondaryLabel))
                                 .multilineTextAlignment(.center)
                                 .lineSpacing(3)
@@ -915,7 +915,7 @@ struct LoanSubmissionConfirmationView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { onDone() }
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.callout.weight(.medium))
                 }
             }
             .onAppear {
@@ -946,11 +946,11 @@ private struct SummaryRow: View {
 
     var body: some View {
         HStack {
-            Text(label).font(.system(size: 14)).foregroundStyle(Color(.secondaryLabel))
+            Text(label).font(.subheadline).foregroundStyle(Color(.secondaryLabel))
             Spacer()
             if let (text, color) = badge {
                 Text(text)
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(color)
+                    .font(.caption.bold()).foregroundStyle(color)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(color.opacity(0.1)).clipShape(Capsule())
             } else {
@@ -986,12 +986,12 @@ private struct TimelineRow: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(step.title).font(.system(size: 14, weight: .medium))
+                    Text(step.title).font(.subheadline.bold())
                     Spacer()
-                    Text(step.eta).font(.system(size: 11)).foregroundStyle(Color(.tertiaryLabel))
+                    Text(step.eta).font(.caption2).foregroundStyle(Color(.tertiaryLabel))
                 }
                 Text(step.detail)
-                    .font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
+                    .font(.caption).foregroundStyle(Color(.secondaryLabel))
                     .padding(.bottom, isLast ? 8 : 20)
             }
         }
@@ -1018,15 +1018,15 @@ private struct FormRow: View {
                     .foregroundStyle(showError ? .red : Color.accentColor)
                     .frame(width: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(label).font(.system(size: 12))
+                    Text(label).font(.caption)
                         .foregroundStyle(showError ? .red : Color(.secondaryLabel))
                     TextField(placeholder.isEmpty ? label : placeholder, text: $text)
-                        .font(.system(size: 15)).keyboardType(keyboard)
+                        .font(.subheadline).keyboardType(keyboard)
                 }
             }
             .padding(.vertical, 12)
             if showError {
-                Text(errorMsg).font(.system(size: 11)).foregroundStyle(.red)
+                Text(errorMsg).font(.caption2).foregroundStyle(.red)
                     .padding(.bottom, 6)
             }
         }
@@ -1043,8 +1043,8 @@ private struct LockedFormRow: View {
             Image(systemName: icon)
                 .font(.system(size: 15)).foregroundStyle(Color.accentColor).frame(width: 32)
             VStack(alignment: .leading, spacing: 1) {
-                Text(label).font(.system(size: 12)).foregroundStyle(Color(.secondaryLabel))
-                Text(value.isEmpty ? "—" : value).font(.system(size: 15))
+                Text(label).font(.caption).foregroundStyle(Color(.secondaryLabel))
+                Text(value.isEmpty ? "—" : value).font(.subheadline)
             }
             Spacer()
             Image(systemName: "lock.fill")
@@ -1063,7 +1063,7 @@ struct FlowContinueButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
@@ -1080,7 +1080,7 @@ struct FlowContinueButton: View {
 // MARK: - Loan-type accent colour (view-layer helper)
 
 func loanAccentColor(_ type: LoanType) -> Color {
-    Color(hex: "7E58F4")
+    AppTheme.Colors.primary
 }
 
 // MARK: - Loan purpose options per loan type

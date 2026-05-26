@@ -32,7 +32,9 @@ struct KYCStatusBanner: View {
             Image(systemName: "chevron.right").foregroundColor(c.tint).font(.system(size: 13))
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Color.white)
+//        .background(Color.white)
+		.glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 34))
+
         .overlay(RoundedRectangle(cornerRadius: AppTheme.Radius.pill).stroke(c.border, lineWidth: 1.5))
         .cornerRadius(AppTheme.Radius.pill)
     }

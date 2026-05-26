@@ -25,16 +25,16 @@ struct HeroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("TOTAL OUTSTANDING BALANCE")
-                .font(.system(size: 11, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(.white.opacity(0.85))
                 .kerning(1.2)
 
             if !activeLoans.isEmpty {
                 Text("₹\(Int(totalBalance).formatted())")
-                    .font(.system(size: 42, weight: .black))
+                    .font(.largeTitle.weight(.black))
                     .foregroundColor(.white)
                 Text("Across \(activeLoans.count) active \(activeLoans.count == 1 ? "loan" : "loans")")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.footnote.bold())
                     .foregroundColor(.white.opacity(0.8))
                     .padding(.bottom, 6)
                 HStack {
@@ -55,7 +55,7 @@ struct HeroCard: View {
                 HStack(spacing: 4) {
                     Spacer()
                     Text("Tap to view details")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.bold())
                         .foregroundColor(.white.opacity(0.7))
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
@@ -65,13 +65,13 @@ struct HeroCard: View {
 
             } else {
                 Text("₹0")
-                    .font(.system(size: 48, weight: .black))
+                    .font(.largeTitle.weight(.black))
                     .foregroundColor(.white)
                 Text("No Active Loans")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.subheadline.bold())
                     .foregroundColor(.white.opacity(0.85))
                 Text("Once your loan is approved and disbursed, all details will appear here.")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(.white.opacity(0.65))
                     .padding(.top, 4)
             }
@@ -80,12 +80,13 @@ struct HeroCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             LinearGradient(
-                colors: [AppTheme.Colors.primary, Color(hex: "5E37D2")],
+                colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
         )
-        .cornerRadius(AppTheme.Radius.large)
+		.cornerRadius(AppTheme.Radius.large)
+		.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20))
         .shadow(color: AppTheme.Colors.primary.opacity(0.3), radius: 12, x: 0, y: 6)
     }
 }
@@ -94,8 +95,8 @@ struct MetaItem: View {
     let label: String; let value: String
     var body: some View {
         VStack(spacing: 4) {
-            Text(label).font(.system(size: 9, weight: .bold)).foregroundColor(.white.opacity(0.7))
-            Text(value).font(.system(size: 16, weight: .bold)).foregroundColor(.white)
+            Text(label).font(.caption2.bold()).foregroundColor(.white.opacity(0.7))
+            Text(value).font(.callout.bold()).foregroundColor(.white)
         }.frame(maxWidth: .infinity)
     }
 }

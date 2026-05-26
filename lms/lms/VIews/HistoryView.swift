@@ -146,14 +146,14 @@ private struct PaymentRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(loanTypeName) #\(emi.emiNumber) · \(monthLabel)")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text(paidLabel)
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(isOverdue ? AppTheme.Colors.warning : AppTheme.Colors.textSecondary)
                 if emi.lateFee > 0 {
                     Text("Penalty: ₹\(Int(emi.lateFee).formatted())")
-                        .font(.system(size: 10))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.danger)
                 }
             }
@@ -162,11 +162,11 @@ private struct PaymentRow: View {
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text("₹\(Int(displayAmount).formatted())")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.subheadline.bold())
                     .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.success)
                 // Principal / Interest breakdown
                 Text("P: ₹\(Int(emi.principalAmount).formatted())")
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
         }
@@ -251,11 +251,11 @@ private struct LoanRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text("\(application.loanType.rawValue.capitalized) Loan")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     // Status badge
                     Text(statusLabel)
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(statusColor)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -263,16 +263,16 @@ private struct LoanRow: View {
                         .cornerRadius(6)
                 }
                 Text("#LMS-\(application.id.uuidString.prefix(8).uppercased())")
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 if let progress = emiProgress {
                     Text(progress)
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.primary)
                 }
                 if activeLoan?.loanStatus == .closed {
                     Text("Closed \(closedDate)")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                 }
             }
@@ -281,13 +281,13 @@ private struct LoanRow: View {
 
             VStack(alignment: .trailing, spacing: 4) {
                 Text("₹\(Int(application.requestedAmount).formatted())")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.subheadline.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text(disbursedDate)
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 Text(String(format: "%.1f%% p.a.", application.interestRate ?? 11.5))
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
         }
@@ -317,15 +317,15 @@ private struct HistorySummaryRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 Text(value)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.title3.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
             }
             Spacer()
             Text("\(count) \(unit)\(count == 1 ? "" : "s")")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.caption.bold())
                 .foregroundColor(AppTheme.Colors.primary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
@@ -349,10 +349,10 @@ private struct EmptyHistoryView: View {
                 .font(.system(size: 40))
                 .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
             Text(subtitle)
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .multilineTextAlignment(.center)
             Spacer(minLength: 80)

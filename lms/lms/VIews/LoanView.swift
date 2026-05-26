@@ -69,7 +69,7 @@ struct LoanView: View {
                                         .font(.system(size: 10, weight: .bold))
                                 }
                             }
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.primary)
                         }
 
@@ -192,11 +192,11 @@ private struct EMICalculatorCard: View {
                 // Monthly EMI label + big number
                 VStack(spacing: 6) {
                     Text("Monthly EMI")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.subheadline.bold())
                         .foregroundColor(.white.opacity(0.75))
 
                     Text(calculatedEMI > 0 ? "₹\(Int(calculatedEMI).formatted())" : "—")
-                        .font(.system(size: 48, weight: .black))
+                        .font(.largeTitle.weight(.black))
                         .foregroundColor(.white)
                         .contentTransition(.numericText())
                         .animation(.spring(duration: 0.35), value: calculatedEMI)
@@ -209,7 +209,7 @@ private struct EMICalculatorCard: View {
                     Image(systemName: "percent")
                         .font(.system(size: 12, weight: .bold))
                     Text(String(format: "%.1f%% per annum", interestRate))
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.bold())
                 }
                 .foregroundColor(AppTheme.Colors.primary)
                 .padding(.horizontal, 18)
@@ -244,7 +244,7 @@ private struct EMICalculatorCard: View {
                 // Category Selection Dropdown Menu
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Loan Category")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
 
                     Menu {
@@ -269,7 +269,7 @@ private struct EMICalculatorCard: View {
                             }
 
                             Text(selectedTypeItem.name)
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.subheadline.bold())
                                 .foregroundColor(AppTheme.Colors.textPrimary)
 
                             Spacer()
@@ -294,17 +294,17 @@ private struct EMICalculatorCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center) {
                         Text("Loan Amount")
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Spacer()
                         // Tappable amount — shows text field when focused
                         HStack(spacing: 2) {
                             Text("₹")
-                                .font(.system(size: 22, weight: .bold))
+                                .font(.title2.bold())
                                 .foregroundColor(AppTheme.Colors.primary)
                             TextField("0", text: $loanAmountText)
                                 .keyboardType(.numberPad)
-                                .font(.system(size: 22, weight: .bold))
+                                .font(.title2.bold())
                                 .foregroundColor(AppTheme.Colors.primary)
                                 .multilineTextAlignment(.trailing)
                                 .focused(amountFieldFocused)
@@ -335,12 +335,12 @@ private struct EMICalculatorCard: View {
                         Spacer()
                         Text("₹\(Int(maxAmount).formatted())")
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.bold())
                     .foregroundColor(Color.gray.opacity(0.5))
 
                     if amountExceedsMax {
                         Text("Exceeds max limit of ₹\(Int(maxAmount).formatted())")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.caption2.bold())
                             .foregroundColor(AppTheme.Colors.danger)
                     }
                 }
@@ -353,11 +353,11 @@ private struct EMICalculatorCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Tenure")
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Spacer()
                         Text("\(selectedTenure) months")
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.primary)
                     }
 
@@ -424,7 +424,7 @@ private struct EMICalculatorCard: View {
                             Spacer()
                             Text("\(maxT) mo")
                         }
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption2.bold())
                         .foregroundColor(Color.gray.opacity(0.5))
                     }
                 }
@@ -436,7 +436,7 @@ private struct EMICalculatorCard: View {
                 // Interest type toggle
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Interest Type")
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.subheadline.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
 
                     HStack(spacing: 0) {
@@ -447,7 +447,7 @@ private struct EMICalculatorCard: View {
                                 }
                             } label: {
                                 Text(option)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.subheadline.bold())
                                     .foregroundColor(
                                         selectedRateType == option ? .white : AppTheme.Colors.primary
                                     )
@@ -464,7 +464,8 @@ private struct EMICalculatorCard: View {
                         }
                     }
                     .padding(4)
-                    .background(AppTheme.Colors.primaryLight)
+//                    .background(AppTheme.Colors.primaryLight)
+					.glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 14))
                     .cornerRadius(14)
                 }
                 .padding(.horizontal, 20)
@@ -491,11 +492,11 @@ private struct ResultBreakdownItem: View {
             HStack(spacing: 5) {
                 Circle().fill(dot).frame(width: 7, height: 7)
                 Text(label)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.caption2.bold())
                     .foregroundColor(.white.opacity(0.75))
             }
             Text(value)
-                .font(.system(size: 13, weight: .bold))
+                .font(.footnote.bold())
                 .foregroundColor(.white)
         }
         .frame(maxWidth: .infinity)
@@ -527,13 +528,13 @@ private struct LoanTypeGrid: View {
                                 .foregroundColor(Color(hex: item.iconFg))
                         }
                         Text(item.name)
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Text(item.subtitle)
-                            .font(.system(size: 11))
+                            .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.bold())
                             .foregroundColor(Color(hex: item.iconFg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -558,7 +559,7 @@ private struct AllLoanCategoriesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Select a loan category below to apply.")
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .padding(.horizontal, 4)
 
@@ -580,13 +581,13 @@ private struct AllLoanCategoriesPage: View {
                                         .foregroundColor(Color(hex: item.iconFg))
                                 }
                                 Text(item.name)
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.footnote.bold())
                                     .foregroundColor(AppTheme.Colors.textPrimary)
                                 Text(item.subtitle)
-                                    .font(.system(size: 11))
+                                    .font(.caption2)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.caption2.bold())
                                     .foregroundColor(Color(hex: item.iconFg))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)

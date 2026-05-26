@@ -28,10 +28,10 @@ struct NotificationsView: View {
                         .font(.system(size: 40))
                         .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
                     Text("No notifications yet")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text("We'll notify you about EMI dues,\napplication updates, and more.")
-                        .font(.system(size: 13))
+                        .font(.footnote)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                         .multilineTextAlignment(.center)
                     Spacer(minLength: 100)
@@ -44,7 +44,7 @@ struct NotificationsView: View {
                     if unreadCount > 0 {
                         HStack {
                             Text("\(unreadCount) unread")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.caption.bold())
                                 .foregroundColor(AppTheme.Colors.primary)
                             Spacer()
                             Button("Mark all read") {
@@ -54,7 +54,7 @@ struct NotificationsView: View {
                                     }
                                 }
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.caption.bold())
                             .foregroundColor(AppTheme.Colors.primary)
                         }
                         .padding(.horizontal, 16)
@@ -161,14 +161,14 @@ private struct NotificationRow: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(notification.title)
-                        .font(.system(size: 13, weight: notification.isRead ? .semibold : .bold))
+                        .font(.footnote.weight(notification.isRead ? .semibold : .bold))
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text(notification.message)
-                        .font(.system(size: 12, weight: notification.isRead ? .regular : .medium))
+                        .font(.caption.weight(notification.isRead ? .regular : .medium))
                         .foregroundColor(notification.isRead ? AppTheme.Colors.textSecondary : AppTheme.Colors.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(timeLabel)
-                        .font(.system(size: 10))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                         .padding(.top, 2)
                 }

@@ -38,28 +38,28 @@ enum AppTheme {
 
     // MARK: Colors
     enum Colors {
-        /// #7E58F4 — Indigo Twilight (primary brand)
-        static let primary       = Color(hex: "7E58F4")
-        /// #F0EDFF — Lavender Mist (page background)
-        static let background    = Color(hex: "F0EDFF")
-        /// #FFFFFF — White (card / surface)
-        static let surface       = Color.white
-        /// #1A1A1A — Jet Black (primary text)
-        static let textPrimary   = Color(hex: "1A1A1A")
-        /// #767676 — Dim Gray (secondary text)
-        static let textSecondary = Color(hex: "767676")
-        /// Success green
-        static let success       = Color(hex: "1A9A52")
-        /// Warning amber
-        static let warning       = Color(hex: "E07B00")
-        /// Danger red
-        static let danger        = Color(hex: "E05050")
-        /// Light purple tint for icon backgrounds
-        static let primaryLight  = Color(hex: "EDE8FD")
-        /// Light green tint
-        static let successLight  = Color(hex: "E3F9ED")
-        /// Light amber tint
-        static let warningLight  = Color(hex: "FFF3E0")
+        /// Primary brand color (from Asset Catalog)
+        static let primary       = Color("BrandPrimary")
+        /// Page background color (from Asset Catalog)
+        static let background    = Color("Background")
+        /// Card / surface background color (from Asset Catalog)
+        static let surface       = Color("Surface")
+        /// Primary text color (from Asset Catalog)
+        static let textPrimary   = Color("TextPrimary")
+        /// Secondary text color (from Asset Catalog)
+        static let textSecondary = Color("TextSecondary")
+        /// Success semantic color (from Asset Catalog)
+        static let success       = Color("Success")
+        /// Warning semantic color (from Asset Catalog)
+        static let warning       = Color("Warning")
+        /// Danger semantic color (from Asset Catalog)
+        static let danger        = Color("Danger")
+        /// Light purple tint for card / icon backgrounds (from Asset Catalog)
+        static let primaryLight  = Color("PrimaryLight")
+        /// Light green tint (from Asset Catalog)
+        static let successLight  = Color("SuccessLight")
+        /// Light amber tint (from Asset Catalog)
+        static let warningLight  = Color("WarningLight")
     }
 
     // MARK: Corner Radius
@@ -69,20 +69,6 @@ enum AppTheme {
         static let large:  CGFloat = 20
         static let card:   CGFloat = 18
         static let pill:   CGFloat = 28
-    }
-
-    // MARK: Font Sizes (using system fonts to stay Apple-native)
-    enum Font {
-        static let caption2 = SwiftUI.Font.system(size: 10, weight: .regular)
-        static let caption   = SwiftUI.Font.system(size: 11, weight: .regular)
-        static let footnote  = SwiftUI.Font.system(size: 12, weight: .regular)
-        static let subhead   = SwiftUI.Font.system(size: 13, weight: .regular)
-        static let body      = SwiftUI.Font.system(size: 15, weight: .regular)
-        static let callout   = SwiftUI.Font.system(size: 16, weight: .regular)
-        static let title3    = SwiftUI.Font.system(size: 20, weight: .semibold)
-        static let title2    = SwiftUI.Font.system(size: 22, weight: .bold)
-        static let title     = SwiftUI.Font.system(size: 28, weight: .bold)
-        static let largeTitle = SwiftUI.Font.system(size: 34, weight: .bold)
     }
 }
 
@@ -108,7 +94,7 @@ struct SectionLabel: View {
     let text: String
     var body: some View {
         Text(text.uppercased())
-            .font(.system(size: 11, weight: .bold))
+            .font(.caption2.bold())
             .foregroundColor(AppTheme.Colors.primary)
             .kerning(1.2)
     }

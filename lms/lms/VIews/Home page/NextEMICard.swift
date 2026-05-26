@@ -17,20 +17,20 @@ struct NextEMICard: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(isOverdue ? "EMI Overdue!" : "Next EMI due")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.bold())
                     .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.textPrimary)
                 Text("₹ \(Int(emi.amount + emi.lateFee).formatted())")
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.title.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text(isOverdue
                      ? "\(formattedDate) · Penalty: ₹\(Int(emi.lateFee).formatted())"
                      : "\(formattedDate) · \(daysLeft) days left")
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.textSecondary)
             }
             Spacer()
             Button("Pay Now") {}
-                .font(.system(size: 14, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(.white)
                 .padding(.horizontal, 20).padding(.vertical, 12)
                 .background(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)

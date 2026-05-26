@@ -330,12 +330,12 @@ private struct ProfileHeaderCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(profile.firstName) \(profile.lastName)")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.callout.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
 
                 // ID shown as the linked bank account number
                 Text("ID: XXXX XXXX 4821")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.primary)
 
             }
@@ -378,7 +378,7 @@ private struct KYCStatusBadge: View {
             Image(systemName: c.icon)
                 .font(.system(size: 11))
             Text(c.label)
-                .font(.system(size: 11, weight: .bold))
+                .font(.caption2.bold())
         }
         .foregroundColor(c.fg)
         .padding(.horizontal, 10)
@@ -407,10 +407,10 @@ private struct StartKYCCard: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Start KYC")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.subheadline.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text("Upload PAN, Aadhaar and address proof")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                 }
 
@@ -421,7 +421,7 @@ private struct StartKYCCard: View {
             }
 
             Button("Start KYC", action: onStart)
-                .font(.system(size: 13, weight: .bold))
+                .font(.footnote.bold())
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
@@ -442,7 +442,7 @@ private struct KYCDocumentsCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("KYC Documents")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.subheadline.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Spacer()
                 KYCStatusBadge(status: kycProfile.overallStatus)
@@ -454,7 +454,7 @@ private struct KYCDocumentsCard: View {
 
             if kycProfile.needsReupload {
                 Button("Re-upload Required Documents", action: onReupload)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.footnote.bold())
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
@@ -493,11 +493,11 @@ private struct KYCDocRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(document.documentType)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 if let notes = document.officerNotes, document.reuploadRequired {
                     Text(notes)
-                        .font(.system(size: 10))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -510,7 +510,7 @@ private struct KYCDocRow: View {
                 Image(systemName: c.icon)
                     .font(.system(size: 11))
                 Text(c.label)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.bold())
             }
             .foregroundColor(c.color)
         }
@@ -531,7 +531,7 @@ private struct ProfileAllApplicationsTrackerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Track Applications")
-                .font(.system(size: 14, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
 
             if hasSubmittedKYC {
@@ -580,7 +580,7 @@ private struct ProfileAllApplicationsTrackerCard: View {
                         .foregroundColor(AppTheme.Colors.textSecondary)
                         .frame(width: 30, height: 30)
                     Text("No applications to track")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.caption.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Spacer()
                 }
@@ -714,10 +714,10 @@ private struct TrackerStatusRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text(subtitle)
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .lineLimit(1)
             }
@@ -725,7 +725,7 @@ private struct TrackerStatusRow: View {
             Spacer()
 
             Text(status)
-                .font(.system(size: 10, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(statusColor)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 4)
@@ -778,18 +778,18 @@ private struct ProfileApplicationTrackerCard: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Track Application")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.subheadline.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text("APP\(application.id.uuidString.prefix(7).uppercased())")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.primary)
                     Text("\(application.loanType.rawValue.capitalized) Loan · ₹\(Int(application.requestedAmount).formatted())")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                 }
                 Spacer()
                 Text(statusBadge)
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(Color(hex: "B45E00"))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -819,12 +819,12 @@ private struct ProfileApplicationTrackerCard: View {
                                             .foregroundColor(.white)
                                     } else {
                                         Text("\(idx + 1)")
-                                            .font(.system(size: 11, weight: .bold))
+                                            .font(.caption2.bold())
                                             .foregroundColor(AppTheme.Colors.textSecondary)
                                     }
                                 }
                                 Text(step.label)
-                                    .font(.system(size: 9))
+                                    .font(.caption2)
                                     .multilineTextAlignment(.center)
                                     .foregroundColor(step.done ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -842,11 +842,11 @@ private struct ProfileApplicationTrackerCard: View {
                         .font(.system(size: 11))
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text("Submitted on \(submittedDate)")
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Spacer()
                     Button("View Details", action: onDetails)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.primary)
                 }
             }
@@ -903,10 +903,10 @@ private struct ProfileSection: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 Text(row.value)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.bold())
                     .foregroundColor(row.titleColor)
             }
             Spacer()
@@ -1074,12 +1074,12 @@ private struct ContactDetailsSheet: View {
                     Button("Send OTP") {
                         verificationCode = ""
                     }
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.footnote.bold())
                     .foregroundColor(AppTheme.Colors.primary)
                 }
 
                 Text(kind == .phone ? "We will verify this number before using it for EMI and loan alerts." : "We will verify this email before using it for account communication.")
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
         }
@@ -1147,18 +1147,18 @@ private struct KYCTrackingDetailsSheet: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(document.documentType)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.footnote.bold())
                                 Spacer()
                                 Text(documentStatusText(document))
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.caption2.bold())
                                     .foregroundColor(documentStatusColor(document))
                             }
                             Text("Uploaded on \(Self.date(document.uploadedAt))")
-                                .font(.system(size: 11))
+                                .font(.caption2)
                                 .foregroundColor(AppTheme.Colors.textSecondary)
                             if let notes = document.officerNotes, !notes.isEmpty {
                                 Text(notes)
-                                    .font(.system(size: 11))
+                                    .font(.caption2)
                                     .foregroundColor(AppTheme.Colors.danger)
                             }
                         }
@@ -1246,7 +1246,7 @@ private struct KYCManagementSheet: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Verification status")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.footnote.bold())
                         KYCStatusBadge(status: kycProfile?.overallStatus ?? .pending)
                     }
                     Spacer()
@@ -1277,7 +1277,7 @@ private struct KYCManagementSheet: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundColor(AppTheme.Colors.danger)
                 }
             }
@@ -1438,7 +1438,7 @@ private struct SupportSheet: View {
 
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundColor(AppTheme.Colors.danger)
                 }
             }

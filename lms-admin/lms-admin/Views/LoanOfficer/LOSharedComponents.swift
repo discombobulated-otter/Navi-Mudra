@@ -484,21 +484,10 @@ struct LONavigationTopBarActions: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: onBell) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: "bell")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
-                        .frame(width: 36, height: 36)
-                    if unreadCount > 0 {
-                        ZStack {
-                            Circle().fill(Color.red).frame(width: 14, height: 14)
-                            Text("\(min(unreadCount, 9))")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundColor(.white)
-                        }
-                        .offset(x: -2, y: 5)
-                    }
-                }
+                Image(systemName: "bell")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)
 

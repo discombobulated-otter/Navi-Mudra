@@ -116,7 +116,7 @@ struct SignUpView: View {
                             
                             if !isOver18 {
                                 Text("You must be 18+")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.caption2.bold())
                                     .foregroundStyle(.red)
                                     .padding(.horizontal, 4)
                             }
