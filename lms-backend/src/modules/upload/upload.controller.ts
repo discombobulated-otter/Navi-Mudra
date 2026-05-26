@@ -19,18 +19,37 @@ class UploadController {
     });
   });
 
-  generateS3PresignedUrl = asyncHandler(async (req: Request, res: Response) => {
-    const { filename, contentType } = req.body;
-
-    if (!filename || !contentType) {
-      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Both filename and contentType are required');
+  uploadToS3 = asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'No file provided for upload');
     }
 
-    const { uploadUrl, fileUrl } = await uploadService.generateS3PresignedUrl(filename, contentType);
+    const key = await uploadService.uploadToS3(
+      req.file.buffer,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.size
+    );
 
     res.status(HTTP_CODES.OK).json({
       status: 'success',
-      data: { uploadUrl, fileUrl },
+      data: { filename: key },
+      message: 'File uploaded to S3 successfully',
+    });
+  });
+
+  getS3SignedUrl = asyncHandler(async (req: Request, res: Response) => {
+    const { key } = req.params;
+
+    if (!key) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Missing file key');
+    }
+
+    const signedUrl = await uploadService.getS3SignedUrl(key);
+
+    res.status(HTTP_CODES.OK).json({
+      status: 'success',
+      data: { url: signedUrl },
       message: 'S3 Presigned URL generated successfully',
     });
   });

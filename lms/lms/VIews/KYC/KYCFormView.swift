@@ -749,13 +749,13 @@ struct KYCFormView: View {
                 // Upload Selfie
                 var finalSelfieUrl: String? = nil
                 if isSelfieUploaded, let selfieImage = capturedSelfieImage, let data = selfieImage.jpegData(compressionQuality: 0.8) {
-                    finalSelfieUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "selfie.jpg").absoluteString
+                    finalSelfieUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "selfie.jpg").absoluteString
                 }
 
                 // Upload Signature
                 var finalSignatureUrl: String? = nil
                 if isSignatureUploaded, let data = try? await signatureItem?.loadTransferable(type: Data.self) {
-                    finalSignatureUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "signature.jpg").absoluteString
+                    finalSignatureUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "signature.jpg").absoluteString
                 }
 
                 profile.userPhotoUrl        = finalSelfieUrl ?? profile.userPhotoUrl
@@ -766,19 +766,19 @@ struct KYCFormView: View {
                 // Upload Aadhaar Front
                 var aadhaarFrontUrl: URL? = nil
                 if isAadhaarFrontUploaded, let data = try? await aadhaarFrontItem?.loadTransferable(type: Data.self) {
-                    aadhaarFrontUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "aadhaar_front.jpg")
+                    aadhaarFrontUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_front.jpg")
                 }
                 
                 // Upload Aadhaar Back
                 var aadhaarBackUrl: URL? = nil
                 if isAadhaarBackUploaded, let data = try? await aadhaarBackItem?.loadTransferable(type: Data.self) {
-                    aadhaarBackUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "aadhaar_back.jpg")
+                    aadhaarBackUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_back.jpg")
                 }
                 
                 // Upload PAN Card
                 var panUrl: URL? = nil
                 if isPanUploaded, let data = try? await panItem?.loadTransferable(type: Data.self) {
-                    panUrl = try await viewModel.uploadMediaToCloudinary(fileData: data, filename: "pan.jpg")
+                    panUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "pan.jpg")
                 }
 
                 if let doc = viewModel.session.kycProfile?.documents.first(where: {
