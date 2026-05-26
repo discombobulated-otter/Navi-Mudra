@@ -3,6 +3,7 @@
 
 import SwiftUI
 import PhotosUI
+import CoreLocation
 
 struct KYCFormView: View {
     @Environment(\.dismiss) private var dismiss
@@ -122,7 +123,7 @@ struct KYCFormView: View {
                     Section(header: Text("Professional Details")) {
                         Picker("Occupation", selection: $occupation) {
                             if occupation.isEmpty { Text("Select Occupation").tag("") }
-                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed"], id: \.self) {
+                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed","Housewife"], id: \.self) {
                                 Text($0).tag($0)
                             }
                         }
@@ -147,6 +148,9 @@ struct KYCFormView: View {
                                 .onChange(of: permanentPincode) { _, newValue in
                                     let filtered = newValue.filter { $0.isNumber }
                                     permanentPincode = String(filtered.prefix(6))
+                                    if permanentPincode.count == 6 {
+                                        autoFillCityState(for: permanentPincode, isPermanent: true)
+                                    }
                                 }
                         }
                     }
@@ -178,6 +182,9 @@ struct KYCFormView: View {
                                     .onChange(of: currentPincode) { _, newValue in
                                         let filtered = newValue.filter { $0.isNumber }
                                         currentPincode = String(filtered.prefix(6))
+                                        if currentPincode.count == 6 {
+                                            autoFillCityState(for: currentPincode, isPermanent: false)
+                                        }
                                     }
                             }
                         } else {
@@ -588,6 +595,31 @@ struct KYCFormView: View {
         isSignatureUploaded = false
     }
 
+    // MARK: - Auto-fill City & State via CLGeocoder
+    private func autoFillCityState(for pincode: String, isPermanent: Bool) {
+        guard pincode.count == 6 else { return }
+        
+        let geocoder = CLGeocoder()
+        
+        geocoder.geocodeAddressString("\(pincode), India") { placemarks, error in
+            guard error == nil,
+                  let placemark = placemarks?.first else { return }
+            
+            let city  = placemark.locality ?? placemark.subAdministrativeArea ?? ""
+            let state = placemark.administrativeArea ?? ""
+            
+            DispatchQueue.main.async {
+                if isPermanent {
+                    permanentCity  = city
+                    permanentState = state
+                } else {
+                    currentCity  = city
+                    currentState = state
+                }
+            }
+        }
+    }
+
     // MARK: - Submit
     private func submitKYCForm() {
         isSubmitting = true
@@ -705,3 +737,4 @@ struct LineDrawingPlaceholder: Shape {
         return path
     }
 }
+
