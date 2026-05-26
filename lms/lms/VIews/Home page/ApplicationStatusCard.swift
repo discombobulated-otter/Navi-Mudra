@@ -27,9 +27,9 @@ struct ApplicationStatusCard: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(application.loanType.rawValue.capitalized) Loan · \(statusLabel)")
-                    .font(.system(size: 13, weight: .semibold)).foregroundColor(AppTheme.Colors.textPrimary)
+                    .font(.footnote.bold()).foregroundColor(AppTheme.Colors.textPrimary)
                 Text("₹\(Int(application.requestedAmount).formatted()) · \(application.tenureMonths) months")
-                    .font(.system(size: 12)).foregroundColor(AppTheme.Colors.textSecondary)
+                    .font(.caption).foregroundColor(AppTheme.Colors.textSecondary)
             }
             Spacer()
             Circle().fill(statusColor).frame(width: 10, height: 10)

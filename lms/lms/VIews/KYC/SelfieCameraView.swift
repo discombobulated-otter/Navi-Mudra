@@ -225,7 +225,7 @@ struct SimulatedCameraFeedView: View {
                     .foregroundColor(.white.opacity(0.35))
                 
                 Text("CAMERA VIEWFINDER ACTIVE")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(.white.opacity(0.4))
                     .tracking(2)
             }
@@ -258,11 +258,11 @@ struct SimulatedSelfieView: View {
                 
                 VStack(spacing: 4) {
                     Text("Verified KYC Selfie")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.title3.bold())
                         .foregroundColor(.white)
                     
                     Text("Simulator Capture")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundColor(.white.opacity(0.8))
                 }
             }
@@ -404,7 +404,7 @@ struct SelfieCameraView: View {
                         VStack {
                             Spacer()
                             Text("Align face inside guide")
-                                .font(.system(size: 14, weight: .bold))
+                                .font(.subheadline.bold())
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 18)
                                 .padding(.vertical, 8)

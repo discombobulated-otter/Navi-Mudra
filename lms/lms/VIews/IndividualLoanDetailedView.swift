@@ -63,7 +63,7 @@ struct IndividualLoanDetailedView: View {
                         .font(.system(size: 44))
                         .foregroundColor(AppTheme.Colors.danger)
                     Text("Loan details not found")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.callout.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,10 +90,10 @@ struct IndividualLoanDetailedView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(loanTypeName)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.callout.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text("Disbursed on \(formatDate(loan.disbursedDate, format: "MMMM d, yyyy"))")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                 }
                 Spacer()
@@ -105,12 +105,12 @@ struct IndividualLoanDetailedView: View {
             // Loan ID Row with Copy action
             HStack {
                 Text("LOAN ID:")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .kerning(0.5)
                 
                 Text(loan.id.uuidString)
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -133,7 +133,7 @@ struct IndividualLoanDetailedView: View {
                             .font(.system(size: 11))
                         if copiedToClipboard {
                             Text("Copied")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.caption2.bold())
                         }
                     }
                     .foregroundColor(copiedToClipboard ? AppTheme.Colors.success : AppTheme.Colors.primary)
@@ -186,12 +186,12 @@ struct IndividualLoanDetailedView: View {
         VStack(spacing: 12) {
             HStack {
                 Text("REPAYMENT PROGRESS")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .kerning(0.5)
                 Spacer()
                 Text(String(format: "%.0f%% Paid", progressFraction * 100))
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.bold())
                     .foregroundColor(AppTheme.Colors.primary)
             }
 
@@ -215,19 +215,19 @@ struct IndividualLoanDetailedView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("EMIs PAID")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text("\(loan.totalEMIsPaid) EMIs")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("EMIs REMAINING")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text("\(loan.totalEMIsPending) EMIs")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
             }
@@ -243,7 +243,7 @@ struct IndividualLoanDetailedView: View {
     private func timelineSection(loan: ActiveLoan) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Repayment Timeline")
-                .font(.system(size: 15, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
                 .padding(.horizontal, 4)
 
@@ -288,7 +288,7 @@ struct IndividualLoanDetailedView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("EMI #\(emi.emiNumber)")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         
                         Group {
@@ -305,7 +305,7 @@ struct IndividualLoanDetailedView: View {
                                 Text("Due on \(formatDate(emi.dueDate))")
                             }
                         }
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.textSecondary)
                     }
 
@@ -313,12 +313,12 @@ struct IndividualLoanDetailedView: View {
 
                     VStack(alignment: .trailing, spacing: 4) {
                         Text("₹\(Int(emi.amount).formatted())")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         
                         if emi.lateFee > 0 {
                             Text("+₹\(Int(emi.lateFee)) Late Fee")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.caption2.bold())
                                 .foregroundColor(AppTheme.Colors.danger)
                         }
                     }
@@ -334,7 +334,7 @@ struct IndividualLoanDetailedView: View {
                                     .frame(width: 64, height: 28)
                             } else {
                                 Text("Pay")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(.caption.bold())
                                     .foregroundColor(.white)
                                     .frame(width: 64, height: 28)
                                     .background(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
@@ -348,7 +348,7 @@ struct IndividualLoanDetailedView: View {
                 }
 
                 Text("Principal: ₹\(Int(emi.principalAmount).formatted()) · Interest: ₹\(Int(emi.interestAmount).formatted())")
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.85))
                     .padding(.bottom, 12)
             }
@@ -367,11 +367,11 @@ struct IndividualLoanDetailedView: View {
     private func metricGridCell(label: String, value: String, valueColor: Color = AppTheme.Colors.textPrimary) -> some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .kerning(0.5)
             Text(value)
-                .font(.system(size: 14, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(valueColor)
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
@@ -398,7 +398,7 @@ struct IndividualLoanDetailedView: View {
         }
 
         return Text(label)
-            .font(.system(size: 11, weight: .bold))
+            .font(.caption2.bold())
             .foregroundColor(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

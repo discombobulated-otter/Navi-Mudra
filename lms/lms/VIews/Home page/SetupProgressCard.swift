@@ -21,10 +21,10 @@ struct SetupProgressCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Setup progress")
-                    .font(.system(size: 14, weight: .bold)).foregroundColor(AppTheme.Colors.textPrimary)
+                    .font(.subheadline.bold()).foregroundColor(AppTheme.Colors.textPrimary)
                 Spacer()
                 Text("\(doneCount) of \(steps.count) done")
-                    .font(.system(size: 12, weight: .semibold)).foregroundColor(AppTheme.Colors.primary)
+                    .font(.caption.bold()).foregroundColor(AppTheme.Colors.primary)
             }
             ProgressView(value: Double(doneCount), total: Double(steps.count))
                 .tint(AppTheme.Colors.primary).scaleEffect(x: 1, y: 1.5)
@@ -44,14 +44,14 @@ struct SetupProgressCard: View {
                                     .font(.system(size: 10, weight: .bold)).foregroundColor(.white)
                             } else {
                                 Text("\(index + 1)")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.caption2.bold())
                                     .foregroundColor(index == doneCount
                                                      ? AppTheme.Colors.primary
                                                      : AppTheme.Colors.textSecondary)
                             }
                         }
                         Text(step.label)
-                            .font(.system(size: 9)).multilineTextAlignment(.center)
+                            .font(.caption2).multilineTextAlignment(.center)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                     }
                     Spacer(minLength: 0)

@@ -272,7 +272,7 @@ struct KYCFormView: View {
                     if let error = errorMessage {
                         Section {
                             Text(error)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.footnote.bold())
                                 .foregroundColor(AppTheme.Colors.danger)
                         }
                     }
@@ -286,7 +286,7 @@ struct KYCFormView: View {
                                     ProgressView().tint(.white)
                                 } else {
                                     Text("Submit KYC for Review")
-                                        .font(.system(size: 16, weight: .bold))
+                                        .font(.callout.bold())
                                 }
                                 Spacer()
                             }
@@ -374,17 +374,17 @@ struct KYCFormView: View {
                                 }
                                 HStack(spacing: 4) {
                                     Text("Captured")
-                                        .font(.system(size: 13))
+                                        .font(.footnote)
                                         .foregroundColor(AppTheme.Colors.success)
                                     Image(systemName: "camera.fill")
                                         .foregroundColor(AppTheme.Colors.success)
-                                        .font(.system(size: 15))
+                                        .font(.subheadline)
                                 }
                             }
                         } else {
                             HStack(spacing: 6) {
                                 Text("Not Captured")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Image(systemName: "camera")
                                     .font(.system(size: 16))
@@ -448,27 +448,27 @@ struct KYCFormView: View {
                             // Uploaded state
                             HStack(spacing: 4) {
                                 Text("Uploaded")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.success)
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundColor(AppTheme.Colors.success)
-                                    .font(.system(size: 15))
+                                    .font(.subheadline)
                             }
                         } else if needsReupload {
                             // Re-upload required
                             HStack(spacing: 4) {
                                 Text("Re-upload")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.danger)
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundColor(AppTheme.Colors.danger)
-                                    .font(.system(size: 15))
+                                    .font(.subheadline)
                             }
                         } else {
                             // Not uploaded — initial state for ALL sections including biometrics
                             HStack(spacing: 6) {
                                 Text("Not Uploaded")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Image(systemName: "arrow.up.circle")
                                     .font(.system(size: 16))
@@ -501,7 +501,7 @@ struct KYCFormView: View {
             // ── Rejection note (shown only when re-upload is required)
             if needsReupload, let notes = rejectionNotes {
                 Text("Note: \(notes)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.danger)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
@@ -526,10 +526,10 @@ struct KYCFormView: View {
             }
             VStack(spacing: 10) {
                 Text("KYC Submitted Successfully")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.title2.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text("Your documents have been securely received. Our credit officers will verify them within 24 hours.")
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
@@ -544,7 +544,7 @@ struct KYCFormView: View {
                 }
             } label: {
                 Text("Back to Home")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.callout.bold())
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)

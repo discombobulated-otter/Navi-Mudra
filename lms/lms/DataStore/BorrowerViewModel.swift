@@ -57,7 +57,7 @@ public final class BorrowerViewModel {
         )
         
         guard let url = URL(string: response.data.url) else {
-            throw BorrowerError.systemError
+            throw BorrowerError.unknownError
         }
         
         return url
