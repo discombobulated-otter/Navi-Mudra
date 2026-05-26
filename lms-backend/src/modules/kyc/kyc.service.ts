@@ -59,6 +59,8 @@ export class KycService {
       data: { overallStatus: 'submitted' },
     });
 
+    await this.assignLoanOfficerIfNone(kycProfileId);
+
     return document;
   }
 
@@ -100,7 +102,31 @@ export class KycService {
       data: { overallStatus: 'submitted' },
     });
 
+    await this.assignLoanOfficerIfNone(profile.kycProfile.id);
+
     return updatedDocument;
+  }
+
+  private async assignLoanOfficerIfNone(kycProfileId: string) {
+    const kyc = await prisma.kYCProfile.findUnique({ where: { id: kycProfileId } });
+    if (!kyc || kyc.officerAssignedId) return;
+
+    // Find the loan officer with the least number of assigned KYC applications
+    const officer = await prisma.bankEmployee.findFirst({
+      where: { role: 'officer' },
+      orderBy: {
+        kycProfiles: {
+          _count: 'asc',
+        },
+      },
+    });
+
+    if (officer) {
+      await prisma.kYCProfile.update({
+        where: { id: kycProfileId },
+        data: { officerAssignedId: officer.id },
+      });
+    }
   }
 }
 

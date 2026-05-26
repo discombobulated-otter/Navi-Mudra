@@ -35,28 +35,30 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
-    public func uploadMediaToCloudinary(fileData: Data, filename: String) async throws -> URL {
+    public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
         isLoading = true
         defer { isLoading = false }
         
-        struct CloudinaryResponse: Codable {
+        struct S3UploadResponse: Codable {
             let status: String
-            let data: CloudinaryData
+            let data: S3Data
             
-            struct CloudinaryData: Codable {
-                let url: String
+            struct S3Data: Codable {
+                let filename: String
             }
         }
         
-        let response: CloudinaryResponse = try await NetworkService.shared.uploadFile(
-            path: "upload/cloudinary",
+        let response: S3UploadResponse = try await NetworkService.shared.uploadFile(
+            path: "upload/s3bucket",
             fileData: fileData,
             filename: filename,
             mimeType: "image/jpeg",
             requiresAuth: true
         )
         
-        guard let url = URL(string: response.data.url) else {
+        // We'll store the S3 key as the URL string. 
+        // Later, to view it, we must fetch a signed URL from the backend.
+        guard let url = URL(string: response.data.filename) else {
             throw BorrowerError.unknownError
         }
         

@@ -19,7 +19,10 @@ router.use(authenticate);
 // Route for Cloudinary upload (expects multipart/form-data with a 'file' field)
 router.post('/cloudinary', upload.single('file'), uploadController.uploadToCloudinary);
 
-// Route for generating an S3 presigned URL
-router.post('/s3bucket', uploadController.generateS3PresignedUrl);
+// Route for S3 upload (expects multipart/form-data with a 'file' field)
+router.post('/s3bucket', upload.single('file'), uploadController.uploadToS3);
+
+// Route for getting a signed URL to view a file
+router.get('/s3bucket/:key', uploadController.getS3SignedUrl);
 
 export default router;
