@@ -130,6 +130,7 @@ model User {
   updatedAt       DateTime         @updatedAt
   
   borrowerProfile BorrowerProfile?
+  bankEmployee    BankEmployee?
   supportTickets  SupportTicket[]
   loanMessages    LoanMessage[]
   notifications   Notification[]
@@ -140,9 +141,16 @@ model User {
 
 model BankEmployee {
   id                    String            @id @default(uuid()) @db.Uuid
+  userId                String            @unique @db.Uuid
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name                  String
   email                 String            @unique
   role                  String            // "officer" | "manager" | "admin"
+  employeeCode          String?           @unique
+  branch                String?
+  phone                 String?
+  status                String            @default("active") // "active" | "suspended" | "deactivated"
+  mustChangePassword    Boolean           @default(false)
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   

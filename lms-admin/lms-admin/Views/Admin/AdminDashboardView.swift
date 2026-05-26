@@ -128,7 +128,7 @@ struct AdminProfileView: View {
             // MARK: Credentials
             Section(header: Label("Credentials", systemImage: "key.fill")) {
                 LabeledContent("Email") {
-                    Text(AdminAuthViewModel.dummyAdminEmail)
+                    Text(dataStore.currentSession?.employee.email ?? "admin@lms.demo")
                         .foregroundStyle(AppTheme.Colors.textSecondary)
                         .font(.subheadline)
                 }

@@ -52,3 +52,42 @@ body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;paddin
   };
   await transporter.sendMail(mailOptions);
 };
+
+export const sendEmployeeCredentials = async (to: string, role: string, tempPassword: string) => {
+  const roleName = role.charAt(0).toUpperCase() + role.slice(1);
+  const subject = `Welcome to LMS! Your ${roleName} Account Credentials`;
+  const text = `Welcome!\n\nYou have been invited as a ${roleName}.\n\nYour temporary password is: ${tempPassword}\n\nPlease log in and change your password immediately.`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#6366f1;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.code {font-size:24px;font-weight:bold;background:#e5e7eb;padding:15px;margin:20px 0;text-align:center;border-radius:6px;letter-spacing:2px;color:#1f2937;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>Welcome to LMS!</h2></div>
+<p>You have been invited to join the platform as a <strong>${roleName}</strong>.</p>
+<p>Here is your temporary password. You will be required to change it upon your first login:</p>
+<div class="code">${tempPassword}</div>
+<p style="font-size:14px;color:#555">Please log in to the Admin Portal to complete your setup.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+  
+  const mailOptions = {
+    from: env.EMAIL_USER,
+    to,
+    subject,
+    text,
+    html,
+  };
+  await transporter.sendMail(mailOptions);
+};

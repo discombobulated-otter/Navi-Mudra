@@ -61,6 +61,19 @@ export class AuthController {
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Employee login successful', data));
   });
 
+  employeeChangePassword = asyncHandler(async (req: Request, res: Response) => {
+    const { currentPassword, newPassword } = req.body;
+    const userId = req.user?.userId;
+    const email = req.user?.email;
+
+    if (!userId || !email) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Unauthorized');
+    }
+
+    const data = await authService.changeEmployeePassword(userId, email, currentPassword, newPassword);
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Password changed successfully', data));
+  });
+
   // ==========================================
   // PASSWORD RESET CONTROLLERS (SHARED)
   // ==========================================

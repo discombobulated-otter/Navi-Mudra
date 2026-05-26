@@ -254,6 +254,10 @@ export class AuthService {
     if (!employee) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Access denied. Not a bank employee.');
     }
+    
+    if (employee.status !== 'active') {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, `Account is ${employee.status}. Contact administrator.`);
+    }
 
     const isPasswordValid = await bcrypt.compare(data.passwordHash, user.password);
     if (!isPasswordValid) {
@@ -282,7 +286,25 @@ export class AuthService {
         image,
       },
       tokens: { accessToken, refreshToken },
+      mustChangePassword: employee.mustChangePassword,
     };
+  }
+
+  async changeEmployeePassword(userId: string, email: string, currentPasswordRaw: string, newPasswordRaw: string) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'User not found');
+    }
+
+    const isPasswordValid = await bcrypt.compare(currentPasswordRaw, user.password);
+    if (!isPasswordValid) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid current password');
+    }
+
+    const newPasswordHash = await bcrypt.hash(newPasswordRaw, 10);
+    await authRepository.updateBankEmployeePassword(email, newPasswordHash);
+
+    return { message: 'Password changed successfully' };
   }
 
   // ==========================================

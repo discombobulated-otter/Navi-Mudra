@@ -60,6 +60,11 @@ employeeRouter.post(
   authController.employeeLogin
 );
 employeeRouter.post(
+  '/change-password',
+  authenticate,
+  authController.employeeChangePassword
+);
+employeeRouter.post(
   '/forget-password',
   validate(forgetPasswordSchema),
   authController.forgotPassword
@@ -70,7 +75,7 @@ employeeRouter.post(
   authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
-  '/change-password',
+  '/reset-password',
   validate(changePasswordSchema),
   authController.resetPassword
 );
@@ -99,8 +104,19 @@ globalAuthRouter.get(
 import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
+import adminRouter from '../modules/admin/admin.routes';
+import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+
+// Employee authenticated routes (e.g., change password)
+employeeRouter.post(
+  '/change-password-auth',
+  authenticate,
+  validate(employeeChangePasswordSchema),
+  authController.employeeChangePassword
+);
 
 // Mount Sub-routers
+router.use('/admin', adminRouter);
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);

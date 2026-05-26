@@ -1,0 +1,89 @@
+import { adminRepository } from './admin.repository';
+import { authRepository } from '../auth/auth.repository';
+import { ApiError } from '../../utils/ApiError';
+import { HTTP_CODES } from '../../constants/http-codes';
+import bcrypt from 'bcryptjs';
+import { prisma } from '../../config/prisma';
+import { sendEmployeeCredentials } from '../../services/email.service';
+
+export class AdminService {
+  async inviteEmployee(data: { name: string; email: string; role: string; branch?: string }) {
+    // 1. Check if user already exists
+    const existingUser = await authRepository.findUserByEmail(data.email);
+    if (existingUser) {
+      throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
+    }
+
+    // 2. Generate a random temporary password (e.g., 8 characters)
+    const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2);
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+    // Generate employee code (e.g., MGR-523, LO-145)
+    const prefix = data.role === 'manager' ? 'MGR' : data.role === 'officer' ? 'LO' : 'EMP';
+    const randDigits = Math.floor(100 + Math.random() * 900);
+    const employeeCode = `${prefix}-${randDigits}`;
+
+    // 3. Create User + BankEmployee in a transaction
+    const result = await prisma.$transaction(async (tx: any) => {
+      const user = await tx.user.create({
+        data: {
+          email: data.email,
+          password: passwordHash,
+          name: data.name,
+        },
+      });
+
+      const employee = await tx.bankEmployee.create({
+        data: {
+          userId: user.id,
+          name: data.name,
+          email: data.email,
+          role: data.role,
+          employeeCode,
+          branch: data.branch,
+          mustChangePassword: true,
+          status: 'active',
+        },
+      });
+
+      return { user, employee };
+    });
+
+    // 4. Send the credentials via email
+    try {
+      await sendEmployeeCredentials(data.email, data.role, tempPassword);
+    } catch (error) {
+      console.error('Failed to send employee credentials email:', error);
+      // We don't throw here because the user is already created successfully.
+      // In a robust system, we might queue this or retry.
+    }
+
+    // We also log it for the admin as a fallback
+    console.log(`\n========================================`);
+    console.log(`NEW EMPLOYEE CREATED:`);
+    console.log(`Email: ${data.email}`);
+    console.log(`Temporary Password: ${tempPassword}`);
+    console.log(`========================================\n`);
+
+    return {
+      message: 'Employee invited successfully',
+      employee: result.employee,
+    };
+  }
+
+
+  async getEmployees(roleFilter?: string) {
+    return adminRepository.getEmployees(roleFilter);
+  }
+
+  async setEmployeeStatus(id: string, status: string) {
+    const validStatuses = ['active', 'suspended', 'deactivated'];
+    if (!validStatuses.includes(status)) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid status');
+    }
+
+    return adminRepository.updateEmployeeStatus(id, status);
+  }
+}
+
+export const adminService = new AdminService();

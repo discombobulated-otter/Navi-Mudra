@@ -109,7 +109,7 @@ struct AdminSignInView: View {
                         }
                     }
                     
-                    // Remember Me Toggle
+                    // Remember Me Toggle & Forgot Password
                     HStack {
                         Toggle(isOn: $rememberMe) {
                             Text("Remember device")
@@ -119,6 +119,15 @@ struct AdminSignInView: View {
                         .toggleStyle(AdminCheckboxToggleStyle())
                         
                         Spacer()
+                        
+                        Button(action: {
+                            path.append(.forgotPassword)
+                        }) {
+                            Text("Forgot Password?")
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppTheme.Colors.primary)
+                        }
                     }
                     
                     // Error Display
