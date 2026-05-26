@@ -1,0 +1,130 @@
+import SwiftUI
+
+// MARK: - LO KYC Hub Screen
+// Ported from the loan officer team's KYCHubScreen.swift.
+
+struct LOKYCHubScreen: View {
+    @State private var selectedTab = 0
+
+    var pendingApplications: [LOLoanApplication] {
+        loSampleApplications.filter { app in
+            app.documents.contains { $0.status == .pending || $0.status == .missing }
+        }
+    }
+
+    var approvedApplications: [LOLoanApplication] {
+        loSampleApplications.filter { app in
+            app.documents.allSatisfy { $0.status == .verified }
+        }
+    }
+
+    var rejectedApplications: [LOLoanApplication] {
+        loSampleApplications.filter { app in
+            app.documents.contains { $0.status == .rejected }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("KYC", selection: $selectedTab) {
+                Text("Applications").tag(0)
+                Text("Approved").tag(1)
+                Text("Rejected").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 16)
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 8) {
+                    switch selectedTab {
+                    case 0:
+                        kycList(pendingApplications,
+                                emptyIcon: "doc.text.viewfinder",
+                                emptyTitle: "No Pending KYC",
+                                emptySubtitle: "All applications have been reviewed.")
+                    case 1:
+                        kycList(approvedApplications,
+                                emptyIcon: "checkmark.seal.fill",
+                                emptyTitle: "No Approved KYC",
+                                emptySubtitle: "No applications have been fully approved yet.")
+                    case 2:
+                        kycList(rejectedApplications,
+                                emptyIcon: "xmark.seal.fill",
+                                emptyTitle: "No Rejected KYC",
+                                emptySubtitle: "No applications have rejected documents.")
+                    default:
+                        EmptyView()
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.bottom, 20)
+            }
+        }
+        .background(AppTheme.Colors.background)
+        .navigationTitle("KYC")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .withTopBarActions()
+    }
+
+    @ViewBuilder
+    func kycList(_ applications: [LOLoanApplication],
+                 emptyIcon: String, emptyTitle: String, emptySubtitle: String) -> some View {
+        if applications.isEmpty {
+            LOEmptyStateView(icon: emptyIcon, title: emptyTitle, subtitle: emptySubtitle)
+        } else {
+            ForEach(applications) { app in
+                NavigationLink {
+                    LOKYCReviewScreen(application: app)
+                } label: {
+                    kycRow(app)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func kycRow(_ app: LOLoanApplication) -> some View {
+        let verified    = app.documents.filter { $0.status == .verified }.count
+        let total       = app.documents.count
+        let hasRejected = app.documents.contains { $0.status == .rejected }
+
+        HStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill(hasRejected ? AppTheme.Colors.danger.opacity(0.1) : AppTheme.Colors.primaryLight)
+                    .frame(width: 44, height: 44)
+                Image(systemName: "person.fill")
+                    .foregroundColor(hasRejected ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                    .font(.system(size: 18))
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(app.borrower.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(app.id)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("\(verified)/\(total)")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(verified == total ? AppTheme.Colors.success : AppTheme.Colors.warning)
+                Text(verified == total ? "Complete" : "Pending")
+                    .font(.system(size: 11))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(AppTheme.Colors.textSecondary)
+        }
+        .padding()
+        .background(AppTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+    }
+}
+
+#Preview {
+    NavigationStack { LOKYCHubScreen() }
+}

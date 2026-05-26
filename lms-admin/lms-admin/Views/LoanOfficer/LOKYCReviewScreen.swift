@@ -1,0 +1,150 @@
+import SwiftUI
+
+// MARK: - LO KYC Review Screen
+// Ported from the loan officer team's KYCReviewScreen.swift.
+
+struct LOKYCReviewScreen: View {
+
+    let application: LOLoanApplication
+    @State private var documents: [LOKYCDocument] = []
+    @State private var showApproveAlert  = false
+    @State private var selectedDocument: LOKYCDocument? = nil
+
+    var verifiedCount: Int { documents.filter { $0.status == .verified }.count }
+    var allVerified: Bool  { documents.allSatisfy { $0.status == .verified } }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 10) {
+
+                    // Header
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(application.borrower.name)
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Text("Customer ID: \(application.id)")
+                            .font(.system(size: 13))
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+
+                        HStack(spacing: 12) {
+                            HStack(spacing: 4) {
+                                ForEach(documents.sorted { d1, d2 in
+                                    let s: (LOKYCDocument) -> Int = { d in
+                                        switch d.status {
+                                        case .verified: return 3
+                                        case .resubmit: return 2
+                                        case .rejected: return 1
+                                        default:        return 0
+                                        }
+                                    }
+                                    return s(d1) > s(d2)
+                                }) { doc in
+                                    Capsule()
+                                        .fill(doc.status == .verified ? AppTheme.Colors.success :
+                                              doc.status == .rejected ? AppTheme.Colors.danger :
+                                              doc.status == .resubmit ? AppTheme.Colors.warning :
+                                              Color.gray.opacity(0.18))
+                                        .frame(height: 6)
+                                }
+                            }
+                            Text("\(verifiedCount)/\(documents.count)")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(AppTheme.Colors.success)
+                                .layoutPriority(1)
+                        }
+                        .padding(.vertical, 4)
+
+                        Text("\(verifiedCount) of \(documents.count) documents verified")
+                            .font(.system(size: 12))
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                    }
+
+                    SectionLabel(text: "Documents").padding(.top, 10)
+
+                    ForEach(Array(documents.enumerated()), id: \.element.id) { _, doc in
+                        Button { selectedDocument = doc } label: {
+                            documentRow(doc)
+                        }
+                    }
+
+                    Spacer(minLength: 100)
+                }
+                .padding()
+            }
+
+            // Fixed bottom button
+            VStack(spacing: 0) {
+                Button { showApproveAlert = true } label: {
+                    HStack(spacing: 8) {
+                        if allVerified { Image(systemName: "checkmark.shield.fill") }
+                        Text(allVerified ? "Approve All KYC" : "Verify Remaining")
+                    }
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(allVerified ? AppTheme.Colors.success : AppTheme.Colors.primary)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                }
+                .padding()
+            }
+        }
+        .background(AppTheme.Colors.background)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { documents = application.documents }
+        .alert("KYC Verification", isPresented: $showApproveAlert) {
+            if allVerified {
+                Button("Approve") {}
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
+        } message: {
+            Text(allVerified
+                 ? "All KYC documents have been verified. Approve KYC?"
+                 : "Not all documents are verified yet. Please verify all documents before approving.")
+        }
+        .sheet(item: $selectedDocument) { doc in
+            if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
+                NavigationStack { LODocumentViewerScreen(document: $documents[idx]) }
+            }
+        }
+    }
+
+    func documentRow(_ doc: LOKYCDocument) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: AppTheme.Radius.small)
+                    .fill(doc.status == .verified ? AppTheme.Colors.successLight :
+                          doc.status == .rejected ? AppTheme.Colors.danger.opacity(0.1) :
+                          AppTheme.Colors.primaryLight)
+                    .frame(width: 40, height: 40)
+                Image(systemName: doc.status.icon)
+                    .font(.system(size: 16))
+                    .foregroundColor(doc.status.color)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(doc.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text(doc.type)
+                    .font(.system(size: 12))
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+            Spacer()
+            LOStatusBadge(text: doc.status.rawValue, color: doc.status.color)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12))
+                .foregroundColor(AppTheme.Colors.textSecondary)
+        }
+        .padding()
+        .background(AppTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+    }
+}
+
+#Preview {
+    NavigationStack { LOKYCReviewScreen(application: loSampleApplications[0]) }
+}

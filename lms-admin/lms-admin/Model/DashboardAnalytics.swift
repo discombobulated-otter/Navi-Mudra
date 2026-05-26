@@ -118,9 +118,9 @@ public struct ApplicationSummary: Codable, Identifiable {
     public let borrowerName: String
     public let loanType: String
     public let requestedAmount: Double
-    public let status: String
+    public var status: String
     public let assignedOfficerId: UUID?
-    public let assignedManagerId: UUID?
+    public var assignedManagerId: UUID?
     public let submittedDate: Date
     public var lastUpdated: Date
     

@@ -13,8 +13,9 @@ struct ProfileView: View {
 
     @State private var activeSheet: ProfileSheet?
     @State private var showLogoutAlert = false
-    @State private var email = "arjun.mehta@email.com"
-    @State private var phone = "+91 98765 43210"
+    @State private var showKYCForm = false
+    @State private var email = ""
+    @State private var phone = ""
 
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
@@ -40,7 +41,7 @@ struct ProfileView: View {
                     } else {
                         StartKYCCard(
                             status: kycProfile?.overallStatus ?? .pending,
-                            onStart: { activeSheet = .kyc }
+                            onStart: { showKYCForm = true }
                         )
                     }
 
@@ -100,16 +101,35 @@ struct ProfileView: View {
                         ])
                     }
 
-                    // ── Address section
-                    if profile.addressLine1 != nil || profile.addressLine2 != nil {
+                    // ── Current Address section
+                    if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
                         VStack(alignment: .leading, spacing: 6) {
-                            SectionLabel(text: "Address")
+                            SectionLabel(text: "Current Address")
                             ProfileSection(rows: [
                                 ProfileDetailRow(
                                     icon: "mappin.circle.fill",
                                     tint: "7E58F4",
-                                    title: "Address",
-                                    value: [profile.addressLine1, profile.addressLine2, profile.city, profile.state, profile.pincode]
+                                    title: "Current Address",
+                                    value: [profile.currentAddressLine1, profile.currentAddressLine2, profile.currentCity, profile.currentState, profile.currentPincode, profile.currentCountry]
+                                        .compactMap { $0 }
+                                        .filter { !$0.isEmpty }
+                                        .joined(separator: ", "),
+                                    action: { activeSheet = .editProfile }
+                                )
+                            ])
+                        }
+                    }
+
+                    // ── Permanent Address section
+                    if profile.permanentAddressLine1 != nil || profile.permanentAddressLine2 != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionLabel(text: "Permanent Address")
+                            ProfileSection(rows: [
+                                ProfileDetailRow(
+                                    icon: "house.circle.fill",
+                                    tint: "7E58F4",
+                                    title: "Permanent Address",
+                                    value: [profile.permanentAddressLine1, profile.permanentAddressLine2, profile.permanentCity, profile.permanentState, profile.permanentPincode, profile.permanentCountry]
                                         .compactMap { $0 }
                                         .filter { !$0.isEmpty }
                                         .joined(separator: ", "),
@@ -123,13 +143,6 @@ struct ProfileView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionLabel(text: "Settings")
                         ProfileSection(rows: [
-                            ProfileDetailRow(
-                                icon: "building.columns.fill",
-                                tint: "7E58F4",
-                                title: "Bank Details",
-                                value: "Linked account, IFSC",
-                                action: { activeSheet = .bank }
-                            ),
                             ProfileDetailRow(
                                 icon: "hand.raised.fill",
                                 tint: "7E58F4",
@@ -178,6 +191,9 @@ struct ProfileView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showKYCForm) {
+            KYCFormView(viewModel: viewModel)
+        }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
         }
@@ -188,6 +204,16 @@ struct ProfileView: View {
             }
         } message: {
             Text("You can sign back in with your registered mobile number.")
+        }
+        .onAppear {
+            if let profile = profile {
+                if email.isEmpty {
+                    email = profile.email ?? "arjun.mehta@email.com"
+                }
+                if phone.isEmpty {
+                    phone = profile.phone ?? "+91 98765 43210"
+                }
+            }
         }
     }
 
@@ -214,6 +240,13 @@ struct ProfileView: View {
                 ApplicationDetailsSheet(application: application)
             case .contact(let kind):
                 ContactDetailsSheet(kind: kind, email: $email, phone: $phone) {
+                    if var updatedProfile = profile {
+                        updatedProfile.email = email
+                        updatedProfile.phone = phone
+                        Task {
+                            try? await viewModel.updateProfile(updatedProfile)
+                        }
+                    }
                     activeSheet = nil
                 }
             case .bank:
@@ -937,14 +970,24 @@ private struct EditProfileSheet: View {
                     .keyboardType(.numberPad)
             }
 
-            Section("Address") {
-                TextField("Address line 1", text: optionalText($draft.addressLine1))
-                TextField("Address line 2", text: optionalText($draft.addressLine2))
-                TextField("City", text: optionalText($draft.city))
-                TextField("State", text: optionalText($draft.state))
-                TextField("Pincode", text: optionalText($draft.pincode))
+            Section("Current Address") {
+                TextField("Address line 1", text: optionalText($draft.currentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.currentAddressLine2))
+                TextField("City", text: optionalText($draft.currentCity))
+                TextField("State", text: optionalText($draft.currentState))
+                TextField("Pincode", text: optionalText($draft.currentPincode))
                     .keyboardType(.numberPad)
-                TextField("Country", text: optionalText($draft.country))
+                TextField("Country", text: optionalText($draft.currentCountry))
+            }
+
+            Section("Permanent Address") {
+                TextField("Address line 1", text: optionalText($draft.permanentAddressLine1))
+                TextField("Address line 2", text: optionalText($draft.permanentAddressLine2))
+                TextField("City", text: optionalText($draft.permanentCity))
+                TextField("State", text: optionalText($draft.permanentState))
+                TextField("Pincode", text: optionalText($draft.permanentPincode))
+                    .keyboardType(.numberPad)
+                TextField("Country", text: optionalText($draft.permanentCountry))
             }
 
         }

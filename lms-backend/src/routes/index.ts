@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
-import { authLimiter } from '../middlewares/rate-limiter';
 import {
   borrowerRegisterSchema,
   loginSchema,
@@ -21,31 +20,31 @@ const borrowerRouter = Router();
 
 borrowerRouter.post(
   '/register',
-  authLimiter,
   validate(borrowerRegisterSchema),
   authController.borrowerRegisterInitiate
 );
 borrowerRouter.post(
   '/verify-otp',
-  authLimiter,
   validate(verifyOtpSchema),
   authController.borrowerRegisterVerify
 );
 borrowerRouter.post(
   '/login',
-  authLimiter,
   validate(loginSchema),
   authController.borrowerLogin
 );
 borrowerRouter.post(
   '/forget-password',
-  authLimiter,
   validate(forgetPasswordSchema),
   authController.forgotPassword
 );
 borrowerRouter.post(
+  '/verify-forgot-password-otp',
+  validate(verifyOtpSchema),
+  authController.verifyForgotPasswordOtp
+);
+borrowerRouter.post(
   '/change-password',
-  authLimiter,
   validate(changePasswordSchema),
   authController.resetPassword
 );
@@ -57,26 +56,21 @@ const employeeRouter = Router();
 
 employeeRouter.post(
   '/login',
-  authLimiter,
   validate(loginSchema),
   authController.employeeLogin
 );
 employeeRouter.post(
   '/forget-password',
-  authLimiter,
   validate(forgetPasswordSchema),
   authController.forgotPassword
 );
-// General OTP verification for employees (forgot password)
 employeeRouter.post(
-  '/verify-otp',
-  authLimiter,
+  '/verify-forgot-password-otp',
   validate(verifyOtpSchema),
   authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
   '/change-password',
-  authLimiter,
   validate(changePasswordSchema),
   authController.resetPassword
 );
@@ -102,9 +96,48 @@ globalAuthRouter.get(
   authController.me
 );
 
+// ==========================================
+// UTILITY ROUTES (/api/v1/utility)
+// ==========================================
+const utilityRouter = Router();
+
+utilityRouter.get('/pincode/:code', async (req, res) => {
+  const { code } = req.params;
+
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: 'Invalid pincode. Must be 6 digits.' });
+  }
+
+  try {
+    const response = await fetch(
+      `https://api.postalpincode.in/pincode/${code}`
+    );
+    const data = await response.json();
+
+    if (
+      Array.isArray(data) &&
+      data[0]?.Status === 'Success' &&
+      data[0]?.PostOffice?.length
+    ) {
+      const office = data[0].PostOffice[0];
+      return res.json({
+        city: office.District || '',
+        state: office.State || '',
+        country: office.Country || 'India',
+      });
+    }
+
+    return res.status(404).json({ error: 'Pincode not found' });
+  } catch (err) {
+    console.error('Pincode lookup error:', err);
+    return res.status(500).json({ error: 'Failed to lookup pincode' });
+  }
+});
+
 // Mount Sub-routers
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);
+router.use('/utility', utilityRouter);
 
 export default router;

@@ -4,6 +4,7 @@ import { authService } from './auth.service';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiResponse } from '../../utils/ApiResponse';
 import { HTTP_CODES } from '../../constants/http-codes';
+import { ApiError } from '../../utils/ApiError';
 
 export class AuthController {
   // ==========================================
@@ -11,7 +12,11 @@ export class AuthController {
   // ==========================================
 
   borrowerRegisterInitiate = asyncHandler(async (req: Request, res: Response) => {
-    const { email, password, name, firstName, lastName } = req.body;
+    const { 
+      email, password, name, firstName, lastName,
+      middleName, dateOfBirth, gender, educationQualification, nationality, phone
+    } = req.body;
+    
     const passwordHash = await bcrypt.hash(password, 10);
 
     const result = await authService.initiateBorrowerRegister({
@@ -20,6 +25,12 @@ export class AuthController {
       name,
       firstName,
       lastName,
+      middleName,
+      dateOfBirth,
+      gender,
+      educationQualification,
+      nationality,
+      phone,
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
@@ -63,15 +74,26 @@ export class AuthController {
 
   verifyForgotPasswordOtp = asyncHandler(async (req: Request, res: Response) => {
     const { email, otp } = req.body;
-    const result = await authService.verifyPasswordResetOtp(email, otp);
+    const result = await authService.verifyForgotPasswordOtp(email, otp);
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
+  });
+
+  verifyResetToken = asyncHandler(async (req: Request, res: Response) => {
+    const { token } = req.body;
+    const result = await authService.verifyResetToken(token);
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
   });
 
   resetPassword = asyncHandler(async (req: Request, res: Response) => {
-    const { email, otp, newPassword } = req.body;
-    const passwordHash = await bcrypt.hash(newPassword, 10);
-    const result = await authService.resetPassword(email, otp, passwordHash);
+    const { newPassword } = req.body;
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Missing or invalid reset token');
+    }
+    const token = authHeader.split(' ')[1];
+    const result = await authService.resetPassword(token, newPassword);
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, result.message, result));
   });
