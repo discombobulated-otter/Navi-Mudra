@@ -1,11 +1,22 @@
 import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
+import { uploadService } from '../upload/upload.service';
 
 export class KycService {
+  private async getSignedUrlSafe(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    if (key.startsWith('http://') || key.startsWith('https://')) return key;
+    try {
+      return await uploadService.getS3SignedUrl(key);
+    } catch (e) {
+      return key;
+    }
+  }
+
   async updateBorrowerProfile(userId: string, data: any) {
     // Find BorrowerProfile
-    let profile = await prisma.borrowerProfile.findUnique({
+    const profile = await prisma.borrowerProfile.findUnique({
       where: { userId },
     });
 
@@ -13,20 +24,55 @@ export class KycService {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found. Please complete registration first.');
     }
 
-    // Upsert KYCProfile
+    // Fields that belong to the BorrowerProfile table
+    const borrowerFields = [
+      'firstName', 'middleName', 'lastName', 'gender', 'dateOfBirth',
+      'phone', 'educationQualification', 'nationality',
+    ];
+
+    // Fields that belong to the KYCProfile table
+    const kycFields = [
+      'occupation', 'companyName', 'panNumber', 'aadharNumber',
+      'monthlyIncome', 'yearlyIncome', 'existingDebts', 'creditScore',
+      'guardianName', 'guardianRelation', 'maritalStatus',
+      'permanentAddressLine1', 'permanentAddressLine2', 'permanentCity',
+      'permanentState', 'permanentPincode', 'permanentCountry',
+      'currentAddressLine1', 'currentAddressLine2', 'currentCity',
+      'currentState', 'currentPincode', 'currentCountry',
+      'userPhotoUrl', 'digitalSignatureUrl',
+    ];
+
+    // Bucket incoming fields — silently drop unknown ones (id, userId, createdAt, etc.)
+    const borrowerData: Record<string, any> = {};
+    const kycData: Record<string, any> = {};
+    for (const key of Object.keys(data)) {
+      if (borrowerFields.includes(key)) borrowerData[key] = data[key];
+      else if (kycFields.includes(key)) kycData[key] = data[key];
+    }
+
+    // Update BorrowerProfile only when relevant fields are present
+    if (Object.keys(borrowerData).length > 0) {
+      await prisma.borrowerProfile.update({ where: { userId }, data: borrowerData });
+    }
+
+    // Upsert KYCProfile with only KYC-specific fields
     const kycProfile = await prisma.kYCProfile.upsert({
       where: { borrowerId: profile.id },
-      update: data,
-      create: {
-        borrowerId: profile.id,
-        ...data,
-      },
+      update: kycData,
+      create: { borrowerId: profile.id, ...kycData },
     });
+
+    if (kycProfile.userPhotoUrl) {
+      kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(kycProfile.userPhotoUrl)) || kycProfile.userPhotoUrl;
+    }
+    if (kycProfile.digitalSignatureUrl) {
+      kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(kycProfile.digitalSignatureUrl)) || kycProfile.digitalSignatureUrl;
+    }
 
     return { ...profile, kycProfile };
   }
 
-  async uploadDocument(userId: string, documentType: string, documentUrl: string) {
+  async uploadDocument(userId: string, documentType: string, documentUrl: string, filename?: string) {
     const profile = await prisma.borrowerProfile.findUnique({
       where: { userId },
       include: { kycProfile: true },
@@ -50,6 +96,7 @@ export class KycService {
         kycProfileId,
         documentType,
         documentUrl,
+        filename,
       },
     });
 
@@ -61,10 +108,14 @@ export class KycService {
 
     await this.assignLoanOfficerIfNone(kycProfileId);
 
+    if (document.documentUrl) {
+      document.documentUrl = (await this.getSignedUrlSafe(document.documentUrl)) || document.documentUrl;
+    }
+
     return document;
   }
 
-  async reuploadDocument(userId: string, documentId: string, documentType: string, documentUrl: string) {
+  async reuploadDocument(userId: string, documentId: string, documentType: string, documentUrl: string, filename?: string) {
     const profile = await prisma.borrowerProfile.findUnique({
       where: { userId },
       include: { kycProfile: true },
@@ -90,6 +141,7 @@ export class KycService {
       data: {
         documentType,
         documentUrl,
+        filename,
         verificationStatus: 'pending',
         reuploadRequired: false,
         officerNotes: null,
@@ -104,14 +156,43 @@ export class KycService {
 
     await this.assignLoanOfficerIfNone(profile.kycProfile.id);
 
+    if (updatedDocument.documentUrl) {
+      updatedDocument.documentUrl = (await this.getSignedUrlSafe(updatedDocument.documentUrl)) || updatedDocument.documentUrl;
+    }
+
     return updatedDocument;
+  }
+
+  async getDocumentUrl(userId: string, documentId: string) {
+    const profile = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: { kycProfile: true },
+    });
+
+    if (!profile || !profile.kycProfile) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower or KYC profile not found');
+    }
+
+    const document = await prisma.kYCDocument.findFirst({
+      where: {
+        id: documentId,
+        kycProfileId: profile.kycProfile.id,
+      },
+    });
+
+    if (!document) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+    }
+
+    const signedUrl = await this.getSignedUrlSafe(document.documentUrl);
+    return signedUrl;
   }
 
   private async assignLoanOfficerIfNone(kycProfileId: string) {
     const kyc = await prisma.kYCProfile.findUnique({ where: { id: kycProfileId } });
     if (!kyc || kyc.officerAssignedId) return;
 
-    // Find the loan officer with the least number of assigned KYC applications
+    // Find the loan officer with the fewest assigned KYC applications
     const officer = await prisma.bankEmployee.findFirst({
       where: { role: 'officer' },
       orderBy: {

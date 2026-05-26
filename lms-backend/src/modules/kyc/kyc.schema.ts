@@ -33,7 +33,8 @@ export const updateProfileSchema = z.object({
 export const uploadDocumentSchema = z.object({
   body: z.object({
     documentType: z.string().min(1, 'Document type is required'),
-    documentUrl: z.string().url('Valid document URL is required'),
+    documentUrl: z.string().min(1, 'Document URL/Key is required'),
+    filename: z.string().optional(),
   }),
 });
 
@@ -43,6 +44,7 @@ export const reuploadDocumentSchema = z.object({
   }),
   body: z.object({
     documentType: z.string().min(1, 'Document type is required'),
-    documentUrl: z.string().url('Valid document URL is required'),
+    documentUrl: z.string().min(1, 'Document URL/Key is required'),
+    filename: z.string().optional(),
   }),
 });

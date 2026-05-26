@@ -278,6 +278,7 @@ model KYCDocument {
   
   documentType       String            // "pan" | "aadhaar" | "salary_slip" etc.
   documentUrl        String
+  filename           String?
   uploadedAt         DateTime          @default(now())
   
   verificationStatus KYCDocumentStatus @default(pending)
