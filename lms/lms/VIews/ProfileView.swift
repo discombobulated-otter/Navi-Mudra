@@ -144,13 +144,6 @@ struct ProfileView: View {
                         SectionLabel(text: "Settings")
                         ProfileSection(rows: [
                             ProfileDetailRow(
-                                icon: "building.columns.fill",
-                                tint: "7E58F4",
-                                title: "Bank Details",
-                                value: "Linked account, IFSC",
-                                action: { activeSheet = .bank }
-                            ),
-                            ProfileDetailRow(
                                 icon: "hand.raised.fill",
                                 tint: "7E58F4",
                                 title: "Privacy & Consent",
