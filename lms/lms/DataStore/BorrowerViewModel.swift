@@ -35,9 +35,51 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
+    public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct S3UploadResponse: Codable {
+            let status: String
+            let data: S3Data
+            
+            struct S3Data: Codable {
+                let filename: String
+            }
+        }
+        
+        let response: S3UploadResponse = try await NetworkService.shared.uploadFile(
+            path: "upload/s3bucket",
+            fileData: fileData,
+            filename: filename,
+            mimeType: "image/jpeg",
+            requiresAuth: true
+        )
+        
+        // We'll store the S3 key as the URL string. 
+        // Later, to view it, we must fetch a signed URL from the backend.
+        guard let url = URL(string: response.data.filename) else {
+            throw BorrowerError.unknownError
+        }
+        
+        return url
+    }
+    
     public func uploadKYCDocument(documentType: String, documentUrl: URL) async throws {
         isLoading = true
         defer { isLoading = false }
+        
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
         
         _ = try dataStore.addKYCDocument(borrowerId: session.borrowerId, documentType: documentType, documentUrl: documentUrl)
         
@@ -52,6 +94,18 @@ public final class BorrowerViewModel {
     public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL) async throws {
         isLoading = true
         defer { isLoading = false }
+        
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document/\(documentId.uuidString)",
+            method: "PUT",
+            body: body,
+            requiresAuth: true
+        )
         
         guard var kyc = session.kycProfile else {
             throw BorrowerError.kycNotComplete
@@ -234,6 +288,13 @@ public final class BorrowerViewModel {
         isLoading = true
         defer { isLoading = false }
 
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/profile",
+            method: "PUT",
+            body: profile,
+            requiresAuth: true
+        )
+
         var updatedProfile = profile
         updatedProfile.updatedAt = Date()
 
@@ -281,7 +342,7 @@ public final class BorrowerViewModel {
         let token = TokenManager.shared.accessToken
         TokenManager.shared.clearTokens()
         
-        if let token = token {
+        if token != nil {
             Task {
                 do {
                     let _: NetworkService.EmptyData = try await NetworkService.shared.request(

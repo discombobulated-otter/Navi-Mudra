@@ -7,11 +7,17 @@ import SwiftUI
 
 public struct AdminSignInSignUpPage: View {
     @State private var path: [AdminAuthRoute] = []
-    @State private var viewModel = AdminAuthViewModel()
+    @State private var viewModel: AdminAuthViewModel
     
     public var onSignInSuccess: (() -> Void)?
     
-    public init(onSignInSuccess: (() -> Void)? = nil) {
+    /// Pass an external viewModel from lms_adminApp so dummyRole is visible there.
+    /// Falls back to creating its own instance when used in previews.
+    public init(
+        viewModel: AdminAuthViewModel? = nil,
+        onSignInSuccess: (() -> Void)? = nil
+    ) {
+        self._viewModel = State(wrappedValue: viewModel ?? AdminAuthViewModel())
         self.onSignInSuccess = onSignInSuccess
     }
     
@@ -36,6 +42,9 @@ public struct AdminSignInSignUpPage: View {
             if newValue {
                 onSignInSuccess?()
             }
+        }
+        .onAppear {
+            viewModel.resetStates()
         }
     }
 }

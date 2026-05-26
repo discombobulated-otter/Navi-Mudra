@@ -18,7 +18,11 @@ export class AuthRepository {
     return prisma.user.findUnique({
       where: { email },
       include: {
-        borrowerProfile: true,
+        borrowerProfile: {
+          include: {
+            kycProfile: true,
+          },
+        },
       },
     });
   }

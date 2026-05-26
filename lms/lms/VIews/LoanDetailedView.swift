@@ -44,13 +44,15 @@ struct LoanDetailView: View {
                     EmptyLoansView()
                 } else {
                     ForEach(activeLoans) { loan in
-                        NavigationLink(destination: IndividualLoanDetailedView(loanId: loan.id, viewModel: viewModel)) {
+                        NavigationLink {
+                            IndividualLoanDetailedView(loanId: loan.id, viewModel: viewModel)
+                        } label: {
                             LoanCard(
                                 loan:        loan,
                                 application: session.applications.first { $0.id == loan.applicationId }
                             )
                         }
-                        .buttonStyle(PlainButtonStyle())
+                        .buttonStyle(.plain)
                     }
                 }
             }

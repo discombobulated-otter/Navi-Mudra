@@ -78,8 +78,8 @@ public final class NetworkService {
             do {
                 let encoder = JSONEncoder()
                 // Format dates as ISO8601
-                let formatter = ISO8601DateFormatter()
                 encoder.dateEncodingStrategy = .custom { date, encoder in
+                    let formatter = ISO8601DateFormatter()
                     var container = encoder.singleValueContainer()
                     try container.encode(formatter.string(from: date))
                 }
@@ -95,10 +95,12 @@ public final class NetworkService {
             throw NetworkError.noData
         }
         
+        print(response)
+        
         if httpResponse.statusCode == 401 && requiresAuth {
             // Attempt to refresh token and retry
             do {
-                let (newAccess, newRefresh) = try await refreshAccessTokenFlow()
+                let (newAccess, _) = try await refreshAccessTokenFlow()
                 // Retry request with new access token
                 var retryRequest = urlRequest
                 retryRequest.setValue("Bearer \(newAccess)", forHTTPHeaderField: "Authorization")
@@ -123,23 +125,63 @@ public final class NetworkService {
         
         return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
     }
+    public func uploadFile<T: Codable>(
+        path: String,
+        fileData: Data,
+        filename: String = "file.jpg",
+        mimeType: String = "image/jpeg",
+        requiresAuth: Bool = true
+    ) async throws -> T {
+        let url = baseURL.appendingPathComponent(path)
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "POST"
+        
+        let boundary = "Boundary-\(UUID().uuidString)"
+        urlRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        
+        if requiresAuth, let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append(fileData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        
+        urlRequest.httpBody = body
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NetworkError.noData
+        }
+        
+        return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
+    }
     
     private func decodeResponse<T: Codable>(data: Data, statusCode: Int) throws -> T {
         let decoder = JSONDecoder()
         // Handle custom date decoding
-        let formatter = ISO8601DateFormatter()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let dateStr = try container.decode(String.self)
-            if let date = formatter.date(from: dateStr) {
+
+            // Try ISO8601 first
+            if let date = ISO8601DateFormatter().date(from: dateStr) {
                 return date
             }
-            // fallback formats
+
+            // Fallback formats
             let fallbackFormatter = DateFormatter()
+            fallbackFormatter.locale = Locale(identifier: "en_US_POSIX")
             fallbackFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
             if let date = fallbackFormatter.date(from: dateStr) {
                 return date
             }
+
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
         }
         
@@ -223,3 +265,4 @@ public final class NetworkService {
         return try await task.value
     }
 }
+

@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
 import { authenticate } from '../middlewares/auth.middleware';
-import { authLimiter } from '../middlewares/rate-limiter';
 import {
   borrowerRegisterSchema,
   loginSchema,
@@ -21,37 +20,31 @@ const borrowerRouter = Router();
 
 borrowerRouter.post(
   '/register',
-  authLimiter,
   validate(borrowerRegisterSchema),
   authController.borrowerRegisterInitiate
 );
 borrowerRouter.post(
   '/verify-otp',
-  authLimiter,
   validate(verifyOtpSchema),
   authController.borrowerRegisterVerify
 );
 borrowerRouter.post(
   '/login',
-  authLimiter,
   validate(loginSchema),
   authController.borrowerLogin
 );
 borrowerRouter.post(
   '/forget-password',
-  authLimiter,
   validate(forgetPasswordSchema),
   authController.forgotPassword
 );
 borrowerRouter.post(
   '/verify-forgot-password-otp',
-  authLimiter,
   validate(verifyOtpSchema),
   authController.verifyForgotPasswordOtp
 );
 borrowerRouter.post(
   '/change-password',
-  authLimiter,
   validate(changePasswordSchema),
   authController.resetPassword
 );
@@ -63,25 +56,21 @@ const employeeRouter = Router();
 
 employeeRouter.post(
   '/login',
-  authLimiter,
   validate(loginSchema),
   authController.employeeLogin
 );
 employeeRouter.post(
   '/forget-password',
-  authLimiter,
   validate(forgetPasswordSchema),
   authController.forgotPassword
 );
 employeeRouter.post(
   '/verify-forgot-password-otp',
-  authLimiter,
   validate(verifyOtpSchema),
   authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
   '/change-password',
-  authLimiter,
   validate(changePasswordSchema),
   authController.resetPassword
 );
@@ -107,9 +96,16 @@ globalAuthRouter.get(
   authController.me
 );
 
+import kycRouter from '../modules/kyc/kyc.routes';
+import utilityRouter from '../utils/pincode';
+import uploadRouter from '../modules/upload/upload.routes';
+
 // Mount Sub-routers
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);
+router.use('/kyc', kycRouter);
+router.use('/utility', utilityRouter);
+router.use('/upload', uploadRouter);
 
 export default router;

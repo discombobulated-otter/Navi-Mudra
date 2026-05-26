@@ -179,10 +179,14 @@ struct OTPVerificationView: View {
                             VStack(spacing: 20) {
                                 // New Password
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text("New Password")
-                                        .font(.caption)
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                                    HStack(spacing: 2) {
+                                        Text("New Password")
+                                        Text("*")
+                                            .foregroundStyle(.red)
+                                    }
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
                                     
                                     HStack(spacing: 12) {
                                         Image(systemName: "lock.fill")
@@ -203,10 +207,14 @@ struct OTPVerificationView: View {
                                 
                                 // Confirm New Password
                                 VStack(alignment: .leading, spacing: 6) {
-                                    Text("Confirm New Password")
-                                        .font(.caption)
-                                        .fontWeight(.semibold)
-                                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                                    HStack(spacing: 2) {
+                                        Text("Confirm New Password")
+                                        Text("*")
+                                            .foregroundStyle(.red)
+                                    }
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
                                     
                                     HStack(spacing: 12) {
                                         Image(systemName: "lock.shield.fill")
@@ -259,28 +267,40 @@ struct OTPVerificationView: View {
                             .tint(AppTheme.Colors.primary)
                             .controlSize(.large)
                             .buttonBorderShape(.roundedRectangle(radius: 12))
-                            .disabled(viewModel.isLoading)
+                            .disabled(newPassword.isEmpty || confirmNewPassword.isEmpty || viewModel.isLoading)
                         }
                         .padding()
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                         
+                    } else if isSignUpFlow {
+                        // Registration flow verified - show beautiful loading state
+                        VStack(spacing: 24) {
+                            Spacer()
+                            ProgressView()
+                                .tint(AppTheme.Colors.primary)
+                                .scaleEffect(1.5)
+                            Text("Setting up your dashboard...")
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 300)
+                        
                     } else {
-                        // MARK: - Success States
+                        // Forgot password flow - password reset successfully
                         VStack(spacing: 24) {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.system(size: 80))
                                 .foregroundStyle(AppTheme.Colors.primary)
                                 .padding(.top, 48)
                             
-                            Text(isSignUpFlow ? "Registration Complete!" : "Password Reset Successfully!")
+                            Text("Password Reset Successfully!")
                                 .font(.title)
                                 .fontWeight(.bold)
                                 .foregroundStyle(AppTheme.Colors.textPrimary)
                                 .multilineTextAlignment(.center)
                             
-                            Text(isSignUpFlow
-                                 ? "Thank you for registering. You can now log in using your credentials."
-                                 : "Your password has been changed. Use your new password to sign in.")
+                            Text("Your password has been changed. Use your new password to sign in.")
                                 .font(.body)
                                 .foregroundStyle(AppTheme.Colors.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -300,6 +320,7 @@ struct OTPVerificationView: View {
                         .padding()
                         .transition(.scale.combined(with: .opacity))
                     }
+            
                 }
                 .padding()
             }

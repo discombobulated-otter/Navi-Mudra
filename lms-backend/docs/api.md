@@ -29,8 +29,13 @@ Authorization: Bearer <access_token>
     "email": "user@example.com",
     "password": "PlainTextPassword",
     "firstName": "John",
+    "middleName": "M",
     "lastName": "Doe",
-    "name": "Optional Full Name"
+    "dateOfBirth": "1990-01-01T00:00:00.000Z",
+    "gender": "Male",
+    "educationQualification": "B.Tech",
+    "nationality": "Indian",
+    "phone": "9876543210"
   }
   ```
 - **Description**: Creates a pending user, generates a 6‑digit OTP, stores it in Redis (with DB fallback) and emails it. In non‑production the OTP is returned for testing.
@@ -140,6 +145,115 @@ Authorization: Bearer <access_token>
   {"newPassword": "NewSecret123"}
   ```
 - **Success** (`200`): `{ "status": "success", "data": { "message": "Password updated successfully" } }`
+
+---
+
+### 🔟 Update KYC Profile
+- **URL**: `/kyc/profile`
+- **Method**: `PUT`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "occupation": "Salaried",
+    "companyName": "Tech Corp",
+    "monthlyIncome": 50000,
+    "yearlyIncome": 600000,
+    "panNumber": "ABCDE1234F",
+    "aadharNumber": "123456789012",
+    "permanentAddressLine1": "123 Main St",
+    "permanentAddressLine2": "Apt 4B",
+    "permanentCity": "Mumbai",
+    "permanentState": "Maharashtra",
+    "permanentPincode": "400001",
+    "permanentCountry": "India",
+    "currentAddressLine1": "456 Side St",
+    "currentCity": "Pune",
+    "currentState": "Maharashtra",
+    "currentPincode": "411001",
+    "currentCountry": "India",
+    "userPhotoUrl": "https://example.com/photo.jpg",
+    "digitalSignatureUrl": "https://example.com/signature.png"
+  }
+  ```
+- **Description**: Updates the borrower's profile with KYC details.
+- **Success** (`200`): Returns the updated profile.
+
+### 1️⃣1️⃣ Upload KYC Document
+- **URL**: `/kyc/document`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "documentType": "Aadhaar Card Front",
+    "documentUrl": "https://mock.lms.com/docs/aadhaar_front.png"
+  }
+  ```
+- **Description**: Uploads a new KYC document for the borrower.
+- **Success** (`201`): Returns the uploaded document record.
+
+### 1️⃣2️⃣ Reupload KYC Document
+- **URL**: `/kyc/document/:documentId`
+- **Method**: `PUT`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "documentType": "Aadhaar Card Front",
+    "documentUrl": "https://mock.lms.com/docs/aadhaar_front_new.png"
+  }
+  ```
+- **Description**: Re-uploads a rejected KYC document, changing its status back to pending.
+- **Success** (`200`): Returns the updated document record.
+
+---
+
+## 📤 File Uploads
+
+### 1️⃣3️⃣ Upload to Cloudinary
+- **URL**: `/upload/cloudinary`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`, `Content-Type: multipart/form-data`
+- **Body**: form-data containing a `file` field with the actual binary file.
+- **Description**: Uploads a file to Cloudinary and returns the secure URL.
+- **Success** (`200`):
+  ```json
+  {
+    "status": "success",
+    "data": { "url": "https://res.cloudinary.com/..." },
+    "message": "File uploaded to Cloudinary successfully"
+  }
+  ```
+
+### 1️⃣4️⃣ Upload to S3 Bucket
+- **URL**: `/upload/s3bucket`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`, `Content-Type: multipart/form-data`
+- **Body**: form-data containing a `file` field with the actual binary file.
+- **Description**: Uploads a file directly to AWS S3 and returns the generated key.
+- **Success** (`200`):
+  ```json
+  {
+    "status": "success",
+    "data": { "filename": "123e4567-e89b-12d3-a456-426614174000-my_document.pdf" },
+    "message": "File uploaded to S3 successfully"
+  }
+  ```
+
+### 1️⃣5️⃣ View S3 File
+- **URL**: `/upload/s3bucket/:key`
+- **Method**: `GET`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Description**: Retrieves a temporary signed URL to securely view/download an S3 file.
+- **Success** (`200`):
+  ```json
+  {
+    "status": "success",
+    "data": { "url": "https://s3.amazonaws.com/bucket/...?X-Amz-Signature=..." },
+    "message": "S3 Presigned URL generated successfully"
+  }
+  ```
 
 ---
 

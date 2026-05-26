@@ -3,10 +3,14 @@
 
 import SwiftUI
 import PhotosUI
+import CoreLocation
 
 struct KYCFormView: View {
     @Environment(\.dismiss) private var dismiss
     var viewModel: BorrowerViewModel
+    var showsSkipButton = false
+    var onSkip: (() -> Void)? = nil
+    var onFinish: (() -> Void)? = nil
 
     // Form inputs
     @State private var occupation: String = ""
@@ -31,8 +35,11 @@ struct KYCFormView: View {
     @State private var aadhaarFrontItem: PhotosPickerItem? = nil
     @State private var aadhaarBackItem:  PhotosPickerItem? = nil
     @State private var panItem:          PhotosPickerItem? = nil
-    @State private var selfieItem:       PhotosPickerItem? = nil
     @State private var signatureItem:    PhotosPickerItem? = nil
+
+    // Custom Captured Selfie Photo
+    @State private var capturedSelfieImage: UIImage? = nil
+    @State private var showCameraSheet: Bool = false
 
     // Upload statuses
     @State private var isAadhaarFrontUploaded: Bool = false
@@ -40,6 +47,19 @@ struct KYCFormView: View {
     @State private var isPanUploaded:          Bool = false
     @State private var isSelfieUploaded:       Bool = false
     @State private var isSignatureUploaded:    Bool = false
+    
+    // OCR Verification states
+    @State private var isAadhaarFrontVerifying = false
+    @State private var isAadhaarBackVerifying = false
+    @State private var isPanVerifying = false
+    
+    @State private var aadhaarFrontOCRError: String? = nil
+    @State private var aadhaarBackOCRError: String? = nil
+    @State private var panOCRError: String? = nil
+    
+    // Alert state for OCR rejections
+    @State private var showOCRAlert: Bool = false
+    @State private var ocrAlertMessage: String = ""
 
     // Submission state
     @State private var isSubmitting:     Bool    = false
@@ -116,7 +136,7 @@ struct KYCFormView: View {
                     Section(header: Text("Professional Details")) {
                         Picker("Occupation", selection: $occupation) {
                             if occupation.isEmpty { Text("Select Occupation").tag("") }
-                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed"], id: \.self) {
+                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed","Housewife"], id: \.self) {
                                 Text($0).tag($0)
                             }
                         }
@@ -141,6 +161,9 @@ struct KYCFormView: View {
                                 .onChange(of: permanentPincode) { _, newValue in
                                     let filtered = newValue.filter { $0.isNumber }
                                     permanentPincode = String(filtered.prefix(6))
+                                    if permanentPincode.count == 6 {
+                                        autoFillCityState(for: permanentPincode, isPermanent: true)
+                                    }
                                 }
                         }
                     }
@@ -172,6 +195,9 @@ struct KYCFormView: View {
                                     .onChange(of: currentPincode) { _, newValue in
                                         let filtered = newValue.filter { $0.isNumber }
                                         currentPincode = String(filtered.prefix(6))
+                                        if currentPincode.count == 6 {
+                                            autoFillCityState(for: currentPincode, isPermanent: false)
+                                        }
                                     }
                             }
                         } else {
@@ -216,6 +242,9 @@ struct KYCFormView: View {
                             title:          "Aadhaar Card (Front)",
                             isUploaded:     $isAadhaarFrontUploaded,
                             pickerItem:     $aadhaarFrontItem,
+                            isVerifying:    $isAadhaarFrontVerifying,
+                            ocrError:       $aadhaarFrontOCRError,
+                            documentType:   .aadhaarFront,
                             needsReupload:  aadhaarNeedsReupload,
                             rejectionNotes: aadhaarRejectionNotes
                         )
@@ -223,6 +252,9 @@ struct KYCFormView: View {
                             title:         "Aadhaar Card (Back)",
                             isUploaded:    $isAadhaarBackUploaded,
                             pickerItem:    $aadhaarBackItem,
+                            isVerifying:   $isAadhaarBackVerifying,
+                            ocrError:      $aadhaarBackOCRError,
+                            documentType:  .aadhaarBack,
                             needsReupload: aadhaarNeedsReupload
                         )
                     }
@@ -233,6 +265,9 @@ struct KYCFormView: View {
                             title:          "PAN Card",
                             isUploaded:     $isPanUploaded,
                             pickerItem:     $panItem,
+                            isVerifying:    $isPanVerifying,
+                            ocrError:       $panOCRError,
+                            documentType:   .panCard,
                             needsReupload:  panNeedsReupload,
                             rejectionNotes: panRejectionNotes
                         )
@@ -242,10 +277,11 @@ struct KYCFormView: View {
                     // Shows "Not Uploaded" initially — same row pattern as documents.
                     // Cross button clears the upload just like other sections.
                     Section(header: Text("Biometrics & Consent")) {
-                        uploadRow(
-                            title:      "Selfie Photo",
-                            isUploaded: $isSelfieUploaded,
-                            pickerItem: $selfieItem
+                        selfieRow(
+                            title:           "Selfie Photo",
+                            isUploaded:      $isSelfieUploaded,
+                            capturedImage:   $capturedSelfieImage,
+                            showCameraSheet: $showCameraSheet
                         )
                         uploadRow(
                             title:      "Digital Signature Image",
@@ -286,8 +322,15 @@ struct KYCFormView: View {
                         .disabled(!isFormValid || isSubmitting)
                     }
                 }
-                .navigationTitle("KYC Verification")
+                .alert("Document Rejected", isPresented: $showOCRAlert) {
+                    Button("OK", role: .cancel) { }
+                } message: {
+                    Text(ocrAlertMessage)
+                }
+                .navigationTitle("Complete KYC")
                 .navigationBarTitleDisplayMode(.inline)
+                .scrollContentBackground(.hidden)
+                .background(AppTheme.Colors.background.ignoresSafeArea())
                 .onChange(of: permanentAddressLine1) { _, newValue in
                     if isCurrentSameAsPermanent { currentAddressLine1 = newValue }
                 }
@@ -305,7 +348,96 @@ struct KYCFormView: View {
                 }
             }
         }
+        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .sheet(isPresented: $showCameraSheet) {
+            SelfieCameraView { image in
+                capturedSelfieImage = image
+                isSelfieUploaded = true
+            }
+        }
         .onAppear { prefillFromSession() }
+        .toolbar {
+            if showsSkipButton {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Skip") {
+                        if let onSkip {
+                            onSkip()
+                        } else {
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Selfie Row
+    @ViewBuilder
+    private func selfieRow(
+        title:           String,
+        isUploaded:      Binding<Bool>,
+        capturedImage:   Binding<UIImage?>,
+        showCameraSheet: Binding<Bool>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                // Left: Tap triggers sheet to open SelfieCameraView
+                Button(action: {
+                    showCameraSheet.wrappedValue = true
+                }) {
+                    HStack {
+                        Text(title)
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Spacer()
+                        
+                        if isUploaded.wrappedValue {
+                            HStack(spacing: 8) {
+                                if let img = capturedImage.wrappedValue {
+                                    Image(uiImage: img)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                        .frame(width: 32, height: 32)
+                                        .clipShape(Circle())
+                                }
+                                HStack(spacing: 4) {
+                                    Text("Captured")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(AppTheme.Colors.success)
+                                    Image(systemName: "camera.fill")
+                                        .foregroundColor(AppTheme.Colors.success)
+                                        .font(.system(size: 15))
+                                }
+                            }
+                        } else {
+                            HStack(spacing: 6) {
+                                Text("Not Captured")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                                Image(systemName: "camera")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(AppTheme.Colors.primary)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                
+                // Right: Clear button
+                if isUploaded.wrappedValue {
+                    Button {
+                        capturedImage.wrappedValue = nil
+                        isUploaded.wrappedValue = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundColor(Color.gray.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 10)
+                }
+            }
+        }
     }
 
     // MARK: - Upload Row
@@ -322,6 +454,9 @@ struct KYCFormView: View {
         title:          String,
         isUploaded:     Binding<Bool>,
         pickerItem:     Binding<PhotosPickerItem?>,
+        isVerifying:    Binding<Bool>? = nil,
+        ocrError:       Binding<String?>? = nil,
+        documentType:   DocumentType? = nil,
         needsReupload:  Bool    = false,
         rejectionNotes: String? = nil
     ) -> some View {
@@ -339,15 +474,21 @@ struct KYCFormView: View {
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Spacer()
 
-                        if isUploaded.wrappedValue {
+                        if isVerifying?.wrappedValue == true {
+                            HStack(spacing: 6) {
+                                Text("Verifying...")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(AppTheme.Colors.primary)
+                                ProgressView()
+                                    .scaleEffect(0.6)
+                                    .tint(AppTheme.Colors.primary)
+                            }
+                        } else if isUploaded.wrappedValue {
                             // Uploaded state
                             HStack(spacing: 4) {
-                                Text("Uploaded")
-                                    .font(.system(size: 13))
+                                Text("Verified ✓")
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(AppTheme.Colors.success)
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(AppTheme.Colors.success)
-                                    .font(.system(size: 15))
                             }
                         } else if needsReupload {
                             // Re-upload required
@@ -373,16 +514,59 @@ struct KYCFormView: View {
                     }
                     .contentShape(Rectangle())
                 }
+                .disabled(isVerifying?.wrappedValue == true)
                 .onChange(of: pickerItem.wrappedValue) { _, item in
-                    if item != nil { isUploaded.wrappedValue = true }
+                    guard let item = item else {
+                        isUploaded.wrappedValue = false
+                        ocrError?.wrappedValue = nil
+                        return
+                    }
+                    
+                    if let docType = documentType {
+                        // OCR Flow
+                        ocrError?.wrappedValue = nil
+                        isVerifying?.wrappedValue = true
+                        isUploaded.wrappedValue = false
+                        
+                        Task {
+                            if let data = try? await item.loadTransferable(type: Data.self),
+                               let image = UIImage(data: data) {
+                                let result = await DocumentOCRVerifier.shared.verifyDocument(image, type: docType)
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    switch result {
+                                    case .valid:
+                                        isUploaded.wrappedValue = true
+                                    case .invalid(let reason):
+                                        ocrError?.wrappedValue = reason
+                                        ocrAlertMessage = reason
+                                        showOCRAlert = true
+                                        pickerItem.wrappedValue = nil // Clear invalid item
+                                    }
+                                }
+                            } else {
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    ocrError?.wrappedValue = "Failed to load image."
+                                    ocrAlertMessage = "Failed to load image."
+                                    showOCRAlert = true
+                                    pickerItem.wrappedValue = nil
+                                }
+                            }
+                        }
+                    } else {
+                        // Immediate upload (e.g. signature)
+                        isUploaded.wrappedValue = true
+                    }
                 }
 
-                // ── Right: ✕ clear button — only shown when something is uploaded
-                if isUploaded.wrappedValue || needsReupload && pickerItem.wrappedValue != nil {
+                // ── Right: ✕ clear button — only shown when something is uploaded or error occurs
+                if isUploaded.wrappedValue || (needsReupload && pickerItem.wrappedValue != nil) || ocrError?.wrappedValue != nil {
                     Button {
                         // Clear selection and reset uploaded flag
                         pickerItem.wrappedValue  = nil
                         isUploaded.wrappedValue  = false
+                        ocrError?.wrappedValue = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 18))
@@ -392,9 +576,21 @@ struct KYCFormView: View {
                     .padding(.leading, 10)
                 }
             }
+            
+            // ── OCR Error message
+            if let errorMsg = ocrError?.wrappedValue {
+                Text(errorMsg)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(AppTheme.Colors.danger)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.Colors.danger.opacity(0.08))
+                    .cornerRadius(4)
+                    .padding(.top, 2)
+            }
 
             // ── Rejection note (shown only when re-upload is required)
-            if needsReupload, let notes = rejectionNotes {
+            if needsReupload, let notes = rejectionNotes, ocrError?.wrappedValue == nil {
                 Text("Note: \(notes)")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundColor(AppTheme.Colors.danger)
@@ -431,7 +627,13 @@ struct KYCFormView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Button { dismiss() } label: {
+            Button {
+                if let onFinish {
+                    onFinish()
+                } else {
+                    dismiss()
+                }
+            } label: {
                 Text("Back to Home")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.white)
@@ -484,6 +686,31 @@ struct KYCFormView: View {
         isSignatureUploaded = false
     }
 
+    // MARK: - Auto-fill City & State via CLGeocoder
+    private func autoFillCityState(for pincode: String, isPermanent: Bool) {
+        guard pincode.count == 6 else { return }
+        
+        let geocoder = CLGeocoder()
+        
+        geocoder.geocodeAddressString("\(pincode), India") { placemarks, error in
+            guard error == nil,
+                  let placemark = placemarks?.first else { return }
+            
+            let city  = placemark.locality ?? placemark.subAdministrativeArea ?? ""
+            let state = placemark.administrativeArea ?? ""
+            
+            DispatchQueue.main.async {
+                if isPermanent {
+                    permanentCity  = city
+                    permanentState = state
+                } else {
+                    currentCity  = city
+                    currentState = state
+                }
+            }
+        }
+    }
+
     // MARK: - Submit
     private func submitKYCForm() {
         isSubmitting = true
@@ -519,42 +746,67 @@ struct KYCFormView: View {
                 profile.currentPincode        = pincodeVal
                 profile.currentCountry        = "India"
                 
-                profile.userPhotoUrl        = isSelfieUploaded    ? "https://mock.lms.com/docs/selfie.jpg"    : nil
-                profile.digitalSignatureUrl = isSignatureUploaded ? "https://mock.lms.com/docs/signature.png" : nil
+                // Upload Selfie
+                var finalSelfieUrl: String? = nil
+                if isSelfieUploaded, let selfieImage = capturedSelfieImage, let data = selfieImage.jpegData(compressionQuality: 0.8) {
+                    finalSelfieUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "selfie.jpg").absoluteString
+                }
+
+                // Upload Signature
+                var finalSignatureUrl: String? = nil
+                if isSignatureUploaded, let data = try? await signatureItem?.loadTransferable(type: Data.self) {
+                    finalSignatureUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "signature.jpg").absoluteString
+                }
+
+                profile.userPhotoUrl        = finalSelfieUrl ?? profile.userPhotoUrl
+                profile.digitalSignatureUrl = finalSignatureUrl ?? profile.digitalSignatureUrl
 
                 try await viewModel.updateProfile(profile)
 
-                let aadhaarFrontUrl = URL(string: "https://mock.lms.com/docs/aadhaar_front.png")!
-                let aadhaarBackUrl  = URL(string: "https://mock.lms.com/docs/aadhaar_back.png")!
-                let panUrl          = URL(string: "https://mock.lms.com/docs/pan_card.png")!
+                // Upload Aadhaar Front
+                var aadhaarFrontUrl: URL? = nil
+                if isAadhaarFrontUploaded, let data = try? await aadhaarFrontItem?.loadTransferable(type: Data.self) {
+                    aadhaarFrontUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_front.jpg")
+                }
+                
+                // Upload Aadhaar Back
+                var aadhaarBackUrl: URL? = nil
+                if isAadhaarBackUploaded, let data = try? await aadhaarBackItem?.loadTransferable(type: Data.self) {
+                    aadhaarBackUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_back.jpg")
+                }
+                
+                // Upload PAN Card
+                var panUrl: URL? = nil
+                if isPanUploaded, let data = try? await panItem?.loadTransferable(type: Data.self) {
+                    panUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "pan.jpg")
+                }
 
                 if let doc = viewModel.session.kycProfile?.documents.first(where: {
                     $0.documentType.lowercased().contains("aadhaar") && $0.reuploadRequired
                 }) {
-                    try await viewModel.reuploadKYCDocument(documentId: doc.id,
-                                                             documentType: "Aadhaar Card Front",
-                                                             documentUrl: aadhaarFrontUrl)
-                    try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back",
-                                                          documentUrl: aadhaarBackUrl)
-                } else {
-                    let hasFront = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Front" } == true
-                    let hasBack  = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Back"  } == true
-                    if !hasFront || isAadhaarFrontUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: aadhaarFrontUrl)
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl)
                     }
-                    if !hasBack || isAadhaarBackUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: aadhaarBackUrl)
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
+                    }
+                } else {
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl)
+                    }
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
                     }
                 }
 
                 if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" }) {
-                    if existingPan.reuploadRequired {
-                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id,
-                                                                documentType: "PAN Card",
-                                                                documentUrl: panUrl)
+                    if existingPan.reuploadRequired, let pUrl = panUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl)
                     }
                 } else {
-                    try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: panUrl)
+                    if let pUrl = panUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl)
+                    }
                 }
 
                 withAnimation(.easeInOut(duration: 0.4)) {
@@ -601,3 +853,4 @@ struct LineDrawingPlaceholder: Shape {
         return path
     }
 }
+

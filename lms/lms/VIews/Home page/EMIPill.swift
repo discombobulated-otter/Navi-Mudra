@@ -4,17 +4,19 @@
 import SwiftUI
 
 struct EMIPill: View {
-    let loan: ActiveLoan
+    let totalEMIsPaid: Int
+    let totalEMIs: Int
+    
     var body: some View {
         HStack {
             Image(systemName: "indianrupeesign.circle.fill")
                 .foregroundColor(AppTheme.Colors.primary)
-            Text("\(loan.totalEMIsPaid) of \(loan.emiSchedule.count) EMIs Paid")
+            Text("\(totalEMIsPaid) of \(totalEMIs) EMIs Paid")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(AppTheme.Colors.textPrimary)
             Spacer()
             Text(String(format: "%.0f%%",
-                        Double(loan.totalEMIsPaid) / Double(max(1, loan.emiSchedule.count)) * 100))
+                        Double(totalEMIsPaid) / Double(max(1, totalEMIs)) * 100))
                 .font(.system(size: 12, weight: .bold))
                 .foregroundColor(AppTheme.Colors.primary)
         }

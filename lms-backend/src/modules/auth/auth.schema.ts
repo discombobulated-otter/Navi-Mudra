@@ -6,7 +6,13 @@ export const borrowerRegisterSchema = z.object({
     password: z.string().min(8, 'Password must be at least 8 characters long'),
     name: z.string().optional(),
     firstName: z.string().min(1, 'First name is required'),
+    middleName: z.string().optional(),
     lastName: z.string().min(1, 'Last name is required'),
+    dateOfBirth: z.string().or(z.date()).optional(),
+    gender: z.string().optional(),
+    educationQualification: z.string().optional(),
+    nationality: z.string().optional(),
+    phone: z.string().optional(),
   }),
 });
 
