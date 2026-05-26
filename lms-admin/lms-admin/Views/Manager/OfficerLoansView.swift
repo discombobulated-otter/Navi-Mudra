@@ -40,7 +40,7 @@ struct OfficerLoansView: View {
                 .listStyle(.insetGrouped)
             }
         }
-        .navigationTitle("\(officer.firstName)'s Loans")
+        .navigationTitle(officer.fullName)
         .navigationBarTitleDisplayMode(.inline)
         .background(Color(uiColor: .systemGroupedBackground))
     }

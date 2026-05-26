@@ -39,10 +39,14 @@ struct ForgotPasswordView: View {
                     
                     // Input Form
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Email or Phone Number")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                        HStack(spacing: 2) {
+                            Text("Email or Phone Number")
+                            Text("*")
+                                .foregroundStyle(.red)
+                        }
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                         
                         HStack(spacing: 12) {
                             Image(systemName: "envelope.badge.shield.half.filled")
@@ -99,7 +103,7 @@ struct ForgotPasswordView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
-                    .disabled(viewModel.isLoading)
+                    .disabled(emailOrPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isLoading)
                 }
                 .padding()
             }

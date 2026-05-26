@@ -46,10 +46,14 @@ struct AdminSignInView: View {
                     VStack(spacing: 20) {
                         // Email Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Email Address")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Email Address")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "envelope.fill")
@@ -75,10 +79,14 @@ struct AdminSignInView: View {
                         
                         // Password Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Password")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Password")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "lock.fill")
@@ -146,7 +154,7 @@ struct AdminSignInView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
-                    .disabled(viewModel.isLoading)
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || viewModel.isLoading)
                     Spacer(minLength: 32)
                 }
                 .padding()

@@ -34,8 +34,11 @@ struct KYCFormView: View {
     @State private var aadhaarFrontItem: PhotosPickerItem? = nil
     @State private var aadhaarBackItem:  PhotosPickerItem? = nil
     @State private var panItem:          PhotosPickerItem? = nil
-    @State private var selfieItem:       PhotosPickerItem? = nil
     @State private var signatureItem:    PhotosPickerItem? = nil
+
+    // Custom Captured Selfie Photo
+    @State private var capturedSelfieImage: UIImage? = nil
+    @State private var showCameraSheet: Bool = false
 
     // Upload statuses
     @State private var isAadhaarFrontUploaded: Bool = false
@@ -245,10 +248,11 @@ struct KYCFormView: View {
                     // Shows "Not Uploaded" initially — same row pattern as documents.
                     // Cross button clears the upload just like other sections.
                     Section(header: Text("Biometrics & Consent")) {
-                        uploadRow(
-                            title:      "Selfie Photo",
-                            isUploaded: $isSelfieUploaded,
-                            pickerItem: $selfieItem
+                        selfieRow(
+                            title:           "Selfie Photo",
+                            isUploaded:      $isSelfieUploaded,
+                            capturedImage:   $capturedSelfieImage,
+                            showCameraSheet: $showCameraSheet
                         )
                         uploadRow(
                             title:      "Digital Signature Image",
@@ -311,6 +315,12 @@ struct KYCFormView: View {
             }
         }
         .background(AppTheme.Colors.background.ignoresSafeArea())
+        .sheet(isPresented: $showCameraSheet) {
+            SelfieCameraView { image in
+                capturedSelfieImage = image
+                isSelfieUploaded = true
+            }
+        }
         .onAppear { prefillFromSession() }
         .toolbar {
             if showsSkipButton {
@@ -322,6 +332,75 @@ struct KYCFormView: View {
                             dismiss()
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // MARK: - Selfie Row
+    @ViewBuilder
+    private func selfieRow(
+        title:           String,
+        isUploaded:      Binding<Bool>,
+        capturedImage:   Binding<UIImage?>,
+        showCameraSheet: Binding<Bool>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                // Left: Tap triggers sheet to open SelfieCameraView
+                Button(action: {
+                    showCameraSheet.wrappedValue = true
+                }) {
+                    HStack {
+                        Text(title)
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Spacer()
+                        
+                        if isUploaded.wrappedValue {
+                            HStack(spacing: 8) {
+                                if let img = capturedImage.wrappedValue {
+                                    Image(uiImage: img)
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                        .frame(width: 32, height: 32)
+                                        .clipShape(Circle())
+                                }
+                                HStack(spacing: 4) {
+                                    Text("Captured")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(AppTheme.Colors.success)
+                                    Image(systemName: "camera.fill")
+                                        .foregroundColor(AppTheme.Colors.success)
+                                        .font(.system(size: 15))
+                                }
+                            }
+                        } else {
+                            HStack(spacing: 6) {
+                                Text("Not Captured")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(AppTheme.Colors.textSecondary)
+                                Image(systemName: "camera")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(AppTheme.Colors.primary)
+                            }
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                
+                // Right: Clear button
+                if isUploaded.wrappedValue {
+                    Button {
+                        capturedImage.wrappedValue = nil
+                        isUploaded.wrappedValue = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 18))
+                            .foregroundColor(Color.gray.opacity(0.45))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 10)
                 }
             }
         }

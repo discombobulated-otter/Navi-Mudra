@@ -7,7 +7,7 @@ import SwiftUI
 struct PendingApprovalsView: View {
     
     // The shared view model with all pending approval data
-    @State var viewModel: ManagerViewModel
+    var viewModel: ManagerViewModel
     
     // The search text for filtering by borrower name
     @State private var searchText = ""
