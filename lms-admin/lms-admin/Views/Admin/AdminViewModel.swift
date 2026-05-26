@@ -289,6 +289,8 @@ public final class AdminViewModel {
                 let role: String
                 let branch: String
             }
+
+            print("adding emp")
             
             let apiRole = role == .manager ? "manager" : "officer"
             let body = InviteBody(name: name, email: email, role: apiRole, branch: branch)

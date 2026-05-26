@@ -351,6 +351,7 @@ struct AdminAddUserSheet: View {
 
     private func submit() {
         isSubmitting = true
+        print("i am click ")
         Task {
             if segment == .borrowers {
                 viewModel.addBorrower(name: name, email: email)
@@ -360,6 +361,7 @@ struct AdminAddUserSheet: View {
             isSubmitting = false
             isPresented = false
         }
+        print("task done")
     }
 }
 
