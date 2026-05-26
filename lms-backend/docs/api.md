@@ -209,6 +209,49 @@ Authorization: Bearer <access_token>
 
 ---
 
+## 📤 File Uploads
+
+### 1️⃣3️⃣ Upload to Cloudinary
+- **URL**: `/upload/cloudinary`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`, `Content-Type: multipart/form-data`
+- **Body**: form-data containing a `file` field with the actual binary file.
+- **Description**: Uploads a file to Cloudinary and returns the secure URL.
+- **Success** (`200`):
+  ```json
+  {
+    "status": "success",
+    "data": { "url": "https://res.cloudinary.com/..." },
+    "message": "File uploaded to Cloudinary successfully"
+  }
+  ```
+
+### 1️⃣4️⃣ Generate S3 Presigned URL
+- **URL**: `/upload/s3bucket`
+- **Method**: `POST`
+- **Headers**: `Authorization: Bearer <access_token>`
+- **Body**:
+  ```json
+  {
+    "filename": "my_document.pdf",
+    "contentType": "application/pdf"
+  }
+  ```
+- **Description**: Securely generates an AWS S3 Presigned URL for direct frontend-to-S3 uploads.
+- **Success** (`200`):
+  ```json
+  {
+    "status": "success",
+    "data": {
+      "uploadUrl": "https://s3.amazonaws.com/bucket/uploads/...?X-Amz-Signature=...",
+      "fileUrl": "https://bucket.s3.amazonaws.com/uploads/..."
+    },
+    "message": "S3 Presigned URL generated successfully"
+  }
+  ```
+
+---
+
 ## 📦 Common Response Envelope
 All endpoints return a JSON object with the following shape:
 ```json

@@ -35,6 +35,34 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
+    public func uploadMediaToCloudinary(fileData: Data, filename: String) async throws -> URL {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct CloudinaryResponse: Codable {
+            let status: String
+            let data: CloudinaryData
+            
+            struct CloudinaryData: Codable {
+                let url: String
+            }
+        }
+        
+        let response: CloudinaryResponse = try await NetworkService.shared.uploadFile(
+            path: "upload/cloudinary",
+            fileData: fileData,
+            filename: filename,
+            mimeType: "image/jpeg",
+            requiresAuth: true
+        )
+        
+        guard let url = URL(string: response.data.url) else {
+            throw BorrowerError.systemError
+        }
+        
+        return url
+    }
+    
     public func uploadKYCDocument(documentType: String, documentUrl: URL) async throws {
         isLoading = true
         defer { isLoading = false }
