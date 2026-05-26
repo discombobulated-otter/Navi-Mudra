@@ -39,16 +39,14 @@ public final class BorrowerViewModel {
         isLoading = true
         defer { isLoading = false }
         
-        struct S3UploadResponse: Codable {
-            let status: String
-            let data: S3Data
-            
-            struct S3Data: Codable {
-                let filename: String
-            }
+        // NetworkService.uploadFile already unwraps the ApiResponseEnvelope,
+        // returning envelope.data as T. The backend sends: { "data": { "url": "..." } }
+        // so T here is the inner object with just a `url` field.
+        struct S3Data: Codable {
+            let url: String
         }
         
-        let response: S3UploadResponse = try await NetworkService.shared.uploadFile(
+        let response: S3Data = try await NetworkService.shared.uploadFile(
             path: "upload/s3bucket",
             fileData: fileData,
             filename: filename,
@@ -56,24 +54,24 @@ public final class BorrowerViewModel {
             requiresAuth: true
         )
         
-        // We'll store the S3 key as the URL string. 
-        // Later, to view it, we must fetch a signed URL from the backend.
-        guard let url = URL(string: response.data.filename) else {
+        guard let url = URL(string: response.url) else {
             throw BorrowerError.unknownError
         }
         
         return url
     }
+
     
-    public func uploadKYCDocument(documentType: String, documentUrl: URL) async throws {
+    public func uploadKYCDocument(documentType: String, documentUrl: URL, filename: String? = nil) async throws {
         isLoading = true
         defer { isLoading = false }
         
         struct DocUploadBody: Codable {
             let documentType: String
             let documentUrl: String
+            let filename: String?
         }
-        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString, filename: filename)
         let _: NetworkService.EmptyData = try await NetworkService.shared.request(
             path: "kyc/document",
             method: "POST",
@@ -91,15 +89,16 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
     
-    public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL) async throws {
+    public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL, filename: String? = nil) async throws {
         isLoading = true
         defer { isLoading = false }
         
         struct DocUploadBody: Codable {
             let documentType: String
             let documentUrl: String
+            let filename: String?
         }
-        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString)
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString, filename: filename)
         let _: NetworkService.EmptyData = try await NetworkService.shared.request(
             path: "kyc/document/\(documentId.uuidString)",
             method: "PUT",

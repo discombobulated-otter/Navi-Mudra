@@ -32,4 +32,9 @@ router.put(
   kycController.reuploadDocument
 );
 
+router.get(
+  '/document/:documentId/view',
+  kycController.viewDocument
+);
+
 export default router;

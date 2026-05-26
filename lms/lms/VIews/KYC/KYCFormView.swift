@@ -694,27 +694,27 @@ struct KYCFormView: View {
                     $0.documentType.lowercased().contains("aadhaar") && $0.reuploadRequired
                 }) {
                     if let frontUrl = aadhaarFrontUrl {
-                        try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl)
+                        try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
                     }
                     if let backUrl = aadhaarBackUrl {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
                     }
                 } else {
                     if let frontUrl = aadhaarFrontUrl {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl)
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
                     }
                     if let backUrl = aadhaarBackUrl {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl)
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
                     }
                 }
 
                 if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" }) {
                     if existingPan.reuploadRequired, let pUrl = panUrl {
-                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl)
+                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
                     }
                 } else {
                     if let pUrl = panUrl {
-                        try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl)
+                        try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
                     }
                 }
 
