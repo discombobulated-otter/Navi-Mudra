@@ -207,12 +207,14 @@ struct ProfileView: View {
         }
         .onAppear {
             if let profile = profile {
-                if email.isEmpty {
-                    email = profile.email ?? "arjun.mehta@email.com"
-                }
-                if phone.isEmpty {
-                    phone = profile.phone ?? "+91 98765 43210"
-                }
+                email = profile.email ?? ""
+                phone = profile.phone ?? ""
+            }
+        }
+        .onChange(of: profile?.id) { _, _ in
+            if let profile = profile {
+                email = profile.email ?? ""
+                phone = profile.phone ?? ""
             }
         }
     }

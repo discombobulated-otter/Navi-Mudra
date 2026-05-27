@@ -56,6 +56,8 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var userPhotoUrl: String?
     public var digitalSignatureUrl: String?
 
+    public var kycProfile: KYCProfile?
+
     public var createdAt: Date
     public var updatedAt: Date
 
