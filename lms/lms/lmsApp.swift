@@ -118,19 +118,45 @@ struct lmsApp: App {
             let profileData: ProfileResponse = try await NetworkService.shared.request(path: "auth/me")
             
             if let userUUID = UUID(uuidString: profileData.userId) {
-                let profile: BorrowerProfile
-                if let existing = dataStore.borrowers.first(where: { $0.userId == userUUID }) {
-                    profile = existing
-                } else {
-                    let nameParts = profileData.name.components(separatedBy: " ")
-                    let firstName = nameParts.first ?? profileData.name
-                    let lastName = nameParts.dropFirst().joined(separator: " ")
-                    let finalLastName = lastName.isEmpty ? "Borrower" : lastName
-                    profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: firstName, lastName: finalLastName)
+                var profile: BorrowerProfile
+                var fetchedKyc: KYCProfile? = nil
+                
+                do {
+                    let dbProfile: BorrowerProfile = try await NetworkService.shared.request(path: "kyc/profile")
+                    profile = dbProfile
+                    fetchedKyc = dbProfile.kycProfile
+                    
+                    // Update local dataStore
+                    if let index = dataStore.borrowers.firstIndex(where: { $0.userId == userUUID }) {
+                        dataStore.borrowers[index] = dbProfile
+                    } else {
+                        dataStore.borrowers.append(dbProfile)
+                    }
+                    if let kyc = dbProfile.kycProfile {
+                        if let kIndex = dataStore.kycProfiles.firstIndex(where: { $0.id == kyc.id }) {
+                            dataStore.kycProfiles[kIndex] = kyc
+                        } else {
+                            dataStore.kycProfiles.append(kyc)
+                        }
+                    }
+                } catch {
+                    print("Failed to fetch full profile from DB: \(error)")
+                    if let existing = dataStore.borrowers.first(where: { $0.userId == userUUID }) {
+                        profile = existing
+                    } else {
+                        let nameParts = profileData.name.components(separatedBy: " ")
+                        let firstName = nameParts.first ?? profileData.name
+                        let lastName = nameParts.dropFirst().joined(separator: " ")
+                        let finalLastName = lastName.isEmpty ? "Borrower" : lastName
+                        profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: firstName, lastName: finalLastName)
+                    }
                 }
                 
                 withAnimation(.easeInOut(duration: 0.4)) {
                     let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
+                    if let kyc = fetchedKyc {
+                        vm.session.kycProfile = kyc
+                    }
                     vm.session.isLoggedIn = true
                     viewModel = vm
                 }

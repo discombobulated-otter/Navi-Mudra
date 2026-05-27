@@ -14,6 +14,11 @@ const router = Router();
 router.use(authenticate);
 router.use(authorize(['borrower']));
 
+router.get(
+  '/profile',
+  kycController.getProfile
+);
+
 router.put(
   '/profile',
   validate(updateProfileSchema),
@@ -35,6 +40,11 @@ router.put(
 router.get(
   '/document/:documentId/view',
   kycController.viewDocument
+);
+
+router.get(
+  '/branches',
+  kycController.listBranches
 );
 
 export default router;

@@ -16,6 +16,11 @@ struct KYCFormView: View {
     @State private var occupation: String = ""
     @State private var companyName: String = ""
     @State private var ifscCode: String = ""
+    
+    // Branch auto-suggestions
+    @State private var suggestedBranches: [BorrowerViewModel.BranchResponse] = []
+    @State private var suggestionTask: Task<Void, Never>? = nil
+    @State private var verifiedBranchName: String? = nil
 
     // Permanent Address
     @State private var permanentAddressLine1: String = ""
@@ -153,6 +158,52 @@ struct KYCFormView: View {
                         TextField("IFSC / Branch Code", text: $ifscCode)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
+                        
+                        if let branchName = verifiedBranchName {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(AppTheme.Colors.success)
+                                Text(branchName)
+                                    .font(.caption)
+                                    .foregroundColor(AppTheme.Colors.success)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                        
+                        if !suggestedBranches.isEmpty {
+                            ForEach(suggestedBranches) { branch in
+                                Button(action: {
+                                    ifscCode = branch.ifscCode
+                                    verifiedBranchName = "\(branch.name)\(branch.city != nil ? ", " + branch.city! : "")"
+                                    suggestedBranches = []
+                                    suggestionTask?.cancel()
+                                }) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack {
+                                            Text(branch.name)
+                                                .font(.subheadline.bold())
+                                                .foregroundColor(AppTheme.Colors.textPrimary)
+                                            Spacer()
+                                            Text(branch.ifscCode)
+                                                .font(.caption.bold())
+                                                .foregroundColor(AppTheme.Colors.primary)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(AppTheme.Colors.primaryLight)
+                                                .cornerRadius(4)
+                                        }
+                                        if let city = branch.city, let state = branch.state {
+                                            Text("\(city), \(state)")
+                                                .font(.caption)
+                                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                        }
+                                    }
+                                    .padding(.vertical, 6)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
 
                     // ── Permanent Address
@@ -354,6 +405,45 @@ struct KYCFormView: View {
                 }
                 .onChange(of: permanentPincode) { _, newValue in
                     if isCurrentSameAsPermanent { currentPincode = newValue }
+                }
+                .onChange(of: ifscCode) { _, newValue in
+                    let cleaned = newValue.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    
+                    if ifscCode != cleaned {
+                        ifscCode = cleaned
+                    }
+                    
+                    suggestionTask?.cancel()
+                    
+                    guard cleaned.count >= 2 else {
+                        suggestedBranches = []
+                        verifiedBranchName = nil
+                        return
+                    }
+                    
+                    suggestionTask = Task {
+                        try? await Task.sleep(nanoseconds: 300_000_000) // 300ms debounce
+                        guard !Task.isCancelled else { return }
+                        
+                        do {
+                            let results = try await viewModel.searchBranches(query: cleaned)
+                            guard !Task.isCancelled else { return }
+                            
+                            await MainActor.run {
+                                self.suggestedBranches = results
+                                
+                                // Check if there is an exact match for the IFSC code
+                                if let exact = results.first(where: { $0.ifscCode == cleaned }) {
+                                    self.verifiedBranchName = "\(exact.name)\(exact.city != nil ? ", " + exact.city! : "")"
+                                } else {
+                                    // Clear verified details if not matching
+                                    self.verifiedBranchName = nil
+                                }
+                            }
+                        } catch {
+                            print("Search branches error: \(error)")
+                        }
+                    }
                 }
             }
         }
@@ -663,6 +753,21 @@ struct KYCFormView: View {
             occupation   = profile.occupation   ?? ""
             companyName  = profile.companyName  ?? ""
             ifscCode     = profile.ifscCode     ?? ""
+            
+            if !ifscCode.isEmpty {
+                Task {
+                    do {
+                        let results = try await viewModel.searchBranches(query: ifscCode)
+                        if let exact = results.first(where: { $0.ifscCode == ifscCode }) {
+                            await MainActor.run {
+                                self.verifiedBranchName = "\(exact.name)\(exact.city != nil ? ", " + exact.city! : "")"
+                            }
+                        }
+                    } catch {
+                        print("Failed to prefill branch verification: \(error)")
+                    }
+                }
+            }
             
             permanentAddressLine1 = profile.permanentAddressLine1 ?? ""
             permanentAddressLine2 = profile.permanentAddressLine2 ?? ""

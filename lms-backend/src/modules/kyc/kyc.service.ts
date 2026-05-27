@@ -14,6 +14,54 @@ export class KycService {
     }
   }
 
+  async getBorrowerProfile(userId: string) {
+    const profile = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            email: true,
+          },
+        },
+        kycProfile: {
+          include: {
+            documents: true,
+          },
+        },
+      },
+    });
+
+    if (!profile) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const email = profile.user.email;
+    
+    if (profile.kycProfile) {
+      if (profile.kycProfile.userPhotoUrl) {
+        profile.kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(profile.kycProfile.userPhotoUrl)) || profile.kycProfile.userPhotoUrl;
+      }
+      if (profile.kycProfile.digitalSignatureUrl) {
+        profile.kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.kycProfile.digitalSignatureUrl)) || profile.kycProfile.digitalSignatureUrl;
+      }
+      
+      if (profile.kycProfile.documents) {
+        for (const doc of profile.kycProfile.documents) {
+          if (doc.documentUrl) {
+            doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+          }
+        }
+      }
+    }
+
+    const { user, ...rest } = profile;
+
+    return {
+      ...rest,
+      email,
+    };
+  }
+
   async updateBorrowerProfile(userId: string, data: any) {
     // Find BorrowerProfile
     const profile = await prisma.borrowerProfile.findUnique({
@@ -233,6 +281,27 @@ export class KycService {
       });
     }
   }
+
+  async listBranches(search?: string) {
+    if (search && search.trim().length > 0) {
+      return prisma.branch.findMany({
+        where: {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { ifscCode: { contains: search, mode: 'insensitive' } },
+            { city: { contains: search, mode: 'insensitive' } },
+            { state: { contains: search, mode: 'insensitive' } },
+          ],
+        },
+        orderBy: { name: 'asc' },
+        take: 10,
+      });
+    }
+    return prisma.branch.findMany({
+      orderBy: { name: 'asc' },
+    });
+  }
 }
+
 
 export const kycService = new KycService();

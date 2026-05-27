@@ -57,7 +57,28 @@ public final class NetworkService {
         headers: [String: String]? = nil,
         requiresAuth: Bool = true
     ) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
+        var url = baseURL
+        if path.contains("?") {
+            let parts = path.components(separatedBy: "?")
+            let pathOnly = parts[0]
+            url = baseURL.appendingPathComponent(pathOnly)
+            
+            if parts.count > 1, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                let queryOnly = parts[1]
+                let queryItems = queryOnly.components(separatedBy: "&").map { pair -> URLQueryItem in
+                    let pairParts = pair.components(separatedBy: "=")
+                    let key = pairParts[0]
+                    let value = pairParts.count > 1 ? pairParts[1].removingPercentEncoding : nil
+                    return URLQueryItem(name: key, value: value)
+                }
+                components.queryItems = queryItems
+                if let combinedURL = components.url {
+                    url = combinedURL
+                }
+            }
+        } else {
+            url = baseURL.appendingPathComponent(path)
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
