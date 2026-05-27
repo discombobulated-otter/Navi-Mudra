@@ -46,11 +46,8 @@ struct HomeView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 4)
 
-                    // ── Hero card — tappable, opens LoanDetailView
-                    Button { showLoanDetail = true } label: {
-                        HeroCard(session: session)
-                    }
-                    .buttonStyle(.plain)
+                    // ── Hero card
+                    HeroCard(session: session)
 
                     // ── Consolidated EMI & Payments Section
                     if !session.activeLoans.filter({ $0.loanStatus == .active }).isEmpty {
@@ -91,24 +88,32 @@ struct HomeView: View {
 
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel)
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
                     if !session.isOnboardingComplete {
-                        Button { showKYCForm = true } label: {
+                        if kycStatus == .submitted {
                             SetupProgressCard(session: session)
+                        } else {
+                            Button { showKYCForm = true } label: {
+                                SetupProgressCard(session: session)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
 
                     // ── KYC status banners
                     switch kycStatus {
-                    case .pending, .submitted:
+                    case .pending:
                         Button { showKYCForm = true } label: {
                             KYCStatusBanner(status: .pending)
                         }
                         .buttonStyle(.plain)
+
+                    case .submitted:
+                        // Static banner, no Button wrapper to prevent reopening KYCFormView
+                        KYCStatusBanner(status: .submitted)
 
                     case .reuploadRequired:
                         Button { showKYCForm = true } label: {

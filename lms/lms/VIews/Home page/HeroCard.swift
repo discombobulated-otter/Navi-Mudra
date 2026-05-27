@@ -50,19 +50,6 @@ struct HeroCard: View {
                 .padding(.vertical, 10)
                 .background(Color.white.opacity(0.08))
                 .cornerRadius(12)
-
-                // Tap hint
-                HStack(spacing: 4) {
-                    Spacer()
-                    Text("Tap to view details")
-                        .font(.caption2.bold())
-                        .foregroundColor(.white.opacity(0.7))
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .padding(.top, 4)
-
             } else {
                 Text("₹0")
                     .font(.largeTitle.weight(.black))

@@ -150,9 +150,21 @@ struct KYCFormView: View {
 
                     // ── Bank Branch Details
                     Section(header: Text("Bank Branch Details")) {
-                        TextField("IFSC / Branch Code", text: $ifscCode)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
+                        if viewModel.availableBranches.isEmpty {
+                            TextField("IFSC / Branch Code", text: $ifscCode)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                        } else {
+                            Picker("Select Branch", selection: $ifscCode) {
+                                if ifscCode.isEmpty {
+                                    Text("Select a Branch").tag("")
+                                }
+                                ForEach(viewModel.availableBranches, id: \.ifscCode) { branch in
+                                    Text("\(branch.name) - \(branch.city ?? "")").tag(branch.ifscCode)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                        }
                     }
 
                     // ── Permanent Address
@@ -364,7 +376,12 @@ struct KYCFormView: View {
                 isSelfieUploaded = true
             }
         }
-        .onAppear { prefillFromSession() }
+        .onAppear { 
+            prefillFromSession() 
+            Task {
+                await viewModel.fetchBranches()
+            }
+        }
         .toolbar {
             if showsSkipButton {
                 ToolbarItem(placement: .topBarTrailing) {
