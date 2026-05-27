@@ -71,12 +71,14 @@ struct LOApplicationsListScreen: View {
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     TextField("Search by name or ID", text: $searchText)
                         .font(AppTheme.Font.body)
+                        
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundColor(AppTheme.Colors.textSecondary)
                         }
                     }
+                    
                     Button { showFilterSheet = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "slider.horizontal.3")
@@ -92,8 +94,11 @@ struct LOApplicationsListScreen: View {
                 }
                 .padding()
                 .background(AppTheme.Colors.surface)
-                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+//                .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+                .clipShape(RoundedRectangle(cornerRadius: 50))
+                .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
 
+               
                 // Segmented control
                 Picker("Application Status", selection: $selectedSegment) {
                     Text("Pending").tag(0)
@@ -147,11 +152,12 @@ struct LOApplicationsListScreen: View {
                 }
             }
             .padding()
+            
         }
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Applications")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .withTopBarActions()
+//        .withTopBarActions()
         .sheet(isPresented: $showFilterSheet) {
             LOFilterSheetView(
                 selectedStatuses: $selectedStatuses,
@@ -164,64 +170,500 @@ struct LOApplicationsListScreen: View {
 
 // MARK: - LO Filter Sheet
 
+//struct LOFilterSheetView: View {
+//    @Binding var selectedStatuses:  Set<String>
+//    @Binding var selectedLoanTypes: Set<String>
+//    @Binding var sortOrder: LOApplicationsListScreen.LOSortOrder?
+//    @Environment(\.dismiss) private var dismiss
+//
+//    var body: some View {
+//        NavigationStack {
+//            Form {
+//                Section("Status") {
+//                    ForEach(ApplicationStage.allCases) { stage in
+//                        Toggle(stage.rawValue, isOn: Binding(
+//                            get: { selectedStatuses.contains(stage.rawValue) },
+//                            set: { on in
+//                                if on { selectedStatuses.insert(stage.rawValue) }
+//                                else  { selectedStatuses.remove(stage.rawValue) }
+//                            }
+//                        ))
+//                        .tint(AppTheme.Colors.primary)
+//                    }
+//                }
+//                Section("Loan Type") {
+//                    ForEach(LOLoanType.allCases) { type in
+//                        Toggle(type.rawValue, isOn: Binding(
+//                            get: { selectedLoanTypes.contains(type.rawValue) },
+//                            set: { on in
+//                                if on { selectedLoanTypes.insert(type.rawValue) }
+//                                else  { selectedLoanTypes.remove(type.rawValue) }
+//                            }
+//                        ))
+//                        .tint(AppTheme.Colors.primary)
+//                    }
+//                }
+//                Section("Sort") {
+//                    ForEach(LOApplicationsListScreen.LOSortOrder.allCases, id: \.self) { order in
+//                        Button {
+//                            sortOrder = (sortOrder == order) ? nil : order
+//                        } label: {
+//                            HStack {
+//                                Text(order.rawValue)
+//                                    .foregroundColor(AppTheme.Colors.textPrimary)
+//                                Spacer()
+//                                if sortOrder == order {
+//                                    Image(systemName: "checkmark")
+//                                        .foregroundColor(AppTheme.Colors.primary)
+//                                }
+//                            }
+//                        }
+//                    }
+//                }
+//            }
+//            .navigationTitle("Filter")
+//            .navigationBarTitleDisplayMode(.inline)
+//            .toolbar {
+//                ToolbarItem(placement: .confirmationAction) {
+//                    Button(action:{ dismiss() })
+//                        {
+//                            Image(systemName: "xmark")
+//                                .font(.system(size: 15, weight: .bold))
+//                                .foregroundStyle(AppTheme.Colors.textSecondary)
+//                                .padding(8)
+//                                .background(Color.black.opacity(0.04))
+//                                .clipShape(Circle())
+//                        }
+//                        .buttonStyle(.plain)
+//                    
+//                }
+//            }
+//        }
+//    }
+//}
+
+
+// MARK: - LO Filter Sheet
+
 struct LOFilterSheetView: View {
-    @Binding var selectedStatuses:  Set<String>
+
+    @Binding var selectedStatuses: Set<String>
     @Binding var selectedLoanTypes: Set<String>
     @Binding var sortOrder: LOApplicationsListScreen.LOSortOrder?
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Status") {
-                    ForEach(ApplicationStage.allCases) { stage in
-                        Toggle(stage.rawValue, isOn: Binding(
-                            get: { selectedStatuses.contains(stage.rawValue) },
-                            set: { on in
-                                if on { selectedStatuses.insert(stage.rawValue) }
-                                else  { selectedStatuses.remove(stage.rawValue) }
-                            }
-                        ))
-                        .tint(AppTheme.Colors.primary)
-                    }
-                }
-                Section("Loan Type") {
-                    ForEach(LOLoanType.allCases) { type in
-                        Toggle(type.rawValue, isOn: Binding(
-                            get: { selectedLoanTypes.contains(type.rawValue) },
-                            set: { on in
-                                if on { selectedLoanTypes.insert(type.rawValue) }
-                                else  { selectedLoanTypes.remove(type.rawValue) }
-                            }
-                        ))
-                        .tint(AppTheme.Colors.primary)
-                    }
-                }
-                Section("Sort") {
-                    ForEach(LOApplicationsListScreen.LOSortOrder.allCases, id: \.self) { order in
-                        Button {
-                            sortOrder = (sortOrder == order) ? nil : order
-                        } label: {
-                            HStack {
-                                Text(order.rawValue)
-                                    .foregroundColor(AppTheme.Colors.textPrimary)
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
+
+                        // STATUS FILTER SECTION
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Application Status")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
                                 Spacer()
-                                if sortOrder == order {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(AppTheme.Colors.primary)
+
+                                if !selectedStatuses.isEmpty {
+
+                                    Button(action: {
+                                        selectedStatuses.removeAll()
+                                    }) {
+
+                                        Text("Clear All")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // ACTIVE STATUS CHIPS
+                            if !selectedStatuses.isEmpty {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+
+                                        ForEach(Array(selectedStatuses).sorted(), id: \.self) { status in
+
+                                            HStack(spacing: 4) {
+
+                                                Text(status)
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .foregroundStyle(AppTheme.Colors.primary)
+
+                                                Button(action: {
+                                                    selectedStatuses.remove(status)
+                                                }) {
+
+                                                    Image(systemName: "xmark")
+                                                        .font(.system(size: 9, weight: .black))
+                                                        .foregroundStyle(
+                                                            AppTheme.Colors.primary.opacity(0.6)
+                                                        )
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(
+                                                AppTheme.Colors.primary.opacity(0.08)
+                                            )
+                                            .clipShape(Capsule())
+                                        }
+                                    }
+                                }
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+
+                            LazyVGrid(
+                                columns: [
+                                    GridItem(.flexible(), spacing: 12),
+                                    GridItem(.flexible(), spacing: 12)
+                                ],
+                                spacing: 12
+                            ) {
+
+                                ForEach(ApplicationStage.allCases, id: \.self) { stage in
+
+                                    filterChip(
+                                        label: stage.rawValue,
+                                        isSelected: selectedStatuses.contains(stage.rawValue)
+                                    ) {
+
+                                        toggleSet(
+                                            &selectedStatuses,
+                                            stage.rawValue
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // LOAN TYPE FILTER SECTION
+                        VStack(alignment: .leading, spacing: 10) {
+
+                            HStack(alignment: .center) {
+
+                                Text("Loan Type")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
+                                Spacer()
+
+                                if !selectedLoanTypes.isEmpty {
+
+                                    Button(action: {
+                                        selectedLoanTypes.removeAll()
+                                    }) {
+
+                                        Text("Clear All")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // ACTIVE LOAN TYPE CHIPS
+                            if !selectedLoanTypes.isEmpty {
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+
+                                    HStack(spacing: 6) {
+
+                                        ForEach(Array(selectedLoanTypes).sorted(), id: \.self) { type in
+
+                                            HStack(spacing: 4) {
+
+                                                Text(type)
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .foregroundStyle(AppTheme.Colors.primary)
+
+                                                Button(action: {
+                                                    selectedLoanTypes.remove(type)
+                                                }) {
+
+                                                    Image(systemName: "xmark")
+                                                        .font(.system(size: 9, weight: .black))
+                                                        .foregroundStyle(
+                                                            AppTheme.Colors.primary.opacity(0.6)
+                                                        )
+                                                }
+                                                .buttonStyle(.plain)
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(
+                                                AppTheme.Colors.primary.opacity(0.08)
+                                            )
+                                            .clipShape(Capsule())
+                                        }
+                                    }
+                                }
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+
+                            LazyVGrid(
+                                columns: [
+                                    GridItem(.flexible(), spacing: 12),
+                                    GridItem(.flexible(), spacing: 12)
+                                ],
+                                spacing: 12
+                            ) {
+
+                                // FIXED HERE
+                                ForEach(LOLoanType.allCases, id: \.self) { type in
+
+                                    filterChip(
+                                        label: type.rawValue,
+                                        isSelected: selectedLoanTypes.contains(type.rawValue)
+                                    ) {
+
+                                        toggleSet(
+                                            &selectedLoanTypes,
+                                            type.rawValue
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // SORT ORDER SECTION
+                        VStack(alignment: .leading, spacing: 10) {
+
+                            HStack(alignment: .center) {
+
+                                Text("Sort By")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
+                                Spacer()
+
+                                if sortOrder != nil {
+
+                                    Button(action: {
+                                        sortOrder = nil
+                                    }) {
+
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // ACTIVE SORT CHIP
+                            if let sort = sortOrder {
+                                HStack(spacing: 4) {
+                                    Text(sort.rawValue)
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundStyle(AppTheme.Colors.primary)
+
+                                    Button(action: {
+                                        sortOrder = nil
+                                    }) {
+
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 9, weight: .black))
+                                            .foregroundStyle(
+                                                AppTheme.Colors.primary.opacity(0.6)
+                                            )
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(
+                                    AppTheme.Colors.primary.opacity(0.08)
+                                )
+                                .clipShape(Capsule())
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+
+                            LazyVGrid(
+                                columns: [
+                                    GridItem(.flexible(), spacing: 12),
+                                    GridItem(.flexible(), spacing: 12)
+                                ],
+                                spacing: 12
+                            ) {
+
+                                // FIXED HERE
+                                ForEach(
+                                    LOApplicationsListScreen.LOSortOrder.allCases,
+                                    id: \.self
+                                ) { order in
+
+                                    filterChip(
+                                        label: order.rawValue,
+                                        isSelected: sortOrder == order
+                                    ) {
+
+                                        if sortOrder == order {
+                                            sortOrder = nil
+                                        } else {
+                                            sortOrder = order
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                }
+
+                // BOTTOM BUTTONS
+                VStack(spacing: 0) {
+
+                    HStack(spacing: 12) {
+
+                        Button(action: {
+
+                            selectedStatuses.removeAll()
+                            selectedLoanTypes.removeAll()
+                            sortOrder = nil
+
+                        }) {
+
+                            Text("Clear All")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(AppTheme.Colors.primary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    AppTheme.Colors.primary.opacity(0.08)
+                                )
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button(action: {
+                            dismiss()
+                        }) {
+
+                            Text("Apply Filters")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(AppTheme.Colors.primary)
+                                .clipShape(Capsule())
+                                .shadow(
+                                    color: AppTheme.Colors.primary.opacity(0.18),
+                                    radius: 8,
+                                    x: 0,
+                                    y: 4
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
                 }
             }
+            .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
+
             .toolbar {
+
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+
+                    Button(action: {
+                        dismiss()
+                    }) {
+
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .padding(8)
+                            .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+        }
+    }
+
+    func filterChip(
+        label: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+
+        Button(action: action) {
+
+            HStack(spacing: 6) {
+
+                Text(label)
+                    .font(
+                        .system(
+                            size: 13,
+                            weight: isSelected ? .bold : .semibold
+                        )
+                    )
+                    .foregroundStyle(
+                        isSelected
+                        ? .white
+                        : AppTheme.Colors.textSecondary
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 10)
+            .background(
+                Group {
+
+                    if isSelected {
+                        AppTheme.Colors.primary
+                    } else {
+                        AppTheme.Colors.surface
+                    }
+                }
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        isSelected
+                        ? AppTheme.Colors.primary
+                        : Color.black.opacity(0.03),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(
+                color: Color.black.opacity(
+                    isSelected ? 0.08 : 0.015
+                ),
+                radius: 3,
+                x: 0,
+                y: 1.5
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    func toggleSet(
+        _ set: inout Set<String>,
+        _ value: String
+    ) {
+
+        if set.contains(value) {
+            set.remove(value)
+        } else {
+            set.insert(value)
         }
     }
 }

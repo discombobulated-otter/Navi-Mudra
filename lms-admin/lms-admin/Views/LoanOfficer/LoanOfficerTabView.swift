@@ -55,6 +55,13 @@ struct LoanOfficerTabView: View {
                 Label("KYC", systemImage: "checkmark.shield.fill")
             }
             .tag(2)
+            
+            ChatSupportScreen()
+                .tabItem {
+                    Label("Chats", systemImage: "message.fill")
+                }
+                .tag(3)
+
         }
         .tint(AppTheme.Colors.primary)
     }

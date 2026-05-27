@@ -403,17 +403,17 @@ extension LoanOfficerDashboardView {
     }
 }
 
-#Preview {
-    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
-        userId: UUID(),
-        employeeCode: "LO-001",
-        firstName: "Neha",
-        lastName: "Sharma",
-        email: "neha.sharma@bank.com",
-        phoneNumber: "+91 98765 43210",
-        branchName: "Mumbai HQ",
-        branchId: "BR001",
-        region: "West",
-        role: .officer
-    ), dataStore: BankDataStore()))
-}
+//#Preview {
+//    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
+//        userId: UUID(),
+//        employeeCode: "LO-001",
+//        firstName: "Neha",
+//        lastName: "Sharma",
+//        email: "neha.sharma@bank.com",
+//        phoneNumber: "+91 98765 43210",
+//        branchName: "Mumbai HQ",
+//        branchId: "BR001",
+//        region: "West",
+//        role: .officer
+//    ), dataStore: BankDataStore()))
+//}

@@ -485,38 +485,58 @@ struct LONavigationTopBarActions: View {
         HStack(spacing: 0) {
             Button(action: onBell) {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "bell")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
-                        .frame(width: 36, height: 36)
+//                    Image(systemName: "bell")
+//                        .font(.system(size: 16, weight: .semibold))
+//                        .foregroundColor(AppTheme.Colors.textPrimary)
+//                        .frame(width: 36, height: 36)
+                    
+                    Image(systemName: "bell.fill")
+                        .font(.body)
+                        .foregroundStyle(.black)
+                    
                     if unreadCount > 0 {
                         ZStack {
-                            Circle().fill(Color.red).frame(width: 14, height: 14)
-                            Text("\(min(unreadCount, 9))")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundColor(.white)
+//                            Circle().fill(Color.red).frame(width: 14, height: 14)
+//                            Text("\(min(unreadCount, 9))")
+//                                .font(.system(size: 8, weight: .bold))
+//                                .foregroundColor(.white)
+                            Circle()
+                                .fill(.red)
+                                .frame(width: 8, height: 8)
+                                .offset(x: 2, y: -2)
                         }
-                        .offset(x: -2, y: 5)
+//                        .offset(x: -2, y: 5)
                     }
                 }
             }
             .buttonStyle(.plain)
+            .padding(10)
 
-            Rectangle()
-                .fill(Color.gray.opacity(0.15))
-                .frame(width: 1, height: 18)
+//            Rectangle()
+//                .fill(Color.gray.opacity(0.15))
+//                .frame(width: 1, height: 18)
 
             Button(action: onProfile) {
-                Image(systemName: "person.circle")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
-                    .frame(width: 36, height: 36)
+//                Image(systemName: "person.circle")
+//                    .font(.system(size: 18, weight: .semibold))
+//                    .foregroundColor(AppTheme.Colors.textPrimary)
+//                    .frame(width: 36, height: 36)
+                ZStack {
+                    Circle()
+                        .stroke(.black, lineWidth: 1.5)
+                        .frame(width: 32, height: 32)
+                    
+                    Image(systemName: "person.fill")
+                        .font(.caption)
+                        .foregroundStyle(.black)
+                }
             }
             .buttonStyle(.plain)
+            .padding(10)
         }
-        .background(AppTheme.Colors.surface)
-        .clipShape(Capsule())
-        .shadow(color: Color.black.opacity(0.05), radius: 4, x: 0, y: 1.5)
+//        .background(AppTheme.Colors.surface)
+//        .clipShape(Capsule())
+//        .shadow(color: Color.black.opacity(0.05), radius: 4, x: 0, y: 1.5)
     }
 }
 
