@@ -92,7 +92,17 @@ export class AdminService {
     });
   }
 
-  async inviteBorrower(data: { name: string; email: string }) {
+  async inviteBorrower(data: {
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+    email: string;
+    phone?: string;
+    gender?: string;
+    dateOfBirth?: string;
+    educationQualification?: string;
+    nationality?: string;
+  }) {
     // 1. Check if user already exists
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {
@@ -103,10 +113,7 @@ export class AdminService {
     const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2);
     const passwordHash = await bcrypt.hash(tempPassword, 10);
 
-    // Parse name into first/last
-    const nameParts = data.name.trim().split(' ');
-    const firstName = nameParts[0];
-    const lastName = nameParts.slice(1).join(' ') || nameParts[0];
+    const fullName = `${data.firstName}${data.middleName ? ' ' + data.middleName : ''} ${data.lastName}`.trim();
 
     // 3. Create User + BorrowerProfile in a transaction
     const result = await prisma.$transaction(async (tx: any) => {
@@ -114,15 +121,21 @@ export class AdminService {
         data: {
           email: data.email,
           password: passwordHash,
-          name: data.name,
+          name: fullName,
         },
       });
 
       const borrowerProfile = await tx.borrowerProfile.create({
         data: {
           userId: user.id,
-          firstName,
-          lastName,
+          firstName: data.firstName,
+          middleName: data.middleName,
+          lastName: data.lastName,
+          phone: data.phone,
+          gender: data.gender,
+          dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+          educationQualification: data.educationQualification,
+          nationality: data.nationality,
         },
       });
 
@@ -131,7 +144,7 @@ export class AdminService {
 
     // 4. Send credentials via email
     try {
-      await sendBorrowerCredentials(data.email, data.name, tempPassword);
+      await sendBorrowerCredentials(data.email, fullName, tempPassword);
     } catch (error) {
       console.error('Failed to send borrower credentials email:', error);
     }

@@ -347,20 +347,49 @@ public final class AdminViewModel {
         }
     }
 
-    public func addBorrower(name: String, email: String) async {
+    public func addBorrower(
+        firstName: String,
+        middleName: String? = nil,
+        lastName: String,
+        email: String,
+        phone: String? = nil,
+        gender: String? = nil,
+        dateOfBirth: String? = nil,
+        educationQualification: String? = nil,
+        nationality: String? = nil
+    ) async {
         do {
             struct InviteBody: Codable {
-                let name: String
+                let firstName: String
+                let middleName: String?
+                let lastName: String
                 let email: String
+                let phone: String?
+                let gender: String?
+                let dateOfBirth: String?
+                let educationQualification: String?
+                let nationality: String?
             }
-            let body = InviteBody(name: name, email: email)
-            
+            let body = InviteBody(
+                firstName: firstName,
+                middleName: middleName,
+                lastName: lastName,
+                email: email,
+                phone: phone,
+                gender: gender,
+                dateOfBirth: dateOfBirth,
+                educationQualification: educationQualification,
+                nationality: nationality
+            )
+
             let _: NetworkService.EmptyData = try await NetworkService.shared.request(
                 path: "admin/borrowers",
                 method: "POST",
                 body: body
             )
-            
+
+            await loadEmployees()
+
             DispatchQueue.main.async {
                 self.showToastMessage("✅ Borrower account created — credentials sent to \(email)")
             }
