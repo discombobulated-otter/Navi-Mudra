@@ -18,6 +18,7 @@ struct ContentView: View {
                 .tabItem {
                     Label("Dashboard", systemImage: "square.grid.2x2")
                 }
+                .badge(viewModel.session.unreadNotificationCount)
 
             LoanView(viewModel: viewModel)
                 .tabItem {

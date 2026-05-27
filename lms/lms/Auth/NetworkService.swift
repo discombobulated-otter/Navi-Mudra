@@ -11,7 +11,8 @@ public final class NetworkService {
     public static let shared = NetworkService()
     private init() {}
     
-    public let baseURL = URL(string: "https://beautiful-increasing-evaluated-gotten.trycloudflare.com/api/v1")!
+    public let baseURL = URL(string: "http://localhost:3000/api/v1")!
+    //https://beautiful-increasing-evaluated-gotten.trycloudflare.com/
     
     // Custom Error Types
     public enum NetworkError: Error, LocalizedError {
@@ -56,7 +57,28 @@ public final class NetworkService {
         headers: [String: String]? = nil,
         requiresAuth: Bool = true
     ) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
+        var url = baseURL
+        if path.contains("?") {
+            let parts = path.components(separatedBy: "?")
+            let pathOnly = parts[0]
+            url = baseURL.appendingPathComponent(pathOnly)
+            
+            if parts.count > 1, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+                let queryOnly = parts[1]
+                let queryItems = queryOnly.components(separatedBy: "&").map { pair -> URLQueryItem in
+                    let pairParts = pair.components(separatedBy: "=")
+                    let key = pairParts[0]
+                    let value = pairParts.count > 1 ? pairParts[1].removingPercentEncoding : nil
+                    return URLQueryItem(name: key, value: value)
+                }
+                components.queryItems = queryItems
+                if let combinedURL = components.url {
+                    url = combinedURL
+                }
+            }
+        } else {
+            url = baseURL.appendingPathComponent(path)
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -121,6 +143,42 @@ public final class NetworkService {
                 TokenManager.shared.clearTokens()
                 throw NetworkError.refreshFailed
             }
+        }
+        
+        return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
+    }
+    public func uploadFile<T: Codable>(
+        path: String,
+        fileData: Data,
+        filename: String = "file.jpg",
+        mimeType: String = "image/jpeg",
+        requiresAuth: Bool = true
+    ) async throws -> T {
+        let url = baseURL.appendingPathComponent(path)
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "POST"
+        
+        let boundary = "Boundary-\(UUID().uuidString)"
+        urlRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        
+        if requiresAuth, let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        var body = Data()
+        body.append("--\(boundary)\r\n".data(using: .utf8)!)
+        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append(fileData)
+        body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+        
+        urlRequest.httpBody = body
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NetworkError.noData
         }
         
         return try decodeResponse(data: data, statusCode: httpResponse.statusCode)

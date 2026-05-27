@@ -79,21 +79,21 @@ private struct SummaryHeroCard: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("TOTAL OUTSTANDING")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(.white.opacity(0.75))
                         .kerning(1)
                     Text("₹\(Int(totalOutstanding).formatted())")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.largeTitle.bold())
                         .foregroundColor(.white)
                 }
                 Spacer()
                 // Loan count badge
                 VStack(spacing: 2) {
                     Text("\(loanCount)")
-                        .font(.system(size: 28, weight: .bold))
+                        .font(.title.bold())
                         .foregroundColor(.white)
                     Text(loanCount == 1 ? "Active Loan" : "Active Loans")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.caption2.bold())
                         .foregroundColor(.white.opacity(0.75))
                 }
                 .padding(.horizontal, 16)
@@ -114,10 +114,10 @@ private struct SummaryHeroCard: View {
                     .font(.system(size: 14))
                     .foregroundColor(.white.opacity(0.75))
                 Text("Total Disbursed:")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(.white.opacity(0.75))
                 Text("₹\(Int(totalDisbursed).formatted())")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.footnote.bold())
                     .foregroundColor(.white)
             }
             .padding(.horizontal, 20)
@@ -191,10 +191,10 @@ private struct LoanCard: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(loanTypeName)
-                            .font(.system(size: 15, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Text("Since \(disbursedDateStr)")
-                            .font(.system(size: 11))
+                            .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                     }
                 }
@@ -222,24 +222,24 @@ private struct LoanCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(emi.isOverdue ? "EMI Overdue" : "Next EMI")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.caption2.bold())
                             .foregroundColor(emi.isOverdue
                                              ? AppTheme.Colors.danger
                                              : AppTheme.Colors.textSecondary)
                         Text("₹\(Int(emi.totalAmountDue).formatted())")
-                            .font(.system(size: 18, weight: .bold))
+                            .font(.title3.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Text(emi.isOverdue
                              ? "Was due \(nextEMIDateStr)"
                              : "\(nextEMIDateStr) · \(daysLeft) days left")
-                            .font(.system(size: 11))
+                            .font(.caption2)
                             .foregroundColor(emi.isOverdue
                                              ? AppTheme.Colors.danger
                                              : AppTheme.Colors.textSecondary)
                     }
                     Spacer()
                     Button("Pay Now") {}
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.bold())
                         .foregroundColor(.white)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
@@ -259,7 +259,7 @@ private struct LoanCard: View {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundColor(AppTheme.Colors.danger)
                     Text("\(loan.totalEMIsOverdue) overdue EMI\(loan.totalEMIsOverdue > 1 ? "s" : "") — pay immediately to avoid penalties.")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.caption.bold())
                         .foregroundColor(AppTheme.Colors.danger)
                 }
                 .padding(.horizontal, 18)
@@ -312,7 +312,7 @@ private struct StatusBadge: View {
     }
     var body: some View {
         Text(label)
-            .font(.system(size: 11, weight: .bold))
+            .font(.caption2.bold())
             .foregroundColor(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
@@ -327,11 +327,11 @@ private struct MetricCell: View {
     var body: some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .kerning(0.5)
             Text(value)
-                .font(.system(size: 13, weight: .bold))
+                .font(.footnote.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
@@ -348,10 +348,10 @@ private struct EmptyLoansView: View {
                 .font(.system(size: 48))
                 .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.3))
             Text("No active loans")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.callout.weight(.semibold))
                 .foregroundColor(AppTheme.Colors.textPrimary)
             Text("Your active loans will appear here once a loan is disbursed.")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .multilineTextAlignment(.center)
         }

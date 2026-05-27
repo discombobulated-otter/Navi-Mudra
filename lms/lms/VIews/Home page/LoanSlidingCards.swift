@@ -144,14 +144,14 @@ private struct LoanSlideCard: View {
             // ── Header row: REQ ID + risk badge
             HStack(alignment: .center) {
                 Text(loanIdShort)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.textSecondary)
 
                 Spacer()
 
                 if isOverdue {
                     Text("OVERDUE")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(Color(hex: "C0392B"))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -159,7 +159,7 @@ private struct LoanSlideCard: View {
                         .cornerRadius(20)
                 } else {
                     Text("ACTIVE")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(Color(hex: "0D7A3E"))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -183,10 +183,10 @@ private struct LoanSlideCard: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(loanTypeName)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.caption.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text(outstandingStr)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.title.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -219,11 +219,11 @@ private struct LoanSlideCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("\(loan.totalEMIsPaid) of \(loan.emiSchedule.count) EMIs paid")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Spacer()
                     Text(String(format: "%.0f%%", progressFraction * 100))
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.primary)
                 }
 
@@ -251,20 +251,13 @@ private struct LoanSlideCard: View {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(isOverdue ? "Overdue EMI" : "Next EMI")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.caption2.bold())
                         .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.textSecondary)
                     Text(nextEMIStr)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.caption.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
-                Button("Pay Now") {}
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
-                    .cornerRadius(AppTheme.Radius.pill)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -282,11 +275,11 @@ private struct MiniMetric: View {
     var body: some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .kerning(0.4)
             Text(value)
-                .font(.system(size: 12, weight: .bold))
+                .font(.caption.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
@@ -304,10 +297,10 @@ private struct NoLoanPlaceholder: View {
                 .foregroundColor(AppTheme.Colors.primary.opacity(0.4))
             VStack(alignment: .leading, spacing: 3) {
                 Text("No active loans")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.subheadline.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text("Apply for a loan to see it here.")
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
             Spacer()

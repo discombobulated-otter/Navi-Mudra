@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { applicationController } from './application.controller';
+import { authenticate, authorize } from '../../middlewares/auth.middleware';
+
+const router = Router();
+
+router.use(authenticate);
+router.use(authorize(['borrower']));
+
+router.get('/', applicationController.getApplications);
+router.post('/', applicationController.createApplication);
+router.put('/:id', applicationController.updateApplication);
+router.post('/:id/documents', applicationController.addDocument);
+
+export default router;

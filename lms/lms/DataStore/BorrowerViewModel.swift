@@ -10,6 +10,14 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
+    public struct Branch: Codable, Hashable {
+        public let name: String
+        public let ifscCode: String
+        public let city: String?
+        public let state: String?
+    }
+    public var availableBranches: [Branch] = []
+    
     public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
@@ -19,6 +27,19 @@ public final class BorrowerViewModel {
     }
     
     // MARK: - Onboarding Flow
+    
+    public func fetchBranches() async {
+        do {
+            let fetchedBranches: [Branch] = try await NetworkService.shared.request(
+                path: "borrower/branches",
+                method: "GET",
+                requiresAuth: false
+            )
+            self.availableBranches = fetchedBranches
+        } catch {
+            print("Failed to fetch branches: \(error)")
+        }
+    }
     
     public func completeOnboarding() async throws {
         isLoading = true
@@ -35,9 +56,49 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
-    public func uploadKYCDocument(documentType: String, documentUrl: URL) async throws {
+    public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
         isLoading = true
         defer { isLoading = false }
+        
+        // NetworkService.uploadFile already unwraps the ApiResponseEnvelope,
+        // returning envelope.data as T. The backend sends: { "data": { "url": "..." } }
+        // so T here is the inner object with just a `url` field.
+        struct S3Data: Codable {
+            let url: String
+        }
+        
+        let response: S3Data = try await NetworkService.shared.uploadFile(
+            path: "upload/s3bucket",
+            fileData: fileData,
+            filename: filename,
+            mimeType: "image/jpeg",
+            requiresAuth: true
+        )
+        
+        guard let url = URL(string: response.url) else {
+            throw BorrowerError.unknownError
+        }
+        
+        return url
+    }
+
+    
+    public func uploadKYCDocument(documentType: String, documentUrl: URL, filename: String? = nil) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+            let filename: String?
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString, filename: filename)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
         
         _ = try dataStore.addKYCDocument(borrowerId: session.borrowerId, documentType: documentType, documentUrl: documentUrl)
         
@@ -49,9 +110,22 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
     
-    public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL) async throws {
+    public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL, filename: String? = nil) async throws {
         isLoading = true
         defer { isLoading = false }
+        
+        struct DocUploadBody: Codable {
+            let documentType: String
+            let documentUrl: String
+            let filename: String?
+        }
+        let body = DocUploadBody(documentType: documentType, documentUrl: documentUrl.absoluteString, filename: filename)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/document/\(documentId.uuidString)",
+            method: "PUT",
+            body: body,
+            requiresAuth: true
+        )
         
         guard var kyc = session.kycProfile else {
             throw BorrowerError.kycNotComplete
@@ -234,6 +308,13 @@ public final class BorrowerViewModel {
         isLoading = true
         defer { isLoading = false }
 
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "kyc/profile",
+            method: "PUT",
+            body: profile,
+            requiresAuth: true
+        )
+
         var updatedProfile = profile
         updatedProfile.updatedAt = Date()
 
@@ -244,6 +325,24 @@ public final class BorrowerViewModel {
         session.profile = updatedProfile
         session.lastActivityAt = Date()
         try await saveSession()
+    }
+
+    // MARK: - Branch Lookup
+
+    public struct BranchResponse: Codable, Identifiable {
+        public var id: String { ifscCode }
+        public let name: String
+        public let ifscCode: String
+        public let city: String?
+        public let state: String?
+    }
+
+    public func searchBranches(query: String) async throws -> [BranchResponse] {
+        return try await NetworkService.shared.request(
+            path: "kyc/branches?search=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")",
+            method: "GET",
+            requiresAuth: true
+        )
     }
 
     public func createSupportTicket(title: String, description: String) async throws {

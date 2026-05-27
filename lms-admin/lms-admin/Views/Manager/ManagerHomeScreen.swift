@@ -177,18 +177,9 @@ struct ManagerHomeScreen: View {
                     Button(action: {
                         showingNotifications = true
                     }) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "bell.fill")
-                                .font(.body)
-                                .foregroundStyle(.black)
-                            
-                            if viewModel.unreadNotificationCount > 0 {
-                                Circle()
-                                    .fill(.red)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 2, y: -2)
-                            }
-                        }
+                        Image(systemName: "bell.fill")
+                            .font(.body)
+                            .foregroundStyle(.black)
                     }
                     
                     // Profile avatar circle

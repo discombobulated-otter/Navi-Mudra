@@ -37,6 +37,7 @@ struct LoanOfficerTabView: View {
                     Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
                 .tag(0)
+                .badge(4)
 
             // Tab 2: Applications
             NavigationStack {

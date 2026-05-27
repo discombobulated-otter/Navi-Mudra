@@ -21,13 +21,33 @@ public struct AdminUser: Identifiable {
     public var employeeCode: String?
 }
 
+public struct AdminBranch: Identifiable, Codable {
+    public let id: UUID
+    public var name: String
+    public var ifscCode: String
+    public var city: String?
+    public var state: String?
+    public let createdAt: Date
+    
+    public init(id: UUID = UUID(), name: String, ifscCode: String, city: String? = nil, state: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.ifscCode = ifscCode
+        self.city = city
+        self.state = state
+        self.createdAt = createdAt
+    }
+}
+
 public enum AdminUserRole: String, CaseIterable {
+    case admin    = "Admin"
     case manager  = "Manager"
     case officer  = "Loan Officer"
     case borrower = "Borrower"
 
     var icon: String {
         switch self {
+        case .admin:    return "shield.fill"
         case .manager:  return "person.badge.shield.checkmark.fill"
         case .officer:  return "person.text.rectangle.fill"
         case .borrower: return "person.fill"
@@ -36,6 +56,7 @@ public enum AdminUserRole: String, CaseIterable {
 
     var color: Color {
         switch self {
+        case .admin:    return .purple
         case .manager:  return AppTheme.Colors.primary
         case .officer:  return AppTheme.Colors.success
         case .borrower: return AppTheme.Colors.warning
@@ -187,6 +208,10 @@ public final class AdminViewModel {
     // MARK: - User Management
     public var users: [AdminUser] = []
 
+    // MARK: - Branch Management
+    public var branches: [AdminBranch] = []
+    public var isLoadingBranches = false
+
     // MARK: - Loan Configuration
     public var loanConfigs: [AdminLoanConfig] = []
 
@@ -218,39 +243,282 @@ public final class AdminViewModel {
 
     public init(adminName: String = "Raj Kumar") {
         self.adminName = adminName
-        seedUsers()
         seedLoanConfigs()
         seedAuditLogs()
+        self.branches = [
+            AdminBranch(name: "Mumbai HQ", ifscCode: "MUM001", city: "Mumbai", state: "Maharashtra"),
+            AdminBranch(name: "Delhi Central", ifscCode: "DEL002", city: "Delhi", state: "Delhi"),
+            AdminBranch(name: "Bengaluru South", ifscCode: "BEN003", city: "Bengaluru", state: "Karnataka"),
+            AdminBranch(name: "Hyderabad", ifscCode: "HYD004", city: "Hyderabad", state: "Telangana"),
+            AdminBranch(name: "Chennai", ifscCode: "CHE005", city: "Chennai", state: "Tamil Nadu")
+        ]
+        self.totalBranches = self.branches.count
     }
 
+    public var isLoadingUsers = false
+    
     // MARK: - Actions
 
-    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) {
-        let code = "\(role == .manager ? "MGR" : "LO")-\(Int.random(in: 100...999))"
-        let user = AdminUser(
-            id: UUID(), name: name, email: email,
-            role: role, status: .active,
-            joinedDate: Date(), branch: branch, employeeCode: code
-        )
-        users.insert(user, at: 0)
-        showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
-    }
+    public func loadEmployees() async {
+        isLoadingUsers = true
+        defer { isLoadingUsers = false }
+        
+        do {
+            // --- Employee shape from /admin/employees ---
+            struct EmployeeResponse: Codable {
+                let id: String
+                let name: String
+                let email: String
+                let role: String
+                let status: String
+                let createdAt: Date
+                let branch: String?
+                let employeeCode: String?
+            }
+            
+            // --- Borrower shape from /admin/borrowers ---
+            struct BorrowerUser: Codable {
+                let id: String
+                let firstName: String
+                let lastName: String
+                let createdAt: Date
+                let user: BorrowerUserInfo
+                
+                struct BorrowerUserInfo: Codable {
+                    let email: String
+                }
+            }
+            
+            // Fetch both concurrently
+            async let employeesFetch: [EmployeeResponse] = NetworkService.shared.request(path: "admin/employees")
+            async let borrowersFetch: [BorrowerUser] = NetworkService.shared.request(path: "admin/borrowers")
+            
+            let (employees, borrowers) = try await (employeesFetch, borrowersFetch)
+            
+            DispatchQueue.main.async {
+                // Map employees
+                let employeeUsers = employees.map { emp -> AdminUser in
+                    let mappedRole: AdminUserRole
+                    if emp.role == "officer" { mappedRole = .officer }
+                    else if emp.role == "manager" { mappedRole = .manager }
+                    else if emp.role == "admin" { mappedRole = .admin }
+                    else { mappedRole = .borrower }
+                    
+                    let mappedStatus: AdminUserStatus
+                    if emp.status == "suspended" { mappedStatus = .suspended }
+                    else if emp.status == "deactivated" { mappedStatus = .deactivated }
+                    else { mappedStatus = .active }
 
-    public func addBorrower(name: String, email: String) {
-        let user = AdminUser(
-            id: UUID(), name: name, email: email,
-            role: .borrower, status: .active,
-            joinedDate: Date(), branch: "Self-Registered", employeeCode: nil
-        )
-        users.insert(user, at: 0)
-        showToastMessage("✅ Borrower account created for \(name)")
-    }
-
-    public func updateUserStatus(id: UUID, status: AdminUserStatus) {
-        if let idx = users.firstIndex(where: { $0.id == id }) {
-            users[idx].status = status
+                    return AdminUser(
+                        id: UUID(uuidString: emp.id) ?? UUID(),
+                        name: emp.name,
+                        email: emp.email,
+                        role: mappedRole,
+                        status: mappedStatus,
+                        joinedDate: emp.createdAt,
+                        branch: emp.branch ?? "Head Office",
+                        employeeCode: emp.employeeCode
+                    )
+                }
+                
+                // Map borrowers
+                let borrowerUsers = borrowers.map { b -> AdminUser in
+                    AdminUser(
+                        id: UUID(uuidString: b.id) ?? UUID(),
+                        name: "\(b.firstName) \(b.lastName)",
+                        email: b.user.email,
+                        role: .borrower,
+                        status: .active,
+                        joinedDate: b.createdAt,
+                        branch: "Self-Registered",
+                        employeeCode: nil
+                    )
+                }
+                
+                self.users = employeeUsers + borrowerUsers
+            }
+        } catch {
+            print("Failed to load users: \(error)")
         }
-        showToastMessage("✅ User status updated to \(status.rawValue)")
+    }
+
+    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String, ifscCode: String) async {
+        do {
+            struct InviteBody: Codable {
+                let name: String
+                let email: String
+                let role: String
+                let branch: String
+                let ifscCode: String
+            }
+
+            print("adding emp")
+            
+            let apiRole = role == .manager ? "manager" : "officer"
+            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch, ifscCode: ifscCode)
+            
+            struct InviteResponse: Codable {
+                let id: String
+                // ... we don't strictly need to parse the response if we just reload
+            }
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/employees",
+                method: "POST",
+                body: body
+            )
+            
+            await loadEmployees()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
+            }
+        } catch {
+            print("Failed to add employee: \(error)")
+        }
+    }
+
+    public func loadBranches() async {
+        isLoadingBranches = true
+        defer { isLoadingBranches = false }
+        
+        do {
+            let fetchedBranches: [AdminBranch] = try await NetworkService.shared.request(path: "admin/branches")
+            DispatchQueue.main.async {
+                self.branches = fetchedBranches
+                self.totalBranches = fetchedBranches.count
+            }
+        } catch {
+            print("Failed to load branches: \(error)")
+        }
+    }
+    
+    public func addBranch(name: String, ifscCode: String, city: String?, state: String?) async {
+        do {
+            struct AddBranchBody: Codable {
+                let name: String
+                let ifscCode: String
+                let city: String?
+                let state: String?
+            }
+            let body = AddBranchBody(name: name, ifscCode: ifscCode, city: city, state: state)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches",
+                method: "POST",
+                body: body
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch \(name) configured successfully")
+            }
+        } catch {
+            print("Failed to add branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to add branch: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    public func deleteBranch(id: UUID) async {
+        do {
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches/\(id.uuidString.lowercased())",
+                method: "DELETE"
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch deleted successfully")
+            }
+        } catch {
+            print("Failed to delete branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to delete branch: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    public func addBorrower(
+        firstName: String,
+        middleName: String? = nil,
+        lastName: String,
+        email: String,
+        phone: String? = nil,
+        gender: String? = nil,
+        dateOfBirth: String? = nil,
+        educationQualification: String? = nil,
+        nationality: String? = nil
+    ) async {
+        do {
+            struct InviteBody: Codable {
+                let firstName: String
+                let middleName: String?
+                let lastName: String
+                let email: String
+                let phone: String?
+                let gender: String?
+                let dateOfBirth: String?
+                let educationQualification: String?
+                let nationality: String?
+            }
+            let body = InviteBody(
+                firstName: firstName,
+                middleName: middleName,
+                lastName: lastName,
+                email: email,
+                phone: phone,
+                gender: gender,
+                dateOfBirth: dateOfBirth,
+                educationQualification: educationQualification,
+                nationality: nationality
+            )
+
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/borrowers",
+                method: "POST",
+                body: body
+            )
+
+            await loadEmployees()
+
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Borrower account created — credentials sent to \(email)")
+            }
+        } catch {
+            print("Failed to add borrower: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to create borrower: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    public func updateUserStatus(id: UUID, status: AdminUserStatus) async {
+        do {
+            struct StatusBody: Codable {
+                let status: String
+            }
+            let apiStatus = status == .active ? "active" : (status == .suspended ? "suspended" : "deactivated")
+            let body = StatusBody(status: apiStatus)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/employees/\(id.uuidString.lowercased())/status",
+                method: "PATCH",
+                body: body
+            )
+            
+            DispatchQueue.main.async {
+                if let idx = self.users.firstIndex(where: { $0.id == id }) {
+                    self.users[idx].status = status
+                }
+                self.showToastMessage("✅ User status updated to \(status.rawValue)")
+            }
+        } catch {
+            print("Failed to update status: \(error)")
+        }
     }
 
     public func updateLoanConfig(_ config: AdminLoanConfig) {

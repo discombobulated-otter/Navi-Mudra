@@ -3,6 +3,7 @@
 
 import SwiftUI
 import PhotosUI
+import CoreLocation
 
 struct KYCFormView: View {
     @Environment(\.dismiss) private var dismiss
@@ -14,6 +15,12 @@ struct KYCFormView: View {
     // Form inputs
     @State private var occupation: String = ""
     @State private var companyName: String = ""
+    @State private var ifscCode: String = ""
+    
+    // Branch auto-suggestions
+    @State private var suggestedBranches: [BorrowerViewModel.BranchResponse] = []
+    @State private var suggestionTask: Task<Void, Never>? = nil
+    @State private var verifiedBranchName: String? = nil
 
     // Permanent Address
     @State private var permanentAddressLine1: String = ""
@@ -46,6 +53,19 @@ struct KYCFormView: View {
     @State private var isPanUploaded:          Bool = false
     @State private var isSelfieUploaded:       Bool = false
     @State private var isSignatureUploaded:    Bool = false
+    
+    // OCR Verification states
+    @State private var isAadhaarFrontVerifying = false
+    @State private var isAadhaarBackVerifying = false
+    @State private var isPanVerifying = false
+    
+    @State private var aadhaarFrontOCRError: String? = nil
+    @State private var aadhaarBackOCRError: String? = nil
+    @State private var panOCRError: String? = nil
+    
+    // Alert state for OCR rejections
+    @State private var showOCRAlert: Bool = false
+    @State private var ocrAlertMessage: String = ""
 
     // Submission state
     @State private var isSubmitting:     Bool    = false
@@ -77,6 +97,7 @@ struct KYCFormView: View {
     // MARK: - Validation
     private var isFormValid: Bool {
         let validOccupation = !occupation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let validIfsc = !ifscCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         
         // Validate permanent address
         let validPermanentPincode = permanentPincode.count == 6 && Int(permanentPincode) != nil
@@ -104,7 +125,7 @@ struct KYCFormView: View {
         let hasSelfie       = isSelfieUploaded
         let hasSignature    = isSignatureUploaded
 
-        return validOccupation && validPermanentPincode && validPermanentAddress &&
+        return validOccupation && validIfsc && validPermanentPincode && validPermanentAddress &&
                validCurrentPincode && validCurrentAddress &&
                hasAadhaarFront && hasAadhaarBack && hasPan && hasSelfie && hasSignature
     }
@@ -122,7 +143,7 @@ struct KYCFormView: View {
                     Section(header: Text("Professional Details")) {
                         Picker("Occupation", selection: $occupation) {
                             if occupation.isEmpty { Text("Select Occupation").tag("") }
-                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed"], id: \.self) {
+                            ForEach(["Salaried","Self-Employed","Business Owner","Student","Unemployed","Housewife"], id: \.self) {
                                 Text($0).tag($0)
                             }
                         }
@@ -130,6 +151,26 @@ struct KYCFormView: View {
 
                         TextField("Company Name (Optional)", text: $companyName)
                             .textInputAutocapitalization(.words)
+                    }
+
+                    // ── Bank Branch Details
+                    Section(header: Text("Bank Branch Details")) {
+                        if viewModel.availableBranches.isEmpty {
+                            TextField("IFSC / Branch Code", text: $ifscCode)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                        } else {
+                            Picker("Select Branch", selection: $ifscCode) {
+                                if ifscCode.isEmpty {
+                                    Text("Select a Branch").tag("")
+                                }
+                                ForEach(viewModel.availableBranches, id: \.ifscCode) { branch in
+                                    Text("\(branch.name) - \(branch.city ?? "")").tag(branch.ifscCode)
+                                }
+                            }
+                            .pickerStyle(.menu)
+
+                        }
                     }
 
                     // ── Permanent Address
@@ -147,6 +188,9 @@ struct KYCFormView: View {
                                 .onChange(of: permanentPincode) { _, newValue in
                                     let filtered = newValue.filter { $0.isNumber }
                                     permanentPincode = String(filtered.prefix(6))
+                                    if permanentPincode.count == 6 {
+                                        autoFillCityState(for: permanentPincode, isPermanent: true)
+                                    }
                                 }
                         }
                     }
@@ -178,6 +222,9 @@ struct KYCFormView: View {
                                     .onChange(of: currentPincode) { _, newValue in
                                         let filtered = newValue.filter { $0.isNumber }
                                         currentPincode = String(filtered.prefix(6))
+                                        if currentPincode.count == 6 {
+                                            autoFillCityState(for: currentPincode, isPermanent: false)
+                                        }
                                     }
                             }
                         } else {
@@ -222,6 +269,9 @@ struct KYCFormView: View {
                             title:          "Aadhaar Card (Front)",
                             isUploaded:     $isAadhaarFrontUploaded,
                             pickerItem:     $aadhaarFrontItem,
+                            isVerifying:    $isAadhaarFrontVerifying,
+                            ocrError:       $aadhaarFrontOCRError,
+                            documentType:   .aadhaarFront,
                             needsReupload:  aadhaarNeedsReupload,
                             rejectionNotes: aadhaarRejectionNotes
                         )
@@ -229,6 +279,9 @@ struct KYCFormView: View {
                             title:         "Aadhaar Card (Back)",
                             isUploaded:    $isAadhaarBackUploaded,
                             pickerItem:    $aadhaarBackItem,
+                            isVerifying:   $isAadhaarBackVerifying,
+                            ocrError:      $aadhaarBackOCRError,
+                            documentType:  .aadhaarBack,
                             needsReupload: aadhaarNeedsReupload
                         )
                     }
@@ -239,6 +292,9 @@ struct KYCFormView: View {
                             title:          "PAN Card",
                             isUploaded:     $isPanUploaded,
                             pickerItem:     $panItem,
+                            isVerifying:    $isPanVerifying,
+                            ocrError:       $panOCRError,
+                            documentType:   .panCard,
                             needsReupload:  panNeedsReupload,
                             rejectionNotes: panRejectionNotes
                         )
@@ -265,7 +321,7 @@ struct KYCFormView: View {
                     if let error = errorMessage {
                         Section {
                             Text(error)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.footnote.bold())
                                 .foregroundColor(AppTheme.Colors.danger)
                         }
                     }
@@ -279,7 +335,7 @@ struct KYCFormView: View {
                                     ProgressView().tint(.white)
                                 } else {
                                     Text("Submit KYC for Review")
-                                        .font(.system(size: 16, weight: .bold))
+                                        .font(.callout.bold())
                                 }
                                 Spacer()
                             }
@@ -293,7 +349,12 @@ struct KYCFormView: View {
                         .disabled(!isFormValid || isSubmitting)
                     }
                 }
-                .navigationTitle("KYC Verification")
+                .alert("Document Rejected", isPresented: $showOCRAlert) {
+                    Button("OK", role: .cancel) { }
+                } message: {
+                    Text(ocrAlertMessage)
+                }
+                .navigationTitle("Complete KYC")
                 .navigationBarTitleDisplayMode(.inline)
                 .scrollContentBackground(.hidden)
                 .background(AppTheme.Colors.background.ignoresSafeArea())
@@ -312,6 +373,45 @@ struct KYCFormView: View {
                 .onChange(of: permanentPincode) { _, newValue in
                     if isCurrentSameAsPermanent { currentPincode = newValue }
                 }
+                .onChange(of: ifscCode) { _, newValue in
+                    let cleaned = newValue.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    
+                    if ifscCode != cleaned {
+                        ifscCode = cleaned
+                    }
+                    
+                    suggestionTask?.cancel()
+                    
+                    guard cleaned.count >= 2 else {
+                        suggestedBranches = []
+                        verifiedBranchName = nil
+                        return
+                    }
+                    
+                    suggestionTask = Task {
+                        try? await Task.sleep(nanoseconds: 300_000_000) // 300ms debounce
+                        guard !Task.isCancelled else { return }
+                        
+                        do {
+                            let results = try await viewModel.searchBranches(query: cleaned)
+                            guard !Task.isCancelled else { return }
+                            
+                            await MainActor.run {
+                                self.suggestedBranches = results
+                                
+                                // Check if there is an exact match for the IFSC code
+                                if let exact = results.first(where: { $0.ifscCode == cleaned }) {
+                                    self.verifiedBranchName = "\(exact.name)\(exact.city != nil ? ", " + exact.city! : "")"
+                                } else {
+                                    // Clear verified details if not matching
+                                    self.verifiedBranchName = nil
+                                }
+                            }
+                        } catch {
+                            print("Search branches error: \(error)")
+                        }
+                    }
+                }
             }
         }
         .background(AppTheme.Colors.background.ignoresSafeArea())
@@ -321,7 +421,12 @@ struct KYCFormView: View {
                 isSelfieUploaded = true
             }
         }
-        .onAppear { prefillFromSession() }
+        .onAppear { 
+            prefillFromSession() 
+            Task {
+                await viewModel.fetchBranches()
+            }
+        }
         .toolbar {
             if showsSkipButton {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -367,17 +472,17 @@ struct KYCFormView: View {
                                 }
                                 HStack(spacing: 4) {
                                     Text("Captured")
-                                        .font(.system(size: 13))
+                                        .font(.footnote)
                                         .foregroundColor(AppTheme.Colors.success)
                                     Image(systemName: "camera.fill")
                                         .foregroundColor(AppTheme.Colors.success)
-                                        .font(.system(size: 15))
+                                        .font(.subheadline)
                                 }
                             }
                         } else {
                             HStack(spacing: 6) {
                                 Text("Not Captured")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Image(systemName: "camera")
                                     .font(.system(size: 16))
@@ -420,6 +525,9 @@ struct KYCFormView: View {
         title:          String,
         isUploaded:     Binding<Bool>,
         pickerItem:     Binding<PhotosPickerItem?>,
+        isVerifying:    Binding<Bool>? = nil,
+        ocrError:       Binding<String?>? = nil,
+        documentType:   DocumentType? = nil,
         needsReupload:  Bool    = false,
         rejectionNotes: String? = nil
     ) -> some View {
@@ -437,31 +545,37 @@ struct KYCFormView: View {
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Spacer()
 
-                        if isUploaded.wrappedValue {
+                        if isVerifying?.wrappedValue == true {
+                            HStack(spacing: 6) {
+                                Text("Verifying...")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(AppTheme.Colors.primary)
+                                ProgressView()
+                                    .scaleEffect(0.6)
+                                    .tint(AppTheme.Colors.primary)
+                            }
+                        } else if isUploaded.wrappedValue {
                             // Uploaded state
                             HStack(spacing: 4) {
-                                Text("Uploaded")
-                                    .font(.system(size: 13))
+                                Text("Verified ✓")
+                                    .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(AppTheme.Colors.success)
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(AppTheme.Colors.success)
-                                    .font(.system(size: 15))
                             }
                         } else if needsReupload {
                             // Re-upload required
                             HStack(spacing: 4) {
                                 Text("Re-upload")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.danger)
                                 Image(systemName: "exclamationmark.triangle.fill")
                                     .foregroundColor(AppTheme.Colors.danger)
-                                    .font(.system(size: 15))
+                                    .font(.subheadline)
                             }
                         } else {
                             // Not uploaded — initial state for ALL sections including biometrics
                             HStack(spacing: 6) {
                                 Text("Not Uploaded")
-                                    .font(.system(size: 13))
+                                    .font(.footnote)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Image(systemName: "arrow.up.circle")
                                     .font(.system(size: 16))
@@ -471,16 +585,59 @@ struct KYCFormView: View {
                     }
                     .contentShape(Rectangle())
                 }
+                .disabled(isVerifying?.wrappedValue == true)
                 .onChange(of: pickerItem.wrappedValue) { _, item in
-                    if item != nil { isUploaded.wrappedValue = true }
+                    guard let item = item else {
+                        isUploaded.wrappedValue = false
+                        ocrError?.wrappedValue = nil
+                        return
+                    }
+                    
+                    if let docType = documentType {
+                        // OCR Flow
+                        ocrError?.wrappedValue = nil
+                        isVerifying?.wrappedValue = true
+                        isUploaded.wrappedValue = false
+                        
+                        Task {
+                            if let data = try? await item.loadTransferable(type: Data.self),
+                               let image = UIImage(data: data) {
+                                let result = await DocumentOCRVerifier.shared.verifyDocument(image, type: docType)
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    switch result {
+                                    case .valid:
+                                        isUploaded.wrappedValue = true
+                                    case .invalid(let reason):
+                                        ocrError?.wrappedValue = reason
+                                        ocrAlertMessage = reason
+                                        showOCRAlert = true
+                                        pickerItem.wrappedValue = nil // Clear invalid item
+                                    }
+                                }
+                            } else {
+                                await MainActor.run {
+                                    isVerifying?.wrappedValue = false
+                                    ocrError?.wrappedValue = "Failed to load image."
+                                    ocrAlertMessage = "Failed to load image."
+                                    showOCRAlert = true
+                                    pickerItem.wrappedValue = nil
+                                }
+                            }
+                        }
+                    } else {
+                        // Immediate upload (e.g. signature)
+                        isUploaded.wrappedValue = true
+                    }
                 }
 
-                // ── Right: ✕ clear button — only shown when something is uploaded
-                if isUploaded.wrappedValue || needsReupload && pickerItem.wrappedValue != nil {
+                // ── Right: ✕ clear button — only shown when something is uploaded or error occurs
+                if isUploaded.wrappedValue || (needsReupload && pickerItem.wrappedValue != nil) || ocrError?.wrappedValue != nil {
                     Button {
                         // Clear selection and reset uploaded flag
                         pickerItem.wrappedValue  = nil
                         isUploaded.wrappedValue  = false
+                        ocrError?.wrappedValue = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 18))
@@ -490,11 +647,23 @@ struct KYCFormView: View {
                     .padding(.leading, 10)
                 }
             }
+            
+            // ── OCR Error message
+            if let errorMsg = ocrError?.wrappedValue {
+                Text(errorMsg)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(AppTheme.Colors.danger)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.Colors.danger.opacity(0.08))
+                    .cornerRadius(4)
+                    .padding(.top, 2)
+            }
 
             // ── Rejection note (shown only when re-upload is required)
-            if needsReupload, let notes = rejectionNotes {
+            if needsReupload, let notes = rejectionNotes, ocrError?.wrappedValue == nil {
                 Text("Note: \(notes)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.danger)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 4)
@@ -519,10 +688,10 @@ struct KYCFormView: View {
             }
             VStack(spacing: 10) {
                 Text("KYC Submitted Successfully")
-                    .font(.system(size: 22, weight: .bold))
+                    .font(.title2.bold())
                     .foregroundColor(AppTheme.Colors.textPrimary)
                 Text("Your documents have been securely received. Our credit officers will verify them within 24 hours.")
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
@@ -537,7 +706,7 @@ struct KYCFormView: View {
                 }
             } label: {
                 Text("Back to Home")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.callout.bold())
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
@@ -555,6 +724,22 @@ struct KYCFormView: View {
         if let profile = viewModel.session.profile {
             occupation   = profile.occupation   ?? ""
             companyName  = profile.companyName  ?? ""
+            ifscCode     = profile.ifscCode     ?? ""
+            
+            if !ifscCode.isEmpty {
+                Task {
+                    do {
+                        let results = try await viewModel.searchBranches(query: ifscCode)
+                        if let exact = results.first(where: { $0.ifscCode == ifscCode }) {
+                            await MainActor.run {
+                                self.verifiedBranchName = "\(exact.name)\(exact.city != nil ? ", " + exact.city! : "")"
+                            }
+                        }
+                    } catch {
+                        print("Failed to prefill branch verification: \(error)")
+                    }
+                }
+            }
             
             permanentAddressLine1 = profile.permanentAddressLine1 ?? ""
             permanentAddressLine2 = profile.permanentAddressLine2 ?? ""
@@ -588,6 +773,31 @@ struct KYCFormView: View {
         isSignatureUploaded = false
     }
 
+    // MARK: - Auto-fill City & State via CLGeocoder
+    private func autoFillCityState(for pincode: String, isPermanent: Bool) {
+        guard pincode.count == 6 else { return }
+        
+        let geocoder = CLGeocoder()
+        
+        geocoder.geocodeAddressString("\(pincode), India") { placemarks, error in
+            guard error == nil,
+                  let placemark = placemarks?.first else { return }
+            
+            let city  = placemark.locality ?? placemark.subAdministrativeArea ?? ""
+            let state = placemark.administrativeArea ?? ""
+            
+            DispatchQueue.main.async {
+                if isPermanent {
+                    permanentCity  = city
+                    permanentState = state
+                } else {
+                    currentCity  = city
+                    currentState = state
+                }
+            }
+        }
+    }
+
     // MARK: - Submit
     private func submitKYCForm() {
         isSubmitting = true
@@ -602,6 +812,7 @@ struct KYCFormView: View {
                 )
                 profile.occupation            = occupation
                 profile.companyName           = companyName.isEmpty ? nil : companyName
+                profile.ifscCode              = ifscCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : ifscCode.trimmingCharacters(in: .whitespacesAndNewlines)
                 
                 profile.permanentAddressLine1 = permanentAddressLine1
                 profile.permanentAddressLine2 = permanentAddressLine2.isEmpty ? nil : permanentAddressLine2
@@ -623,42 +834,67 @@ struct KYCFormView: View {
                 profile.currentPincode        = pincodeVal
                 profile.currentCountry        = "India"
                 
-                profile.userPhotoUrl        = isSelfieUploaded    ? "https://mock.lms.com/docs/selfie.jpg"    : nil
-                profile.digitalSignatureUrl = isSignatureUploaded ? "https://mock.lms.com/docs/signature.png" : nil
+                // Upload Selfie
+                var finalSelfieUrl: String? = nil
+                if isSelfieUploaded, let selfieImage = capturedSelfieImage, let data = selfieImage.jpegData(compressionQuality: 0.8) {
+                    finalSelfieUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "selfie.jpg").absoluteString
+                }
+
+                // Upload Signature
+                var finalSignatureUrl: String? = nil
+                if isSignatureUploaded, let data = try? await signatureItem?.loadTransferable(type: Data.self) {
+                    finalSignatureUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "signature.jpg").absoluteString
+                }
+
+                profile.userPhotoUrl        = finalSelfieUrl ?? profile.userPhotoUrl
+                profile.digitalSignatureUrl = finalSignatureUrl ?? profile.digitalSignatureUrl
 
                 try await viewModel.updateProfile(profile)
 
-                let aadhaarFrontUrl = URL(string: "https://mock.lms.com/docs/aadhaar_front.png")!
-                let aadhaarBackUrl  = URL(string: "https://mock.lms.com/docs/aadhaar_back.png")!
-                let panUrl          = URL(string: "https://mock.lms.com/docs/pan_card.png")!
+                // Upload Aadhaar Front
+                var aadhaarFrontUrl: URL? = nil
+                if isAadhaarFrontUploaded, let data = try? await aadhaarFrontItem?.loadTransferable(type: Data.self) {
+                    aadhaarFrontUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_front.jpg")
+                }
+                
+                // Upload Aadhaar Back
+                var aadhaarBackUrl: URL? = nil
+                if isAadhaarBackUploaded, let data = try? await aadhaarBackItem?.loadTransferable(type: Data.self) {
+                    aadhaarBackUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "aadhaar_back.jpg")
+                }
+                
+                // Upload PAN Card
+                var panUrl: URL? = nil
+                if isPanUploaded, let data = try? await panItem?.loadTransferable(type: Data.self) {
+                    panUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "pan.jpg")
+                }
 
                 if let doc = viewModel.session.kycProfile?.documents.first(where: {
                     $0.documentType.lowercased().contains("aadhaar") && $0.reuploadRequired
                 }) {
-                    try await viewModel.reuploadKYCDocument(documentId: doc.id,
-                                                             documentType: "Aadhaar Card Front",
-                                                             documentUrl: aadhaarFrontUrl)
-                    try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back",
-                                                          documentUrl: aadhaarBackUrl)
-                } else {
-                    let hasFront = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Front" } == true
-                    let hasBack  = viewModel.session.kycProfile?.documents.contains { $0.documentType == "Aadhaar Card Back"  } == true
-                    if !hasFront || isAadhaarFrontUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: aadhaarFrontUrl)
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
                     }
-                    if !hasBack || isAadhaarBackUploaded {
-                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: aadhaarBackUrl)
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
+                    }
+                } else {
+                    if let frontUrl = aadhaarFrontUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
+                    }
+                    if let backUrl = aadhaarBackUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
                     }
                 }
 
                 if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" }) {
-                    if existingPan.reuploadRequired {
-                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id,
-                                                                documentType: "PAN Card",
-                                                                documentUrl: panUrl)
+                    if existingPan.reuploadRequired, let pUrl = panUrl {
+                        try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
                     }
                 } else {
-                    try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: panUrl)
+                    if let pUrl = panUrl {
+                        try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
+                    }
                 }
 
                 withAnimation(.easeInOut(duration: 0.4)) {
@@ -705,3 +941,4 @@ struct LineDrawingPlaceholder: Shape {
         return path
     }
 }
+

@@ -49,11 +49,14 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var maritalStatus: String?
     public var educationQualification: String?
     public var nationality: String?
+    public var ifscCode: String?
 
     public var assignedLoanOfficerId: UUID? // FK → bank_employees.id (set by bank)
 
     public var userPhotoUrl: String?
     public var digitalSignatureUrl: String?
+
+    public var kycProfile: KYCProfile?
 
     public var createdAt: Date
     public var updatedAt: Date
