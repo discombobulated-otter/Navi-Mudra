@@ -5,6 +5,7 @@ import SwiftUI
 
 struct ApplicationTrackerCard: View {
     let application: LoanApplication
+    var viewModel: BorrowerViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -39,6 +40,25 @@ struct ApplicationTrackerCard: View {
                     )
                 }
             }
+            
+            Divider()
+            
+            NavigationLink {
+                ChatScreen(applicationId: application.id, viewModel: viewModel)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .font(.footnote)
+                    Text("Chat with Loan Officer")
+                        .font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.bold())
+                }
+                .foregroundColor(AppTheme.Colors.primary)
+                .padding(.top, 4)
+            }
+            .buttonStyle(.plain)
         }
         .cardStyle()
     }

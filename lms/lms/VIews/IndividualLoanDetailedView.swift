@@ -51,6 +51,9 @@ struct IndividualLoanDetailedView: View {
                         
                         // ── Next EMI Paying Card
                         nextEMIPayingCard(loan: loan)
+                        
+                        // ── Chat with Officer Card
+                        chatSectionCard(loan: loan)
  
                         // ── EMI Timeline List
                         timelineSection(loan: loan)
@@ -75,6 +78,17 @@ struct IndividualLoanDetailedView: View {
         }
         .navigationTitle("Loan Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let loan = loan {
+                    NavigationLink {
+                        ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
+                    } label: {
+                        Image(systemName: "message")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Header Card
@@ -304,6 +318,49 @@ struct IndividualLoanDetailedView: View {
             .cornerRadius(AppTheme.Radius.card)
             .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
         }
+    }
+
+    // MARK: - Chat Section Card
+    @ViewBuilder
+    private func chatSectionCard(loan: ActiveLoan) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(AppTheme.Colors.primaryLight)
+                    .frame(width: 44, height: 44)
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .font(.system(size: 18))
+                    .foregroundColor(AppTheme.Colors.primary)
+            }
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Need help with this loan?")
+                    .font(.subheadline.bold())
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text("Chat directly with Loan Officer Rahul Sharma")
+                    .font(.caption)
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+            
+            Spacer()
+            
+            NavigationLink {
+                ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
+            } label: {
+                Text("Chat")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(AppTheme.Colors.primary)
+                    .cornerRadius(16)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
     }
 
     // MARK: - Timeline Section

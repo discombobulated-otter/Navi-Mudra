@@ -88,7 +88,7 @@ struct HomeView: View {
 
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel)
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
