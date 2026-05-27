@@ -354,7 +354,7 @@ struct AdminAddUserSheet: View {
         print("i am click ")
         Task {
             if segment == .borrowers {
-                viewModel.addBorrower(name: name, email: email)
+                await viewModel.addBorrower(name: name, email: email)
             } else {
                 await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
             }

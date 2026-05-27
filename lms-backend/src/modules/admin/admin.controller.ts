@@ -15,6 +15,13 @@ export const inviteEmployeeSchema = z.object({
   }),
 });
 
+export const inviteBorrowerSchema = z.object({
+  body: z.object({
+    name: z.string().min(1, 'Name is required'),
+    email: z.string().email('Invalid email address'),
+  }),
+});
+
 export const updateStatusSchema = z.object({
   body: z.object({
     status: z.enum(['active', 'suspended', 'deactivated']),
@@ -25,6 +32,16 @@ export class AdminController {
   createEmployee = asyncHandler(async (req: Request, res: Response) => {
     const data = await adminService.inviteEmployee(req.body);
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, data.message, data.employee));
+  });
+
+  createBorrower = asyncHandler(async (req: Request, res: Response) => {
+    const data = await adminService.inviteBorrower(req.body);
+    res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, data.message, data.borrower));
+  });
+
+  listBorrowers = asyncHandler(async (req: Request, res: Response) => {
+    const borrowers = await adminService.listBorrowers();
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Borrowers retrieved', borrowers));
   });
 
   listEmployees = asyncHandler(async (req: Request, res: Response) => {
