@@ -50,7 +50,7 @@ struct LoanOfficerTabView: View {
 
             // Tab 3: KYC
             NavigationStack {
-                LOKYCHubScreen()
+                LOKYCHubScreen(officer: officer)
             }
             .tabItem {
                 Label("KYC", systemImage: "checkmark.shield.fill")

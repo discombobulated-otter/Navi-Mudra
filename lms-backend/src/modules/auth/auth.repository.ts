@@ -43,6 +43,10 @@ export class AuthRepository {
     return prisma.bankEmployee.findUnique({ where: { email } });
   }
 
+  async findBankEmployeeByUserId(userId: string): Promise<BankEmployee | null> {
+    return prisma.bankEmployee.findUnique({ where: { userId } });
+  }
+
   async updateUserPassword(userId: string, passwordHash: string): Promise<User> {
     return prisma.user.update({
       where: { id: userId },

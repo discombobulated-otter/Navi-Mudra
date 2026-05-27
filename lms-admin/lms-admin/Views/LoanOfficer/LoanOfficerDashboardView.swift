@@ -43,7 +43,7 @@ struct LoanOfficerDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .withTopBarActions()
+            .withTopBarActions(officer: officer)
         }
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 // Ported from the loan officer team's KYCHubScreen.swift.
 
 struct LOKYCHubScreen: View {
+    let officer: BankEmployee
     @State private var selectedTab = 0
 
     var pendingApplications: [LOLoanApplication] {
@@ -64,7 +65,7 @@ struct LOKYCHubScreen: View {
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .withTopBarActions()
+        .withTopBarActions(officer: officer)
     }
 
     @ViewBuilder
@@ -126,5 +127,15 @@ struct LOKYCHubScreen: View {
 }
 
 #Preview {
-    NavigationStack { LOKYCHubScreen() }
+    NavigationStack { LOKYCHubScreen(officer: BankEmployee(
+        userId: UUID(),
+        employeeCode: "LO-001",
+        firstName: "Cockroach", lastName: "Employee",
+        email: "secre3110@gmail.com",
+        phoneNumber: "+91 98765 43210",
+        branchName: "Mumbai HQ",
+        branchId: "BR001",
+        region: "West",
+        role: .officer
+    )) }
 }

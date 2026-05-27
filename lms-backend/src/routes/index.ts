@@ -8,6 +8,7 @@ import {
   verifyOtpSchema,
   forgetPasswordSchema,
   changePasswordSchema,
+  resetPasswordSchema,
   refreshTokenSchema,
 } from '../modules/auth/auth.schema';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -47,7 +48,7 @@ borrowerRouter.post(
 );
 borrowerRouter.post(
   '/change-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
@@ -89,7 +90,7 @@ employeeRouter.post(
 );
 employeeRouter.post(
   '/reset-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
