@@ -124,6 +124,15 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
     }
 
+    if (data.phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone: data.phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
+    }
+
     const otp = this.generateNumericOtp();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
@@ -152,6 +161,15 @@ export class AuthService {
     }
 
     const { passwordHash, name, firstName, middleName, lastName, dateOfBirth, gender, educationQualification, nationality, phone } = cache.data;
+
+    if (phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
+    }
 
     // Transaction to create User and BorrowerProfile
     const result = await prisma.$transaction(async (tx:any) => {
