@@ -4,7 +4,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../config/prisma';
-import { sendEmployeeCredentials } from '../../services/email.service';
+import { sendEmployeeCredentials, sendBorrowerCredentials } from '../../services/email.service';
 
 export class AdminService {
   async inviteEmployee(data: { name: string; email: string; role: string; branch?: string }) {
@@ -83,6 +83,69 @@ export class AdminService {
     }
 
     return adminRepository.updateEmployeeStatus(id, status);
+  }
+
+  async listBorrowers() {
+    return prisma.borrowerProfile.findMany({
+      include: { user: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async inviteBorrower(data: { name: string; email: string }) {
+    // 1. Check if user already exists
+    const existingUser = await authRepository.findUserByEmail(data.email);
+    if (existingUser) {
+      throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
+    }
+
+    // 2. Generate a random temporary password
+    const tempPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-2);
+    const passwordHash = await bcrypt.hash(tempPassword, 10);
+
+    // Parse name into first/last
+    const nameParts = data.name.trim().split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ') || nameParts[0];
+
+    // 3. Create User + BorrowerProfile in a transaction
+    const result = await prisma.$transaction(async (tx: any) => {
+      const user = await tx.user.create({
+        data: {
+          email: data.email,
+          password: passwordHash,
+          name: data.name,
+        },
+      });
+
+      const borrowerProfile = await tx.borrowerProfile.create({
+        data: {
+          userId: user.id,
+          firstName,
+          lastName,
+        },
+      });
+
+      return { user, borrowerProfile };
+    });
+
+    // 4. Send credentials via email
+    try {
+      await sendBorrowerCredentials(data.email, data.name, tempPassword);
+    } catch (error) {
+      console.error('Failed to send borrower credentials email:', error);
+    }
+
+    console.log(`\n========================================`);
+    console.log(`NEW BORROWER CREATED:`);
+    console.log(`Email: ${data.email}`);
+    console.log(`Temporary Password: ${tempPassword}`);
+    console.log(`========================================\n`);
+
+    return {
+      message: 'Borrower account created and credentials sent',
+      borrower: result.borrowerProfile,
+    };
   }
 }
 
