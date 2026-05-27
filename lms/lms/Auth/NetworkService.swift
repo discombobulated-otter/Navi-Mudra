@@ -11,7 +11,8 @@ public final class NetworkService {
     public static let shared = NetworkService()
     private init() {}
     
-    public let baseURL = URL(string: "http://localhost:3000/api/v1")!
+    public let baseURL = URL(string: "https://beautiful-increasing-evaluated-gotten.trycloudflare.com/api/v1")!
+    //https://beautiful-increasing-evaluated-gotten.trycloudflare.com/
     
     // Custom Error Types
     public enum NetworkError: Error, LocalizedError {
