@@ -246,7 +246,14 @@ struct AdminStatsGrid: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 ForEach(stats, id: \.label) { stat in
-                    statCard(stat: stat)
+                    if stat.label == "Branches" {
+                        NavigationLink(destination: AdminBranchManagementView(viewModel: viewModel)) {
+                            statCard(stat: stat)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        statCard(stat: stat)
+                    }
                 }
             }
         }
