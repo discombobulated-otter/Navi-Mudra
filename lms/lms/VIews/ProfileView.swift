@@ -6,6 +6,7 @@
 // All data from BorrowerSession — nothing hardcoded.
 
 import SwiftUI
+import PhotosUI
 
 struct ProfileView: View {
 
@@ -16,6 +17,7 @@ struct ProfileView: View {
     @State private var showKYCForm = false
     @State private var email = ""
     @State private var phone = ""
+    @State private var isRefreshing = false
 
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
@@ -52,7 +54,7 @@ struct ProfileView: View {
                         onApplication: { activeSheet = .application($0) }
                     )
 
-                    // ── Personal detail rows — values pulled from BorrowerProfile
+                    // ── Personal detail rows — values sourced from backend via GET /borrower/me/profile
                     VStack(alignment: .leading, spacing: 6) {
                         SectionLabel(text: "Account")
                         ProfileSection(rows: [
@@ -67,14 +69,14 @@ struct ProfileView: View {
                                 icon: "envelope.fill",
                                 tint: "7E58F4",
                                 title: "Email",
-                                value: email,
+                                value: profile.email.flatMap { $0.isEmpty ? nil : $0 } ?? "Not set",
                                 action: { activeSheet = .contact(.email) }
                             ),
                             ProfileDetailRow(
                                 icon: "phone.fill",
                                 tint: "7E58F4",
                                 title: "Phone",
-                                value: phone,
+                                value: profile.phone.flatMap { $0.isEmpty ? nil : $0 } ?? "Not set",
                                 action: { activeSheet = .contact(.phone) }
                             ),
                             ProfileDetailRow(
@@ -84,60 +86,10 @@ struct ProfileView: View {
                                 value: profile.dateOfBirth.map { formattedDate($0) } ?? "Not set",
                                 action: { activeSheet = .editProfile }
                             ),
-                            ProfileDetailRow(
-                                icon: "briefcase.fill",
-                                tint: "7E58F4",
-                                title: "Employment",
-                                value: profile.occupation ?? "Not set",
-                                action: { activeSheet = .editProfile }
-                            ),
-                            ProfileDetailRow(
-                                icon: "indianrupeesign.circle.fill",
-                                tint: "7E58F4",
-                                title: "Monthly Income",
-                                value: profile.monthlyIncome.map { "₹\(Int($0).formatted())" } ?? "Not set",
-                                action: { activeSheet = .editProfile }
-                            )
                         ])
                     }
 
-                    // ── Current Address section
-                    if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
-                        VStack(alignment: .leading, spacing: 6) {
-                            SectionLabel(text: "Current Address")
-                            ProfileSection(rows: [
-                                ProfileDetailRow(
-                                    icon: "mappin.circle.fill",
-                                    tint: "7E58F4",
-                                    title: "Current Address",
-                                    value: [profile.currentAddressLine1, profile.currentAddressLine2, profile.currentCity, profile.currentState, profile.currentPincode, profile.currentCountry]
-                                        .compactMap { $0 }
-                                        .filter { !$0.isEmpty }
-                                        .joined(separator: ", "),
-                                    action: { activeSheet = .editProfile }
-                                )
-                            ])
-                        }
-                    }
-
-                    // ── Permanent Address section
-                    if profile.permanentAddressLine1 != nil || profile.permanentAddressLine2 != nil {
-                        VStack(alignment: .leading, spacing: 6) {
-                            SectionLabel(text: "Permanent Address")
-                            ProfileSection(rows: [
-                                ProfileDetailRow(
-                                    icon: "house.circle.fill",
-                                    tint: "7E58F4",
-                                    title: "Permanent Address",
-                                    value: [profile.permanentAddressLine1, profile.permanentAddressLine2, profile.permanentCity, profile.permanentState, profile.permanentPincode, profile.permanentCountry]
-                                        .compactMap { $0 }
-                                        .filter { !$0.isEmpty }
-                                        .joined(separator: ", "),
-                                    action: { activeSheet = .editProfile }
-                                )
-                            ])
-                        }
-                    }
+                    // Addresses removed as they are KYC fields
 
                     // ── App settings / support
                     VStack(alignment: .leading, spacing: 6) {
@@ -197,6 +149,32 @@ struct ProfileView: View {
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
         }
+        .task {
+            // Fetch fresh profile data from backend on appear
+            isRefreshing = true
+            defer { isRefreshing = false }
+            do {
+                try await viewModel.fetchProfile()
+                // Seed local bindings used by ContactDetailsSheet
+                if let p = session.profile {
+                    email = p.email ?? ""
+                    phone = p.phone ?? ""
+                }
+            } catch {
+                // Silently fall back to cached session data
+                if let p = session.profile {
+                    if email.isEmpty { email = p.email ?? "" }
+                    if phone.isEmpty { phone = p.phone ?? "" }
+                }
+            }
+        }
+        .onAppear {
+            // Seed local bindings from cached session data immediately (before fetch)
+            if let p = session.profile {
+                if email.isEmpty { email = p.email ?? "" }
+                if phone.isEmpty { phone = p.phone ?? "" }
+            }
+        }
         .alert("Sign out?", isPresented: $showLogoutAlert) {
             Button("Cancel", role: .cancel) {}
             Button("Logout", role: .destructive) {
@@ -204,16 +182,6 @@ struct ProfileView: View {
             }
         } message: {
             Text("You can sign back in with your registered mobile number.")
-        }
-        .onAppear {
-            if let profile = profile {
-                if email.isEmpty {
-                    email = profile.email ?? "arjun.mehta@email.com"
-                }
-                if phone.isEmpty {
-                    phone = profile.phone ?? "+91 98765 43210"
-                }
-            }
         }
     }
 
@@ -223,9 +191,13 @@ struct ProfileView: View {
             switch sheet {
             case .editProfile:
                 if let profile {
-                    EditProfileSheet(profile: profile) { updated in
+                    EditProfileSheet(profile: profile) { updated, imageData in
                         Task {
-                            try? await viewModel.updateProfile(updated)
+                            var toSave = updated
+                            if let data = imageData, let url = try? await viewModel.uploadProfilePictureToCloudinary(fileData: data, filename: "profile.jpg") {
+                                toSave.profilePictureUrl = url.absoluteString
+                            }
+                            try? await viewModel.updateProfile(toSave)
                             activeSheet = nil
                         }
                     }
@@ -319,13 +291,25 @@ private struct ProfileHeaderCard: View {
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
             // Avatar
-            ZStack {
-                Circle()
-                    .fill(AppTheme.Colors.primaryLight)
-                    .frame(width: 56, height: 56)
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 50))
-                    .foregroundColor(AppTheme.Colors.primary)
+            if let photoUrlStr = profile.profilePictureUrl, let url = URL(string: photoUrlStr) {
+                AsyncImage(url: url) { image in
+                    image.resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                } placeholder: {
+                    ProgressView()
+                        .frame(width: 56, height: 56)
+                }
+            } else {
+                ZStack {
+                    Circle()
+                        .fill(AppTheme.Colors.primaryLight)
+                        .frame(width: 56, height: 56)
+                    Image(systemName: "person.crop.circle.fill")
+                        .font(.system(size: 50))
+                        .foregroundColor(AppTheme.Colors.primary)
+                }
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -334,7 +318,7 @@ private struct ProfileHeaderCard: View {
                     .foregroundColor(AppTheme.Colors.textPrimary)
 
                 // ID shown as the linked bank account number
-                Text("ID: XXXX XXXX 4821")
+                Text("ID: \(profile.id.uuidString.prefix(8))")
                     .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.primary)
 
@@ -927,9 +911,14 @@ private struct EditProfileSheet: View {
     @State private var monthlyIncomeText: String
     @State private var existingDebtsText: String
     @State private var creditScoreText: String
-    let onSave: (BorrowerProfile) -> Void
 
-    init(profile: BorrowerProfile, onSave: @escaping (BorrowerProfile) -> Void) {
+    @State private var selectedItem: PhotosPickerItem? = nil
+    @State private var selectedImageData: Data? = nil
+    @State private var isUploadingImage = false
+
+    let onSave: (BorrowerProfile, Data?) -> Void
+
+    init(profile: BorrowerProfile, onSave: @escaping (BorrowerProfile, Data?) -> Void) {
         _draft = State(initialValue: profile)
         _monthlyIncomeText = State(initialValue: profile.monthlyIncome.map { String(Int($0)) } ?? "")
         _existingDebtsText = State(initialValue: profile.existingDebts.map { String(Int($0)) } ?? "")
@@ -939,6 +928,43 @@ private struct EditProfileSheet: View {
 
     var body: some View {
         Form {
+            Section("Profile Picture") {
+                HStack {
+                    Spacer()
+                    PhotosPicker(selection: $selectedItem, matching: .images, photoLibrary: .shared()) {
+                        if let selectedImageData, let uiImage = UIImage(data: selectedImageData) {
+                            Image(uiImage: uiImage)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 80, height: 80)
+                                .clipShape(Circle())
+                        } else if let urlStr = draft.profilePictureUrl, let url = URL(string: urlStr) {
+                            AsyncImage(url: url) { image in
+                                image.resizable()
+                                    .scaledToFill()
+                                    .frame(width: 80, height: 80)
+                                    .clipShape(Circle())
+                            } placeholder: {
+                                ProgressView().frame(width: 80, height: 80)
+                            }
+                        } else {
+                            ZStack {
+                                Circle().fill(Color.gray.opacity(0.2)).frame(width: 80, height: 80)
+                                Image(systemName: "camera.fill").foregroundColor(.gray)
+                            }
+                        }
+                    }
+                    .onChange(of: selectedItem) { _, newItem in
+                        Task {
+                            if let data = try? await newItem?.loadTransferable(type: Data.self) {
+                                selectedImageData = data
+                            }
+                        }
+                    }
+                    Spacer()
+                }
+            }
+
             Section("Personal") {
                 TextField("First name", text: $draft.firstName)
                     .textContentType(.givenName)
@@ -958,38 +984,6 @@ private struct EditProfileSheet: View {
                     set: { draft.dateOfBirth = $0 }
                 ), displayedComponents: .date)
             }
-
-            Section("Employment") {
-                TextField("Occupation", text: optionalText($draft.occupation))
-                TextField("Company", text: optionalText($draft.companyName))
-                TextField("Monthly income", text: $monthlyIncomeText)
-                    .keyboardType(.decimalPad)
-                TextField("Existing monthly debts", text: $existingDebtsText)
-                    .keyboardType(.decimalPad)
-                TextField("Credit score", text: $creditScoreText)
-                    .keyboardType(.numberPad)
-            }
-
-            Section("Current Address") {
-                TextField("Address line 1", text: optionalText($draft.currentAddressLine1))
-                TextField("Address line 2", text: optionalText($draft.currentAddressLine2))
-                TextField("City", text: optionalText($draft.currentCity))
-                TextField("State", text: optionalText($draft.currentState))
-                TextField("Pincode", text: optionalText($draft.currentPincode))
-                    .keyboardType(.numberPad)
-                TextField("Country", text: optionalText($draft.currentCountry))
-            }
-
-            Section("Permanent Address") {
-                TextField("Address line 1", text: optionalText($draft.permanentAddressLine1))
-                TextField("Address line 2", text: optionalText($draft.permanentAddressLine2))
-                TextField("City", text: optionalText($draft.permanentCity))
-                TextField("State", text: optionalText($draft.permanentState))
-                TextField("Pincode", text: optionalText($draft.permanentPincode))
-                    .keyboardType(.numberPad)
-                TextField("Country", text: optionalText($draft.permanentCountry))
-            }
-
         }
         .navigationTitle("Edit Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -1004,13 +998,14 @@ private struct EditProfileSheet: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button {
-                    onSave(normalizedDraft())
+                    isUploadingImage = true
+                    onSave(normalizedDraft(), selectedImageData)
                 } label: {
                     Image(systemName: "checkmark")
                         .fontWeight(.bold)
                 }
                     .accessibilityLabel("Save")
-                    .disabled(draft.firstName.trimmingCharacters(in: .whitespaces).isEmpty || draft.lastName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(isUploadingImage || draft.firstName.trimmingCharacters(in: .whitespaces).isEmpty || draft.lastName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }

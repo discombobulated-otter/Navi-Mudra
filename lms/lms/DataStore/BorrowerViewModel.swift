@@ -35,6 +35,29 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
+    public func uploadProfilePictureToCloudinary(fileData: Data, filename: String) async throws -> URL {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct CloudinaryData: Codable {
+            let url: String
+        }
+        
+        let response: CloudinaryData = try await NetworkService.shared.uploadFile(
+            path: "upload/cloudinary",
+            fileData: fileData,
+            filename: filename,
+            mimeType: "image/jpeg",
+            requiresAuth: true
+        )
+        
+        guard let url = URL(string: response.url) else {
+            throw BorrowerError.unknownError
+        }
+        
+        return url
+    }
+
     public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
         isLoading = true
         defer { isLoading = false }
@@ -283,12 +306,65 @@ public final class BorrowerViewModel {
 
     // MARK: - Profile Management
 
+    /// Fetches the borrower's profile from the backend and updates session.profile.
+    /// The backend returns profilePictureUrl, email (from user), kycStatus, etc.
+    public func fetchProfile() async throws {
+        isLoading = true
+        defer { isLoading = false }
+
+        // Response shape from GET /borrower/me/profile
+        struct ProfileResponse: Codable {
+            let id: UUID
+            let userId: UUID
+            let firstName: String
+            let middleName: String?
+            let lastName: String
+            let gender: String?
+            let dateOfBirth: Date?
+            let phone: String?
+            let email: String?           // joined from users table
+            let educationQualification: String?
+            let nationality: String?
+            let profilePictureUrl: String?
+            let kycStatus: String?       // overallStatus from kycProfile
+            let kycVerifiedAt: Date?
+            let createdAt: Date
+            let updatedAt: Date
+        }
+
+        let response: ProfileResponse = try await NetworkService.shared.request(
+            path: "borrower/me/profile",
+            method: "GET",
+            requiresAuth: true
+        )
+
+        // Merge the fresh data into session.profile, preserving any locally-held fields
+        var updated = session.profile ?? BorrowerProfile(
+            userId: response.userId,
+            firstName: response.firstName,
+            lastName: response.lastName
+        )
+        updated.firstName            = response.firstName
+        updated.lastName             = response.lastName
+        updated.gender               = response.gender
+        updated.dateOfBirth          = response.dateOfBirth
+        updated.phone                = response.phone
+        updated.email                = response.email
+        updated.educationQualification = response.educationQualification
+        updated.nationality          = response.nationality
+        updated.profilePictureUrl    = response.profilePictureUrl
+        updated.updatedAt            = response.updatedAt
+
+        session.profile = updated
+        session.lastActivityAt = Date()
+    }
+
     public func updateProfile(_ profile: BorrowerProfile) async throws {
         isLoading = true
         defer { isLoading = false }
 
         let _: NetworkService.EmptyData = try await NetworkService.shared.request(
-            path: "kyc/profile",
+            path: "borrower/me/profile",
             method: "PUT",
             body: profile,
             requiresAuth: true

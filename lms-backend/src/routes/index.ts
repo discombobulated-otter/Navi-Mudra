@@ -115,9 +115,12 @@ employeeRouter.post(
   authController.employeeChangePassword
 );
 
+import profileRouter from '../modules/profile/profile.routes';
+
 // Mount Sub-routers
 router.use('/admin', adminRouter);
 router.use('/borrower', borrowerRouter);
+borrowerRouter.use('/me/profile', profileRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);

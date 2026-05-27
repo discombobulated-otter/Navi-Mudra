@@ -52,6 +52,7 @@ public struct BorrowerProfile: Codable, Identifiable {
 
     public var assignedLoanOfficerId: UUID? // FK → bank_employees.id (set by bank)
 
+    public var profilePictureUrl: String?
     public var userPhotoUrl: String?
     public var digitalSignatureUrl: String?
 
