@@ -48,7 +48,10 @@ struct IndividualLoanDetailedView: View {
 
                         // ── Repayment Progress Card
                         repaymentProgressCard(loan: loan)
-
+                        
+                        // ── Next EMI Paying Card
+                        nextEMIPayingCard(loan: loan)
+ 
                         // ── EMI Timeline List
                         timelineSection(loan: loan)
                     }
@@ -236,6 +239,71 @@ struct IndividualLoanDetailedView: View {
         .background(AppTheme.Colors.surface)
         .cornerRadius(AppTheme.Radius.card)
         .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+    }
+
+    // MARK: - Next EMI Paying Card
+    @ViewBuilder
+    private func nextEMIPayingCard(loan: ActiveLoan) -> some View {
+        if let emi = loan.nextDueEMI {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(emi.isOverdue ? "OVERDUE EMI" : "NEXT UPCOMING EMI")
+                            .font(.caption2.bold())
+                            .foregroundColor(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                            .kerning(1)
+                        
+                        Text("₹\(Int(emi.totalAmountDue).formatted())")
+                            .font(.title2.bold())
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                    }
+                    Spacer()
+                    
+                    // Pay button
+                    Button {
+                        payEMI(emi)
+                    } label: {
+                        if payingEmiNumber == emi.emiNumber {
+                            ProgressView()
+                                .tint(.white)
+                                .frame(width: 100, height: 40)
+                                .background(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                                .cornerRadius(20)
+                        } else {
+                            Text("Pay Now")
+                                .font(.footnote.bold())
+                                .foregroundColor(.white)
+                                .frame(width: 100, height: 40)
+                                .background(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                                .cornerRadius(20)
+                        }
+                    }
+                    .disabled(payingEmiNumber != nil)
+                    .buttonStyle(.plain)
+                }
+                
+                Divider()
+                
+                HStack {
+                    Image(systemName: "calendar")
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .font(.footnote)
+                    
+                    let daysLeft = max(0, Calendar.current.dateComponents([.day], from: Date(), to: emi.dueDate).day ?? 0)
+                    Text(emi.isOverdue
+                         ? "Was due on \(formatDate(emi.dueDate, format: "MMMM d, yyyy"))"
+                         : "Due on \(formatDate(emi.dueDate, format: "MMMM d, yyyy")) · \(daysLeft) days left")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    
+                    Spacer()
+                }
+            }
+            .padding(16)
+            .background(AppTheme.Colors.surface)
+            .cornerRadius(AppTheme.Radius.card)
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+        }
     }
 
     // MARK: - Timeline Section

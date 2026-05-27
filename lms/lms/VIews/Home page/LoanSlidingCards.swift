@@ -258,13 +258,6 @@ private struct LoanSlideCard: View {
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
-                Button("Pay Now") {}
-                    .font(.caption.bold())
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
-                    .cornerRadius(AppTheme.Radius.pill)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
