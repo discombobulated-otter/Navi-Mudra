@@ -15,4 +15,11 @@ router.patch('/employees/:id/status', validate(updateStatusSchema), adminControl
 router.post('/borrowers', validate(inviteBorrowerSchema), adminController.createBorrower);
 router.get('/borrowers', adminController.listBorrowers);
 
+// Branch management routes
+router.post('/branches', validate(adminController.createBranchSchema), adminController.createBranch);
+router.get('/branches', adminController.listBranches);
+router.put('/branches/:id', validate(adminController.updateBranchSchema), adminController.updateBranch);
+router.delete('/branches/:id', adminController.deleteBranch);
+
+
 export default router;

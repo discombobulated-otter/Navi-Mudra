@@ -49,6 +49,7 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var maritalStatus: String?
     public var educationQualification: String?
     public var nationality: String?
+    public var ifscCode: String?
 
     public var assignedLoanOfficerId: UUID? // FK → bank_employees.id (set by bank)
 

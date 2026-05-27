@@ -10,7 +10,8 @@ public final class NetworkService {
     private init() {}
     
     public let baseURL = URL(string: "http://localhost:3000/api/v1")!
-    
+
+
     // Custom Error Types
     public enum NetworkError: Error, LocalizedError {
         case invalidURL

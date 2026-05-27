@@ -15,6 +15,7 @@ struct KYCFormView: View {
     // Form inputs
     @State private var occupation: String = ""
     @State private var companyName: String = ""
+    @State private var ifscCode: String = ""
 
     // Permanent Address
     @State private var permanentAddressLine1: String = ""
@@ -91,6 +92,7 @@ struct KYCFormView: View {
     // MARK: - Validation
     private var isFormValid: Bool {
         let validOccupation = !occupation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let validIfsc = !ifscCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         
         // Validate permanent address
         let validPermanentPincode = permanentPincode.count == 6 && Int(permanentPincode) != nil
@@ -118,7 +120,7 @@ struct KYCFormView: View {
         let hasSelfie       = isSelfieUploaded
         let hasSignature    = isSignatureUploaded
 
-        return validOccupation && validPermanentPincode && validPermanentAddress &&
+        return validOccupation && validIfsc && validPermanentPincode && validPermanentAddress &&
                validCurrentPincode && validCurrentAddress &&
                hasAadhaarFront && hasAadhaarBack && hasPan && hasSelfie && hasSignature
     }
@@ -144,6 +146,13 @@ struct KYCFormView: View {
 
                         TextField("Company Name (Optional)", text: $companyName)
                             .textInputAutocapitalization(.words)
+                    }
+
+                    // ── Bank Branch Details
+                    Section(header: Text("Bank Branch Details")) {
+                        TextField("IFSC / Branch Code", text: $ifscCode)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
                     }
 
                     // ── Permanent Address
@@ -653,6 +662,7 @@ struct KYCFormView: View {
         if let profile = viewModel.session.profile {
             occupation   = profile.occupation   ?? ""
             companyName  = profile.companyName  ?? ""
+            ifscCode     = profile.ifscCode     ?? ""
             
             permanentAddressLine1 = profile.permanentAddressLine1 ?? ""
             permanentAddressLine2 = profile.permanentAddressLine2 ?? ""
@@ -725,6 +735,7 @@ struct KYCFormView: View {
                 )
                 profile.occupation            = occupation
                 profile.companyName           = companyName.isEmpty ? nil : companyName
+                profile.ifscCode              = ifscCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : ifscCode.trimmingCharacters(in: .whitespacesAndNewlines)
                 
                 profile.permanentAddressLine1 = permanentAddressLine1
                 profile.permanentAddressLine2 = permanentAddressLine2.isEmpty ? nil : permanentAddressLine2
