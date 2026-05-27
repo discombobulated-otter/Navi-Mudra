@@ -148,7 +148,11 @@ struct AdminUserManagementView: View {
             await viewModel.loadEmployees()
         }
         .sheet(isPresented: $showAddUser) {
-            AdminAddUserSheet(segment: segment, viewModel: viewModel, isPresented: $showAddUser)
+            if segment == .borrowers {
+                AdminAddBorrowerSheet(isPresented: $showAddUser, viewModel: viewModel)
+            } else {
+                AdminAddUserSheet(segment: segment, viewModel: viewModel, isPresented: $showAddUser)
+            }
         }
         .overlay(alignment: .bottom) {
             if viewModel.showToast {
@@ -353,11 +357,7 @@ struct AdminAddUserSheet: View {
         isSubmitting = true
         print("i am click ")
         Task {
-            if segment == .borrowers {
-                viewModel.addBorrower(name: name, email: email)
-            } else {
-                await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
-            }
+            await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
             isSubmitting = false
             isPresented = false
         }

@@ -22,12 +22,14 @@ public struct AdminUser: Identifiable {
 }
 
 public enum AdminUserRole: String, CaseIterable {
+    case admin    = "Admin"
     case manager  = "Manager"
     case officer  = "Loan Officer"
     case borrower = "Borrower"
 
     var icon: String {
         switch self {
+        case .admin:    return "shield.fill"
         case .manager:  return "person.badge.shield.checkmark.fill"
         case .officer:  return "person.text.rectangle.fill"
         case .borrower: return "person.fill"
@@ -36,6 +38,7 @@ public enum AdminUserRole: String, CaseIterable {
 
     var color: Color {
         switch self {
+        case .admin:    return .purple
         case .manager:  return AppTheme.Colors.primary
         case .officer:  return AppTheme.Colors.success
         case .borrower: return AppTheme.Colors.warning
@@ -231,6 +234,7 @@ public final class AdminViewModel {
         defer { isLoadingUsers = false }
         
         do {
+            // --- Employee shape from /admin/employees ---
             struct EmployeeResponse: Codable {
                 let id: String
                 let name: String
@@ -241,22 +245,33 @@ public final class AdminViewModel {
                 let branch: String?
                 let employeeCode: String?
             }
-            struct APIResponse: Codable {
-                let success: Bool
-                let message: String
-                let data: [EmployeeResponse]
+            
+            // --- Borrower shape from /admin/borrowers ---
+            struct BorrowerUser: Codable {
+                let id: String
+                let firstName: String
+                let lastName: String
+                let createdAt: Date
+                let user: BorrowerUserInfo
+                
+                struct BorrowerUserInfo: Codable {
+                    let email: String
+                }
             }
             
-            // The API response is wrapped in an envelope. If NetworkService unwraps it, we might just get [EmployeeResponse]
-            let employees: [EmployeeResponse] = try await NetworkService.shared.request(path: "admin/employees")
+            // Fetch both concurrently
+            async let employeesFetch: [EmployeeResponse] = NetworkService.shared.request(path: "admin/employees")
+            async let borrowersFetch: [BorrowerUser] = NetworkService.shared.request(path: "admin/borrowers")
+            
+            let (employees, borrowers) = try await (employeesFetch, borrowersFetch)
             
             DispatchQueue.main.async {
-                self.users = employees.map { emp in
-                    let role = AdminUserRole(rawValue: emp.role.capitalized) ?? (emp.role == "officer" ? .officer : (emp.role == "admin" ? .manager : .borrower)) // Defaulting to something for unknown
-                    
+                // Map employees
+                let employeeUsers = employees.map { emp -> AdminUser in
                     let mappedRole: AdminUserRole
                     if emp.role == "officer" { mappedRole = .officer }
                     else if emp.role == "manager" { mappedRole = .manager }
+                    else if emp.role == "admin" { mappedRole = .admin }
                     else { mappedRole = .borrower }
                     
                     let mappedStatus: AdminUserStatus
@@ -275,9 +290,25 @@ public final class AdminViewModel {
                         employeeCode: emp.employeeCode
                     )
                 }
+                
+                // Map borrowers
+                let borrowerUsers = borrowers.map { b -> AdminUser in
+                    AdminUser(
+                        id: UUID(uuidString: b.id) ?? UUID(),
+                        name: "\(b.firstName) \(b.lastName)",
+                        email: b.user.email,
+                        role: .borrower,
+                        status: .active,
+                        joinedDate: b.createdAt,
+                        branch: "Self-Registered",
+                        employeeCode: nil
+                    )
+                }
+                
+                self.users = employeeUsers + borrowerUsers
             }
         } catch {
-            print("Failed to load employees: \(error)")
+            print("Failed to load users: \(error)")
         }
     }
 
@@ -316,15 +347,58 @@ public final class AdminViewModel {
         }
     }
 
-    public func addBorrower(name: String, email: String) {
-        // Mocked - Not part of the employee auth task
-        let user = AdminUser(
-            id: UUID(), name: name, email: email,
-            role: .borrower, status: .active,
-            joinedDate: Date(), branch: "Self-Registered", employeeCode: nil
-        )
-        users.insert(user, at: 0)
-        showToastMessage("✅ Borrower account created for \(name)")
+    public func addBorrower(
+        firstName: String,
+        middleName: String? = nil,
+        lastName: String,
+        email: String,
+        phone: String? = nil,
+        gender: String? = nil,
+        dateOfBirth: String? = nil,
+        educationQualification: String? = nil,
+        nationality: String? = nil
+    ) async {
+        do {
+            struct InviteBody: Codable {
+                let firstName: String
+                let middleName: String?
+                let lastName: String
+                let email: String
+                let phone: String?
+                let gender: String?
+                let dateOfBirth: String?
+                let educationQualification: String?
+                let nationality: String?
+            }
+            let body = InviteBody(
+                firstName: firstName,
+                middleName: middleName,
+                lastName: lastName,
+                email: email,
+                phone: phone,
+                gender: gender,
+                dateOfBirth: dateOfBirth,
+                educationQualification: educationQualification,
+                nationality: nationality
+            )
+
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/borrowers",
+                method: "POST",
+                body: body
+            )
+
+            await loadEmployees()
+
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Borrower account created — credentials sent to \(email)")
+            }
+        } catch {
+            print("Failed to add borrower: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to create borrower: \(error.localizedDescription)")
+            }
+        }
     }
 
     public func updateUserStatus(id: UUID, status: AdminUserStatus) async {
