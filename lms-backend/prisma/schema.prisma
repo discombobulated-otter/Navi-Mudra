@@ -148,6 +148,7 @@ model BankEmployee {
   role                  String            // "officer" | "manager" | "admin"
   employeeCode          String?           @unique
   branch                String?
+  ifscCode              String?
   phone                 String?
   status                String            @default("active") // "active" | "suspended" | "deactivated"
   mustChangePassword    Boolean           @default(false)
@@ -179,6 +180,7 @@ model BorrowerProfile {
   phone                 String?           @unique
   educationQualification String?
   nationality           String?
+  ifscCode              String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
@@ -236,6 +238,8 @@ model KYCProfile {
   overallStatus     KYCProfileStatus  @default(pending)
   verifiedAt        DateTime?
   
+  ifscCode          String?
+
   officerAssignedId String?           @db.Uuid
   officerAssigned   BankEmployee?     @relation("KYCOfficer", fields: [officerAssignedId], references: [id])
   
@@ -405,6 +409,8 @@ model LoanApplication {
   loanType           LoanType
   status             ApplicationStatus @default(draft)
   
+  ifscCode           String?
+
   assignedOfficerId  String?           @db.Uuid
   assignedOfficer    BankEmployee?     @relation("LoanOfficer", fields: [assignedOfficerId], references: [id])
   
@@ -596,3 +602,16 @@ model SanctionLetter {
 
   @@map("sanction_letters")
 }
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  ifscCode  String   @unique
+  name      String
+  city      String?
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("branches")
+}
+

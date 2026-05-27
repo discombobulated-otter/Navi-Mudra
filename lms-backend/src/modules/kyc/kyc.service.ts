@@ -24,10 +24,19 @@ export class KycService {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found. Please complete registration first.');
     }
 
+    if (data.ifscCode) {
+      const branchExists = await prisma.branch.findUnique({
+        where: { ifscCode: data.ifscCode },
+      });
+      if (!branchExists) {
+        throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid Branch/IFSC code. Please select a valid branch configured by your administrator.');
+      }
+    }
+
     // Fields that belong to the BorrowerProfile table
     const borrowerFields = [
       'firstName', 'middleName', 'lastName', 'gender', 'dateOfBirth',
-      'phone', 'educationQualification', 'nationality',
+      'phone', 'educationQualification', 'nationality', 'ifscCode',
     ];
 
     // Fields that belong to the KYCProfile table
@@ -39,7 +48,7 @@ export class KycService {
       'permanentState', 'permanentPincode', 'permanentCountry',
       'currentAddressLine1', 'currentAddressLine2', 'currentCity',
       'currentState', 'currentPincode', 'currentCountry',
-      'userPhotoUrl', 'digitalSignatureUrl',
+      'userPhotoUrl', 'digitalSignatureUrl', 'ifscCode',
     ];
 
     // Bucket incoming fields — silently drop unknown ones (id, userId, createdAt, etc.)
@@ -192,15 +201,30 @@ export class KycService {
     const kyc = await prisma.kYCProfile.findUnique({ where: { id: kycProfileId } });
     if (!kyc || kyc.officerAssignedId) return;
 
-    // Find the loan officer with the fewest assigned KYC applications
-    const officer = await prisma.bankEmployee.findFirst({
-      where: { role: 'officer' },
-      orderBy: {
-        kycProfiles: {
-          _count: 'asc',
+    let officer;
+
+    if (kyc.ifscCode) {
+      officer = await prisma.bankEmployee.findFirst({
+        where: { role: 'officer', ifscCode: kyc.ifscCode },
+        orderBy: {
+          kycProfiles: {
+            _count: 'asc',
+          },
         },
-      },
-    });
+      });
+    }
+
+    // Fallback: Find any loan officer if no IFSC match
+    if (!officer) {
+      officer = await prisma.bankEmployee.findFirst({
+        where: { role: 'officer' },
+        orderBy: {
+          kycProfiles: {
+            _count: 'asc',
+          },
+        },
+      });
+    }
 
     if (officer) {
       await prisma.kYCProfile.update({

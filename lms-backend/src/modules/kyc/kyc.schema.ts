@@ -27,6 +27,7 @@ export const updateProfileSchema = z.object({
     currentCountry: z.string().optional(),
     userPhotoUrl: z.string().nullable().optional(),
     digitalSignatureUrl: z.string().nullable().optional(),
+    ifscCode: z.string().nullable().optional(),
   }),
 });
 

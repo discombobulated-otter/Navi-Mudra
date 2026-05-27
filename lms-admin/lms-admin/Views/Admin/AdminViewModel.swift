@@ -21,6 +21,24 @@ public struct AdminUser: Identifiable {
     public var employeeCode: String?
 }
 
+public struct AdminBranch: Identifiable, Codable {
+    public let id: UUID
+    public var name: String
+    public var ifscCode: String
+    public var city: String?
+    public var state: String?
+    public let createdAt: Date
+    
+    public init(id: UUID = UUID(), name: String, ifscCode: String, city: String? = nil, state: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.ifscCode = ifscCode
+        self.city = city
+        self.state = state
+        self.createdAt = createdAt
+    }
+}
+
 public enum AdminUserRole: String, CaseIterable {
     case admin    = "Admin"
     case manager  = "Manager"
@@ -190,6 +208,10 @@ public final class AdminViewModel {
     // MARK: - User Management
     public var users: [AdminUser] = []
 
+    // MARK: - Branch Management
+    public var branches: [AdminBranch] = []
+    public var isLoadingBranches = false
+
     // MARK: - Loan Configuration
     public var loanConfigs: [AdminLoanConfig] = []
 
@@ -223,6 +245,14 @@ public final class AdminViewModel {
         self.adminName = adminName
         seedLoanConfigs()
         seedAuditLogs()
+        self.branches = [
+            AdminBranch(name: "Mumbai HQ", ifscCode: "MUM001", city: "Mumbai", state: "Maharashtra"),
+            AdminBranch(name: "Delhi Central", ifscCode: "DEL002", city: "Delhi", state: "Delhi"),
+            AdminBranch(name: "Bengaluru South", ifscCode: "BEN003", city: "Bengaluru", state: "Karnataka"),
+            AdminBranch(name: "Hyderabad", ifscCode: "HYD004", city: "Hyderabad", state: "Telangana"),
+            AdminBranch(name: "Chennai", ifscCode: "CHE005", city: "Chennai", state: "Tamil Nadu")
+        ]
+        self.totalBranches = self.branches.count
     }
 
     public var isLoadingUsers = false
@@ -312,19 +342,20 @@ public final class AdminViewModel {
         }
     }
 
-    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) async {
+    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String, ifscCode: String) async {
         do {
             struct InviteBody: Codable {
                 let name: String
                 let email: String
                 let role: String
                 let branch: String
+                let ifscCode: String
             }
 
             print("adding emp")
             
             let apiRole = role == .manager ? "manager" : "officer"
-            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch)
+            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch, ifscCode: ifscCode)
             
             struct InviteResponse: Codable {
                 let id: String
@@ -344,6 +375,70 @@ public final class AdminViewModel {
             }
         } catch {
             print("Failed to add employee: \(error)")
+        }
+    }
+
+    public func loadBranches() async {
+        isLoadingBranches = true
+        defer { isLoadingBranches = false }
+        
+        do {
+            let fetchedBranches: [AdminBranch] = try await NetworkService.shared.request(path: "admin/branches")
+            DispatchQueue.main.async {
+                self.branches = fetchedBranches
+                self.totalBranches = fetchedBranches.count
+            }
+        } catch {
+            print("Failed to load branches: \(error)")
+        }
+    }
+    
+    public func addBranch(name: String, ifscCode: String, city: String?, state: String?) async {
+        do {
+            struct AddBranchBody: Codable {
+                let name: String
+                let ifscCode: String
+                let city: String?
+                let state: String?
+            }
+            let body = AddBranchBody(name: name, ifscCode: ifscCode, city: city, state: state)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches",
+                method: "POST",
+                body: body
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch \(name) configured successfully")
+            }
+        } catch {
+            print("Failed to add branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to add branch: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    public func deleteBranch(id: UUID) async {
+        do {
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches/\(id.uuidString.lowercased())",
+                method: "DELETE"
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch deleted successfully")
+            }
+        } catch {
+            print("Failed to delete branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to delete branch: \(error.localizedDescription)")
+            }
         }
     }
 

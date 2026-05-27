@@ -146,6 +146,7 @@ struct AdminUserManagementView: View {
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
             await viewModel.loadEmployees()
+            await viewModel.loadBranches()
         }
         .sheet(isPresented: $showAddUser) {
             if segment == .borrowers {
@@ -274,6 +275,7 @@ struct AdminAddUserSheet: View {
     @State private var name: String         = ""
     @State private var email: String        = ""
     @State private var branch: String       = ""
+    @State private var selectedBranchIndex: Int = 0
     @State private var selectedRole: AdminUserRole = .officer
     @State private var isSubmitting: Bool   = false
 
@@ -283,10 +285,11 @@ struct AdminAddUserSheet: View {
         let trimName  = name.trimmingCharacters(in: .whitespaces)
         let trimEmail = email.trimmingCharacters(in: .whitespaces)
         let trimBranch = branch.trimmingCharacters(in: .whitespaces)
+        let isBranchValid = isEmployee ? (viewModel.branches.isEmpty ? !trimBranch.isEmpty : true) : true
         return !trimName.isEmpty
             && !trimEmail.isEmpty
             && trimEmail.contains("@")
-            && (isEmployee ? !trimBranch.isEmpty : true)
+            && isBranchValid
     }
 
     var body: some View {
@@ -303,7 +306,17 @@ struct AdminAddUserSheet: View {
 
                 if isEmployee {
                     Section(header: Text("Work Details")) {
-                        TextField("Branch Name", text: $branch)
+                        if viewModel.branches.isEmpty {
+                            TextField("Branch Name", text: $branch)
+                                .autocorrectionDisabled()
+                        } else {
+                            Picker("Select Branch", selection: $selectedBranchIndex) {
+                                ForEach(0..<viewModel.branches.count, id: \.self) { idx in
+                                    let b = viewModel.branches[idx]
+                                    Text("\(b.name) (\(b.ifscCode))").tag(idx)
+                                }
+                            }
+                        }
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Role")
@@ -357,7 +370,17 @@ struct AdminAddUserSheet: View {
         isSubmitting = true
         print("i am click ")
         Task {
-            await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: branch)
+            let finalBranch: String
+            let finalIfsc: String
+            if viewModel.branches.isEmpty {
+                finalBranch = branch
+                finalIfsc = ""
+            } else {
+                let selected = viewModel.branches[selectedBranchIndex]
+                finalBranch = selected.name
+                finalIfsc = selected.ifscCode
+            }
+            await viewModel.addEmployee(name: name, email: email, role: selectedRole, branch: finalBranch, ifscCode: finalIfsc)
             isSubmitting = false
             isPresented = false
         }
