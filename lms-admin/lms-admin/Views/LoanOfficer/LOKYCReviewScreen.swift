@@ -79,6 +79,7 @@ struct LOKYCReviewScreen: View {
                     HStack(spacing: 8) {
                         if allVerified { Image(systemName: "checkmark.shield.fill") }
                         Text(allVerified ? "Approve All KYC" : "Verify Remaining")
+                            
                     }
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.white)
@@ -86,6 +87,7 @@ struct LOKYCReviewScreen: View {
                     .padding(.vertical, 16)
                     .background(allVerified ? AppTheme.Colors.success : AppTheme.Colors.primary)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .cornerRadius(50)
                 }
                 .padding()
             }
@@ -113,6 +115,7 @@ struct LOKYCReviewScreen: View {
         }
     }
 
+    @ViewBuilder
     func documentRow(_ doc: LOKYCDocument) -> some View {
         HStack(spacing: 14) {
             ZStack {

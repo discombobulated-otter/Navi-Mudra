@@ -14,6 +14,9 @@ struct LoanOfficerDashboardView: View {
     var overdueAlerts: [(LOLoanApplication, LOEMIRecord)] {
         viewModel.overdueAlerts
     }
+    
+    @State private var showingNotifications = false
+    @State private var showingProfile = false
 
     var body: some View {
         NavigationStack {
@@ -44,6 +47,43 @@ struct LoanOfficerDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .withTopBarActions()
+            
+//            .toolbar {
+//                ToolbarItemGroup(placement: .topBarTrailing) {
+//                    // Notification bell with badge
+//                    Button(action: {
+//                        showingNotifications = true
+//                    }) {
+//                        ZStack(alignment: .topTrailing) {
+//                            Image(systemName: "bell.fill")
+//                                .font(.body)
+//                                .foregroundStyle(.primary)
+//                            
+//                            if viewModel.unreadNotificationCount > 0 {
+//                                Circle()
+//                                    .fill(.red)
+//                                    .frame(width: 8, height: 8)
+//                                    .offset(x: 2, y: -2)
+//                            }
+//                        }
+//                    }
+//                    
+//                    // Profile avatar circle
+//                    Button(action: {
+//                        showingProfile = true
+//                    }) {
+//                        ZStack {
+//                            Circle()
+//                                .stroke(.primary, lineWidth: 1.5)
+//                                .frame(width: 32, height: 32)
+//                            
+//                            Image(systemName: "person.fill")
+//                                .font(.caption)
+//                                .foregroundStyle(.primary)
+//                        }
+//                    }
+//                }
+//            }
         }
     }
 }
@@ -144,14 +184,14 @@ extension LoanOfficerDashboardView {
                     colors: [Color.clear, Color.black.opacity(0.12)],
                     startPoint: .top, endPoint: .bottom
                 )
-                Circle()
-                    .fill(Color.white.opacity(0.08))
-                    .frame(width: 120, height: 120)
-                    .offset(x: 130, y: -50)
-                Circle()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(width: 90, height: 90)
-                    .offset(x: -120, y: 55)
+//                Circle()
+//                    .fill(Color.white.opacity(0.08))
+//                    .frame(width: 120, height: 120)
+//                    .offset(x: 130, y: -50)
+//                Circle()
+//                    .fill(Color.white.opacity(0.06))
+//                    .frame(width: 90, height: 90)
+//                    .offset(x: -120, y: 55)
             }
         )
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
@@ -258,7 +298,7 @@ extension LoanOfficerDashboardView {
 
                         Rectangle()
                             .fill(Color.gray.opacity(0.15))
-                            .frame(width: 1, height: 40)
+                            .frame(width: 1, height: 50)
 
                         VStack(alignment: .leading, spacing: 8) {
                             miniProgressRow(label: "Overdue Recovery", value: "86.4%",
@@ -306,11 +346,11 @@ extension LoanOfficerDashboardView {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 Spacer()
                 Text(value)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(AppTheme.Colors.textPrimary)
             }
             GeometryReader { geo in
@@ -357,21 +397,23 @@ extension LoanOfficerDashboardView {
             .padding()
             .background(AppTheme.Colors.surface)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+            
+            
         }
     }
 }
 
-#Preview {
-    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
-        userId: UUID(),
-        employeeCode: "LO-001",
-        firstName: "Neha",
-        lastName: "Sharma",
-        email: "neha.sharma@bank.com",
-        phoneNumber: "+91 98765 43210",
-        branchName: "Mumbai HQ",
-        branchId: "BR001",
-        region: "West",
-        role: .officer
-    ), dataStore: BankDataStore()))
-}
+//#Preview {
+//    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
+//        userId: UUID(),
+//        employeeCode: "LO-001",
+//        firstName: "Neha",
+//        lastName: "Sharma",
+//        email: "neha.sharma@bank.com",
+//        phoneNumber: "+91 98765 43210",
+//        branchName: "Mumbai HQ",
+//        branchId: "BR001",
+//        region: "West",
+//        role: .officer
+//    ), dataStore: BankDataStore()))
+//}

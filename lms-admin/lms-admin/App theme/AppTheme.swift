@@ -112,3 +112,47 @@ struct SectionLabel: View {
             .kerning(1.2)
     }
 }
+
+// MARK: - STATUS BADGE
+struct StatusBadge: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(AppTheme.Font.footnote.bold())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(color.opacity(0.15))
+            .foregroundStyle(color)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small))
+    }
+}
+
+
+// MARK: - EMPTY STATE
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: icon)
+                .font(.system(size: 48))
+                .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
+
+            Text(title)
+                .font(AppTheme.Font.title3)
+                .foregroundStyle(AppTheme.Colors.textPrimary)
+
+            Text(subtitle)
+                .font(AppTheme.Font.body)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(40)
+    }
+}
+
