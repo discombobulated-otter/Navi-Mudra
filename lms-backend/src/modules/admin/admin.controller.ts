@@ -17,8 +17,15 @@ export const inviteEmployeeSchema = z.object({
 
 export const inviteBorrowerSchema = z.object({
   body: z.object({
-    name: z.string().min(1, 'Name is required'),
+    firstName: z.string().min(1, 'First name is required'),
+    middleName: z.string().optional(),
+    lastName: z.string().min(1, 'Last name is required'),
     email: z.string().email('Invalid email address'),
+    phone: z.string().optional(),
+    gender: z.string().optional(),
+    dateOfBirth: z.string().optional(),
+    educationQualification: z.string().optional(),
+    nationality: z.string().optional(),
   }),
 });
 
