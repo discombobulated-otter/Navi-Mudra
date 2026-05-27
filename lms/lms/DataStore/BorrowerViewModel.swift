@@ -327,6 +327,24 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
 
+    // MARK: - Branch Lookup
+
+    public struct BranchResponse: Codable, Identifiable {
+        public var id: String { ifscCode }
+        public let name: String
+        public let ifscCode: String
+        public let city: String?
+        public let state: String?
+    }
+
+    public func searchBranches(query: String) async throws -> [BranchResponse] {
+        return try await NetworkService.shared.request(
+            path: "kyc/branches?search=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")",
+            method: "GET",
+            requiresAuth: true
+        )
+    }
+
     public func createSupportTicket(title: String, description: String) async throws {
         guard let userId = session.profile?.userId else {
             throw BorrowerError.profileNotFound
