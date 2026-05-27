@@ -8,6 +8,7 @@ import { sendEmployeeCredentials, sendBorrowerCredentials } from '../../services
 
 export class AdminService {
   async inviteEmployee(data: { name: string; email: string; role: string; branch?: string; ifscCode?: string }) {
+    console.log('[DEBUG] inviteEmployee payload received:', data);
     // 1. Check if user already exists
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {

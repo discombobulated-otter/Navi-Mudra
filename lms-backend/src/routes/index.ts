@@ -10,6 +10,8 @@ import {
   changePasswordSchema,
   refreshTokenSchema,
 } from '../modules/auth/auth.schema';
+import { asyncHandler } from '../utils/asyncHandler';
+import { ApiResponse } from '../utils/ApiResponse';
 
 const router = Router();
 
@@ -47,6 +49,17 @@ borrowerRouter.post(
   '/change-password',
   validate(changePasswordSchema),
   authController.resetPassword
+);
+
+import { prisma } from '../config/prisma';
+borrowerRouter.get(
+  '/branches',
+  asyncHandler(async (req, res) => {
+    const branches = await prisma.branch.findMany({
+      select: { name: true, ifscCode: true, city: true, state: true }
+    });
+    res.status(200).json(new ApiResponse(200, 'Branches retrieved successfully', branches));
+  })
 );
 
 // ==========================================

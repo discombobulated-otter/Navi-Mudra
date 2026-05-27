@@ -10,6 +10,14 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
+    public struct Branch: Codable, Hashable {
+        public let name: String
+        public let ifscCode: String
+        public let city: String?
+        public let state: String?
+    }
+    public var availableBranches: [Branch] = []
+    
     public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
@@ -19,6 +27,19 @@ public final class BorrowerViewModel {
     }
     
     // MARK: - Onboarding Flow
+    
+    public func fetchBranches() async {
+        do {
+            let fetchedBranches: [Branch] = try await NetworkService.shared.request(
+                path: "borrower/branches",
+                method: "GET",
+                requiresAuth: false
+            )
+            self.availableBranches = fetchedBranches
+        } catch {
+            print("Failed to fetch branches: \(error)")
+        }
+    }
     
     public func completeOnboarding() async throws {
         isLoading = true

@@ -12,11 +12,11 @@ export class AuthController {
   // ==========================================
 
   borrowerRegisterInitiate = asyncHandler(async (req: Request, res: Response) => {
-    const { 
+    const {
       email, password, name, firstName, lastName,
       middleName, dateOfBirth, gender, educationQualification, nationality, phone
     } = req.body;
-    
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const result = await authService.initiateBorrowerRegister({

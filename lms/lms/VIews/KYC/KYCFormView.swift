@@ -155,54 +155,21 @@ struct KYCFormView: View {
 
                     // ── Bank Branch Details
                     Section(header: Text("Bank Branch Details")) {
-                        TextField("IFSC / Branch Code", text: $ifscCode)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                        
-                        if let branchName = verifiedBranchName {
-                            HStack(spacing: 6) {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(AppTheme.Colors.success)
-                                Text(branchName)
-                                    .font(.caption)
-                                    .foregroundColor(AppTheme.Colors.success)
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        
-                        if !suggestedBranches.isEmpty {
-                            ForEach(suggestedBranches) { branch in
-                                Button(action: {
-                                    ifscCode = branch.ifscCode
-                                    verifiedBranchName = "\(branch.name)\(branch.city != nil ? ", " + branch.city! : "")"
-                                    suggestedBranches = []
-                                    suggestionTask?.cancel()
-                                }) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack {
-                                            Text(branch.name)
-                                                .font(.subheadline.bold())
-                                                .foregroundColor(AppTheme.Colors.textPrimary)
-                                            Spacer()
-                                            Text(branch.ifscCode)
-                                                .font(.caption.bold())
-                                                .foregroundColor(AppTheme.Colors.primary)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(AppTheme.Colors.primaryLight)
-                                                .cornerRadius(4)
-                                        }
-                                        if let city = branch.city, let state = branch.state {
-                                            Text("\(city), \(state)")
-                                                .font(.caption)
-                                                .foregroundColor(AppTheme.Colors.textSecondary)
-                                        }
-                                    }
-                                    .padding(.vertical, 6)
-                                    .contentShape(Rectangle())
+                        if viewModel.availableBranches.isEmpty {
+                            TextField("IFSC / Branch Code", text: $ifscCode)
+                                .textInputAutocapitalization(.characters)
+                                .autocorrectionDisabled()
+                        } else {
+                            Picker("Select Branch", selection: $ifscCode) {
+                                if ifscCode.isEmpty {
+                                    Text("Select a Branch").tag("")
                                 }
-                                .buttonStyle(.plain)
+                                ForEach(viewModel.availableBranches, id: \.ifscCode) { branch in
+                                    Text("\(branch.name) - \(branch.city ?? "")").tag(branch.ifscCode)
+                                }
                             }
+                            .pickerStyle(.menu)
+
                         }
                     }
 
@@ -454,7 +421,12 @@ struct KYCFormView: View {
                 isSelfieUploaded = true
             }
         }
-        .onAppear { prefillFromSession() }
+        .onAppear { 
+            prefillFromSession() 
+            Task {
+                await viewModel.fetchBranches()
+            }
+        }
         .toolbar {
             if showsSkipButton {
                 ToolbarItem(placement: .topBarTrailing) {
