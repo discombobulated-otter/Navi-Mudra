@@ -13,17 +13,41 @@ struct ManagerHomeScreen: View {
     
     @State private var showingNotifications = false
     @State private var showingProfile = false
+    @State private var apiViewModel = ManagerApplicationAPIViewModel()
 
-    // Mock data for Weekly Disbursals
-    private let weeklyDisbursals: [(day: String, loans: Int)] = [
-        ("Mon", 12),
-        ("Tue", 15),
-        ("Wed", 8),
-        ("Thu", 18),
-        ("Fri", 14),
-        ("Sat", 5),
-        ("Sun", 2)
-    ]
+    // Dynamically computed Weekly Disbursals based on live backend applications
+    private var weeklyDisbursals: [(day: String, loans: Int)] {
+        let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        var counts = [String: Int]()
+        for day in days { counts[day] = 0 }
+        
+        let cal = Calendar.current
+        for app in apiViewModel.escalatedApplications {
+            if app.status.lowercased() == "disbursed" || app.status.lowercased() == "approved", let date = app.createdAt {
+                let weekday = cal.component(.weekday, from: date)
+                let dayStr: String
+                switch weekday {
+                case 1: dayStr = "Sun"
+                case 2: dayStr = "Mon"
+                case 3: dayStr = "Tue"
+                case 4: dayStr = "Wed"
+                case 5: dayStr = "Thu"
+                case 6: dayStr = "Fri"
+                case 7: dayStr = "Sat"
+                default: dayStr = "Mon"
+                }
+                counts[dayStr, default: 0] += 1
+            }
+        }
+        return days.map { ($0, counts[$0] ?? 0) }
+    }
+    
+    var livePendingStatus: MetricStatus {
+        let count = apiViewModel.escalatedApplications.count
+        if count < 5 { return .stable }
+        if count < 15 { return .warning }
+        return .urgent
+    }
     
     var body: some View {
         NavigationStack {
@@ -53,8 +77,8 @@ struct ManagerHomeScreen: View {
                         ),
                         KPIMetric(
                             label: "Pending",
-                            value: "\(viewModel.pendingApprovalsCount)",
-                            status: viewModel.pendingStatus
+                            value: "\(apiViewModel.escalatedApplications.count)",
+                            status: livePendingStatus
                         ),
                         KPIMetric(
                             label: "Due Today",
@@ -164,6 +188,9 @@ struct ManagerHomeScreen: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 30)
             }
+            .task {
+                await apiViewModel.loadEscalatedApplications()
+            }
             .background(
                 // Light lavender background to match the design
                 Color(red: 0.95, green: 0.93, blue: 0.99)
@@ -198,30 +225,18 @@ struct ManagerHomeScreen: View {
             }
             .sheet(isPresented: $showingNotifications) {
                 NavigationStack {
-                    List {
-                        notificationRow(
-                            title: "Loan Approved",
-                            message: "Home Loan #APP-8422 has been successfully disbursed.",
-                            time: "10m ago",
-                            icon: "checkmark.circle.fill",
-                            color: .green
-                        )
-                        
-                        notificationRow(
-                            title: "New Application",
-                            message: "Officer Raj submitted a new Vehicle Loan for review.",
-                            time: "1h ago",
-                            icon: "doc.badge.plus",
-                            color: .blue
-                        )
-                        
-                        notificationRow(
-                            title: "Overdue Alert",
-                            message: "Amit Kumar missed their scheduled EMI payment.",
-                            time: "3h ago",
-                            icon: "exclamationmark.triangle.fill",
-                            color: .orange
-                        )
+                    VStack(spacing: 16) {
+                        Image(systemName: "bell.slash.fill")
+                            .font(.system(size: 40))
+                            .foregroundColor(.secondary)
+                            .padding(.top, 40)
+                        Text("No new notifications")
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("You are all caught up!")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        Spacer()
                     }
                     .navigationTitle("Notifications")
                     .navigationBarTitleDisplayMode(.inline)

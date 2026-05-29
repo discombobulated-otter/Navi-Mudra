@@ -179,31 +179,22 @@ public enum AuditDateFilter: String, CaseIterable {
 public final class AdminViewModel {
 
     // MARK: Bank-wide Stats
-    public var totalApplications: Int    = 1_284
-    public var totalBorrowers: Int       = 847
-    public var totalEmployees: Int       = 63
-    public var totalBranches: Int        = 12
-    public var totalDisbursedAmount: Double = 284_600_000
-    public var activeLoans: Int          = 612
-    public var npaRatio: Double          = 3.2
+    public var totalApplications: Int    = 0
+    public var totalBorrowers: Int       = 0
+    public var totalEmployees: Int       = 0
+    public var totalBranches: Int        = 0
+    public var totalDisbursedAmount: Double = 0.0
+    public var activeLoans: Int          = 0
+    public var npaRatio: Double          = 0.0
 
     // Application status breakdown
-    public var pendingCount: Int         = 142
-    public var approvedCount: Int        = 891
-    public var rejectedCount: Int        = 187
-    public var disbursedCount: Int       = 64
+    public var pendingCount: Int         = 0
+    public var approvedCount: Int        = 0
+    public var rejectedCount: Int        = 0
+    public var disbursedCount: Int       = 0
 
     // Loan type mini-distribution (dashboard chip row)
-    public let loanTypeCounts: [(name: String, count: Int, icon: String)] = [
-        ("Home",     312, "house.fill"),
-        ("Personal", 287, "person.fill"),
-        ("Business", 198, "briefcase.fill"),
-        ("Vehicle",  156, "car.fill"),
-        ("Education",143, "graduationcap.fill"),
-        ("Gold",      87, "star.fill"),
-        ("Quick",     62, "bolt.fill"),
-        ("Govt",      39, "building.columns.fill"),
-    ]
+    public var loanTypeCounts: [(name: String, count: Int, icon: String)] = []
 
     // MARK: - User Management
     public var users: [AdminUser] = []
@@ -243,16 +234,16 @@ public final class AdminViewModel {
 
     public init(adminName: String = "Raj Kumar") {
         self.adminName = adminName
-        seedLoanConfigs()
-        seedAuditLogs()
-        self.branches = [
-            AdminBranch(name: "Mumbai HQ", ifscCode: "MUM001", city: "Mumbai", state: "Maharashtra"),
-            AdminBranch(name: "Delhi Central", ifscCode: "DEL002", city: "Delhi", state: "Delhi"),
-            AdminBranch(name: "Bengaluru South", ifscCode: "BEN003", city: "Bengaluru", state: "Karnataka"),
-            AdminBranch(name: "Hyderabad", ifscCode: "HYD004", city: "Hyderabad", state: "Telangana"),
-            AdminBranch(name: "Chennai", ifscCode: "CHE005", city: "Chennai", state: "Tamil Nadu")
+        self.loanTypeCounts = [
+            ("Home",     0, "house.fill"),
+            ("Personal", 0, "person.fill"),
+            ("Business", 0, "briefcase.fill"),
+            ("Vehicle",  0, "car.fill"),
+            ("Education",0, "graduationcap.fill"),
+            ("Gold",      0, "star.fill"),
+            ("Quick",     0, "bolt.fill"),
+            ("Govt",      0, "building.columns.fill"),
         ]
-        self.totalBranches = self.branches.count
     }
 
     public var isLoadingUsers = false
@@ -336,6 +327,8 @@ public final class AdminViewModel {
                 }
                 
                 self.users = employeeUsers + borrowerUsers
+                self.totalBorrowers = borrowerUsers.count
+                self.totalEmployees = employeeUsers.count
             }
         } catch {
             print("Failed to load users: \(error)")
@@ -542,51 +535,5 @@ public final class AdminViewModel {
         AdminViewModel(adminName: "Raj Kumar")
     }
 
-    // MARK: - Seeding
 
-    // MARK: - Seeding
-
-    private func seedLoanConfigs() {
-        loanConfigs = [
-            AdminLoanConfig(id: UUID(), loanType: .personal,   name: "Personal Loan",    icon: "person.fill",           iconColor: AppTheme.Colors.primary,           interestRate: 11.5, processingFee: 2.0,  penaltyRate: 3.0, minAmount: 50_000,      maxAmount: 25_00_000,   minTenureMonths: 12, maxTenureMonths: 60,  minMonthlySalary: 20_000, minCreditScore: 600, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .home,        name: "Home Loan",        icon: "house.fill",            iconColor: AppTheme.Colors.success,           interestRate: 8.5,  processingFee: 0.5,  penaltyRate: 2.0, minAmount: 5_00_000,    maxAmount: 100_00_000,  minTenureMonths: 60, maxTenureMonths: 300, minMonthlySalary: 35_000, minCreditScore: 700, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .vehicle,     name: "Vehicle Loan",     icon: "car.fill",              iconColor: AppTheme.Colors.warning,           interestRate: 9.2,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 84,  minMonthlySalary: 25_000, minCreditScore: 650, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .business,    name: "Business Loan",    icon: "briefcase.fill",        iconColor: AppTheme.Colors.danger,            interestRate: 12.0, processingFee: 1.5,  penaltyRate: 4.0, minAmount: 2_00_000,    maxAmount: 200_00_000,  minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 50_000, minCreditScore: 675, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .education,   name: "Education Loan",   icon: "graduationcap.fill",    iconColor: Color(hex: "0EA5E9"),               interestRate: 7.5,  processingFee: 0.5,  penaltyRate: 1.5, minAmount: 1_00_000,    maxAmount: 30_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 0,      minCreditScore: 550, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .gold,        name: "Gold Loan",        icon: "star.fill",             iconColor: Color(hex: "D97706"),               interestRate: 10.0, processingFee: 0.5,  penaltyRate: 2.0, minAmount: 20_000,      maxAmount: 50_00_000,   minTenureMonths: 3,  maxTenureMonths: 36,  minMonthlySalary: 10_000, minCreditScore: 500, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .insurance,   name: "Insurance Loan",   icon: "shield.fill",           iconColor: Color(hex: "8B5CF6"),               interestRate: 9.0,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 50_000,      maxAmount: 10_00_000,   minTenureMonths: 6,  maxTenureMonths: 60,  minMonthlySalary: 15_000, minCreditScore: 580, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .taxation,    name: "Taxation Loan",    icon: "doc.text.fill",         iconColor: Color(hex: "059669"),               interestRate: 8.0,  processingFee: 1.0,  penaltyRate: 2.0, minAmount: 50_000,      maxAmount: 20_00_000,   minTenureMonths: 6,  maxTenureMonths: 48,  minMonthlySalary: 30_000, minCreditScore: 620, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .quick,       name: "Quick Loan",       icon: "bolt.fill",             iconColor: Color(hex: "F59E0B"),               interestRate: 14.5, processingFee: 3.0,  penaltyRate: 5.0, minAmount: 10_000,      maxAmount: 5_00_000,    minTenureMonths: 1,  maxTenureMonths: 12,  minMonthlySalary: 15_000, minCreditScore: 550, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .government,  name: "Government Loan",  icon: "building.columns.fill", iconColor: Color(hex: "0891B2"),               interestRate: 6.5,  processingFee: 0.25, penaltyRate: 1.0, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 20_000, minCreditScore: 650, isActive: true),
-        ]
-    }
-
-    private func seedAuditLogs() {
-        func past(_ h: Int) -> Date {
-            Calendar.current.date(byAdding: .hour, value: -h, to: Date()) ?? Date()
-        }
-        auditLogs = [
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0042",   timestamp: past(2),   details: "Home Loan ₹15L approved for Rahul Sharma"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Loan Officer",          entityType: .user,        entityRef: "Sanya Iyer",     timestamp: past(4),   details: "New officer assigned to Chennai branch"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Rejected application",        entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(5),   details: "Business Loan — high debt-to-income ratio"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Home Loan",      timestamp: past(8),   details: "Interest rate updated from 9.0% → 8.5%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved sanction letter",    entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(24),  details: "Personal Loan ₹4.2L sanctioned for Rohit Verma"),
-            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Verified KYC document",       entityType: .kyc,         entityRef: "Ananya Singh",   timestamp: past(26),  details: "Aadhar Card verified successfully"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Suspended user account",      entityType: .user,        entityRef: "Vikram Nair",    timestamp: past(28),  details: "Account suspended pending HR investigation"),
-            AdminAuditEntry(id: UUID(), actorName: "Meera Nair",   actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0029",   timestamp: past(48),  details: "Education Loan ₹12L application submitted"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Disbursed loan",              entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(72),  details: "₹4.2L transferred to Rohit Verma's account"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Education Loan", timestamp: past(96),  details: "Interest rate updated to 7.5%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved KYC",               entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(100), details: "KYC fully reviewed and approved"),
-            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Sent for re-verification",    entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(120), details: "PAN Card image blurry — sent for re-upload"),
-            AdminAuditEntry(id: UUID(), actorName: "Rahul Sharma", actorRole: .borrower, action: "Updated profile information", entityType: .user,        entityRef: "Rahul Sharma",   timestamp: past(130), details: "Phone number and permanent address updated"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Branch Manager",        entityType: .user,        entityRef: "Kavya Reddy",    timestamp: past(144), details: "New manager assigned to Hyderabad branch"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Reviewed risk assessment",    entityType: .application, entityRef: "LN-2025-0047",   timestamp: past(150), details: "Risk score 55 (medium) — forwarded to sanction"),
-            AdminAuditEntry(id: UUID(), actorName: "Cockroach",  actorRole: .officer,  action: "Created loan application",    entityType: .application, entityRef: "LN-2025-0051",   timestamp: past(168), details: "Home Loan ₹25L initiated for Priya Mehta"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Deactivated account",         entityType: .user,        entityRef: "Rohan Desai",    timestamp: past(170), details: "Officer account deactivated — resigned"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Quick Loan",     timestamp: past(192), details: "Processing fee updated from 2.5% to 3.0%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0060",   timestamp: past(200), details: "Gold Loan ₹3.5L approved for Meera Nair"),
-            AdminAuditEntry(id: UUID(), actorName: "Sanya Iyer",   actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(210), details: "All documents verified — forwarded to manager"),
-            AdminAuditEntry(id: UUID(), actorName: "Ananya Singh", actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(216), details: "Business Loan ₹8.5L application submitted"),
-        ]
-    }
 }
