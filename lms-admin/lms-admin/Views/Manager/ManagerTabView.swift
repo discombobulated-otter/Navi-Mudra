@@ -14,8 +14,6 @@ struct ManagerTabView: View {
                 .tabItem {
                     Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
-                .badge(viewModel.unreadNotificationCount)
-            
             // Tab 2: Applications (Pending Approvals)
             NavigationStack {
                 PendingApprovalsView(viewModel: viewModel, isPresentedAsTab: true)

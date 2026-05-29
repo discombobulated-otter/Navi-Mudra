@@ -57,7 +57,8 @@ public struct BankEmployee: Codable, Identifiable {
     }
     
     public var fullName: String {
-        "\(firstName) \(lastName)"
+        let trimmedLast = lastName.trimmingCharacters(in: .whitespaces)
+        return trimmedLast.isEmpty ? firstName : "\(firstName) \(trimmedLast)"
     }
 }
 

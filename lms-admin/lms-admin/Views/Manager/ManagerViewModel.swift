@@ -159,9 +159,63 @@ public class ManagerViewModel {
     // Track local edits to existing officers
     public var editedOfficers: [UUID: BankEmployee] = [:]
 
+    public var apiOfficers: [BankEmployee] = []
+    public var isFetchingOfficers = false
+    
+    public func fetchOfficersFromAPI() async {
+        isFetchingOfficers = true
+        defer { isFetchingOfficers = false }
+        
+        do {
+            struct ServerOfficer: Codable {
+                let id: String
+                let userId: String
+                let name: String
+                let email: String
+                let employeeCode: String?
+                let branch: String?
+                let ifscCode: String?
+                let phone: String?
+                let status: String
+                let createdAt: String
+            }
+            
+            let response: [ServerOfficer] = try await NetworkService.shared.request(
+                path: "manager/applications/officers"
+            )
+            
+            DispatchQueue.main.async {
+                self.apiOfficers = response.map { serverOff in
+                    let nameParts = serverOff.name.components(separatedBy: " ")
+                    let firstName = nameParts.first ?? serverOff.name
+                    let lastName = nameParts.dropFirst().joined(separator: " ")
+                    
+                    return BankEmployee(
+                        userId: UUID(uuidString: serverOff.userId) ?? UUID(),
+                        employeeCode: serverOff.employeeCode ?? "EMP-000",
+                        firstName: firstName,
+                        lastName: lastName,
+                        email: serverOff.email,
+                        phoneNumber: serverOff.phone ?? "N/A",
+                        branchName: serverOff.branch ?? "Branch",
+                        branchId: serverOff.ifscCode ?? "IFSC",
+                        region: "Region",
+                        role: .officer
+                    )
+                }
+            }
+            
+        } catch {
+            print("Failed to fetch officers: \(error)")
+        }
+    }
+
     // List of officers reporting to this manager
     public var officersUnderManager: [BankEmployee] {
-        let original = dataStore.employees.filter { $0.managerId == manager.id && $0.role == .officer }
+        if !apiOfficers.isEmpty {
+            return apiOfficers
+        }
+        let original = dataStore.employees.filter { $0.branchName == manager.branchName && $0.role == .officer }
         let allOfficers = original + newlyAddedOfficers
         // Apply local edits
         return allOfficers.map { editedOfficers[$0.id] ?? $0 }
@@ -315,7 +369,8 @@ public class ManagerViewModel {
                 riskLevel: riskLabel,
                 isEscalated: isEscalated,
                 isHighRisk: isHighRisk,
-                isRejected: officerReview?.status == .rejected
+                isRejected: officerReview?.status == .rejected,
+                status: app.status
             )
         }
     }
@@ -645,6 +700,7 @@ public struct PendingApprovalItem: Identifiable {
     public let isEscalated: Bool      // Officer explicitly escalated to manager
     public let isHighRisk: Bool       // Risk is High or Very High
     public let isRejected: Bool       // Officer explicitly rejected
+    public let status: String         // Backend application status
 }
 
 // MARK: - Loan Detail Item

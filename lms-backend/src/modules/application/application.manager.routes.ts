@@ -3,6 +3,9 @@ import { applicationManagerController } from './application.manager.controller';
 
 const router = Router();
 
+// GET /api/v1/manager/officers
+router.get('/officers', applicationManagerController.listOfficers);
+
 // GET /api/v1/manager/applications
 router.get('/', applicationManagerController.listEscalatedApplications);
 
