@@ -7,6 +7,8 @@ import SwiftUI
 struct LODocumentViewerScreen: View {
 
     @Binding var document: LOKYCDocument
+    var kycId: String? = nil
+    var viewModel: LOKYCViewModel? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var showRejectAlert   = false
@@ -71,9 +73,20 @@ struct LODocumentViewerScreen: View {
                     actionBtn(title: "Resubmit", color: AppTheme.Colors.warning)
                 }
                 Button {
-                    document.status  = .verified
-                    document.remarks = ""
-                    dismiss()
+                    Task {
+                        if let vm = viewModel, let kycId = kycId {
+                            let success = await vm.updateDocumentStatus(kycId: kycId, documentId: document.networkId ?? "", status: "verified", notes: nil)
+                            if success {
+                                document.status  = .verified
+                                document.remarks = ""
+                                dismiss()
+                            }
+                        } else {
+                            document.status  = .verified
+                            document.remarks = ""
+                            dismiss()
+                        }
+                    }
                 } label: {
                     actionBtn(title: "Verify", color: AppTheme.Colors.success)
                 }
@@ -99,9 +112,21 @@ struct LODocumentViewerScreen: View {
         .alert("Reject Document", isPresented: $showRejectAlert) {
             TextField("Enter reason...", text: $rejectReason)
             Button("Reject", role: .destructive) {
-                document.status  = .rejected
-                document.remarks = rejectReason.isEmpty ? "Document rejected" : rejectReason
-                dismiss()
+                Task {
+                    let notes = rejectReason.isEmpty ? "Document rejected" : rejectReason
+                    if let vm = viewModel, let kycId = kycId {
+                        let success = await vm.updateDocumentStatus(kycId: kycId, documentId: document.networkId ?? "", status: "rejected", notes: notes)
+                        if success {
+                            document.status  = .rejected
+                            document.remarks = notes
+                            dismiss()
+                        }
+                    } else {
+                        document.status  = .rejected
+                        document.remarks = notes
+                        dismiss()
+                    }
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -110,9 +135,21 @@ struct LODocumentViewerScreen: View {
         .alert("Request Resubmission", isPresented: $showResubmitAlert) {
             TextField("Enter reason...", text: $resubmitReason)
             Button("Request", role: .destructive) {
-                document.status  = .resubmit
-                document.remarks = resubmitReason.isEmpty ? "Resubmission requested" : resubmitReason
-                dismiss()
+                Task {
+                    let notes = resubmitReason.isEmpty ? "Resubmission requested" : resubmitReason
+                    if let vm = viewModel, let kycId = kycId {
+                        let success = await vm.updateDocumentStatus(kycId: kycId, documentId: document.networkId ?? "", status: "missing", notes: notes)
+                        if success {
+                            document.status  = .missing
+                            document.remarks = notes
+                            dismiss()
+                        }
+                    } else {
+                        document.status  = .resubmit
+                        document.remarks = notes
+                        dismiss()
+                    }
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -140,7 +177,7 @@ struct LODocumentViewerScreen: View {
 }
 
 #Preview {
-    LODocumentViewerScreen(document: .constant(
-        LOKYCDocument(name: "Aadhaar Card", type: "Identity", status: .verified, remarks: "")
-    ))
+    LODocumentViewerScreen(
+        document: .constant(LOKYCDocument(name: "Aadhaar Card", type: "Identity", status: .verified, remarks: ""))
+    )
 }

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 import {
   borrowerRegisterSchema,
   loginSchema,
@@ -119,6 +119,7 @@ import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
 import adminRouter from '../modules/admin/admin.routes';
+import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
 // Employee authenticated routes (e.g., change password)
@@ -137,5 +138,8 @@ router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
+
+// Protected officer routes
+router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
 
 export default router;

@@ -279,6 +279,11 @@ export class KycService {
         where: { id: kycProfileId },
         data: { officerAssignedId: officer.id },
       });
+      
+      await prisma.borrowerProfile.update({
+        where: { id: kyc.borrowerId },
+        data: { assignedLoanOfficerId: officer.id },
+      });
     }
   }
 
