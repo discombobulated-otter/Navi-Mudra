@@ -135,11 +135,18 @@ struct LoanView: View {
                 if sliderAmount < 10_000 { sliderAmount = 10_000 }
                 loanAmountText = String(format: "%.0f", sliderAmount)
             }
+            .task {
+                await viewModel.fetchProducts()
+            }
         }
     }
 
     private func loanProduct(from item: MockData.LoanTypeItem) -> LoanProduct {
-        LoanProduct(
+        if let existingProduct = viewModel.dataStore.products.first(where: { $0.loanType == item.type }) {
+            return existingProduct
+        }
+        
+        return LoanProduct(
             id: UUID(),
             name: item.name,
             loanType: item.type,

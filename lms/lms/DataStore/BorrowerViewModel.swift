@@ -56,7 +56,7 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
-    public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
+    public func uploadMediaToS3(fileData: Data, filename: String, mimeType: String = "image/jpeg") async throws -> URL {
         isLoading = true
         defer { isLoading = false }
         
@@ -71,7 +71,7 @@ public final class BorrowerViewModel {
             path: "upload/s3bucket",
             fileData: fileData,
             filename: filename,
-            mimeType: "image/jpeg",
+            mimeType: mimeType,
             requiresAuth: true
         )
         
@@ -259,6 +259,7 @@ public final class BorrowerViewModel {
     
     public func createLoanApplicationOnServer(
         productId: UUID,
+        loanType: LoanType,
         requestedAmount: Double,
         tenureMonths: Int
     ) async throws -> LoanApplication {
@@ -267,12 +268,14 @@ public final class BorrowerViewModel {
         
         struct CreateBody: Codable {
             let productId: String
+            let loanType: String
             let requestedAmount: Double
             let tenureMonths: Int
             let ifscCode: String?
         }
         let body = CreateBody(
             productId: productId.uuidString,
+            loanType: loanType.rawValue,
             requestedAmount: requestedAmount,
             tenureMonths: tenureMonths,
             ifscCode: session.profile?.ifscCode
@@ -287,14 +290,16 @@ public final class BorrowerViewModel {
         return app
     }
     
-    public func submitLoanApplicationOnServer(_ applicationId: UUID) async throws {
+    public func submitLoanApplicationOnServer(_ applicationId: UUID, requestedAmount: Double? = nil, tenureMonths: Int? = nil) async throws {
         isLoading = true
         defer { isLoading = false }
         
         struct UpdateBody: Codable {
             let status: String
+            let requestedAmount: Double?
+            let tenureMonths: Int?
         }
-        let body = UpdateBody(status: "submitted")
+        let body = UpdateBody(status: "submitted", requestedAmount: requestedAmount, tenureMonths: tenureMonths)
         let updated: LoanApplication = try await NetworkService.shared.request(
             path: "applications/\(applicationId.uuidString)",
             method: "PUT",
@@ -342,6 +347,32 @@ public final class BorrowerViewModel {
         }
     }
     
+    public func fetchProducts() async {
+        do {
+            let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(
+                path: "products",
+                method: "GET",
+                requiresAuth: true
+            )
+            dataStore.products = fetchedProducts
+        } catch {
+            print("Failed to fetch products: \(error)")
+        }
+    }
+    
+    public func fetchActiveLoans() async {
+        do {
+            let fetchedLoans: [ActiveLoan] = try await NetworkService.shared.request(
+                path: "loans",
+                method: "GET",
+                requiresAuth: true
+            )
+            session.activeLoans = fetchedLoans
+        } catch {
+            print("Failed to fetch active loans: \(error)")
+        }
+    }
+    
     // MARK: - EMI Management
     
     public func payEMI(loanId: UUID, emiNumber: Int, amount: Double) async throws {
@@ -358,33 +389,54 @@ public final class BorrowerViewModel {
         guard BorrowerFlowValidator.canPayEMI(emi) else {
             throw BorrowerError.emiCannotBePaid
         }
-        
-        loan.emiSchedule[emiIndex].status = .paid
-        loan.emiSchedule[emiIndex].paidDate = Date()
-        loan.emiSchedule[emiIndex].pendingAmount = 0
-        loan.totalRepaidAmount += amount
-        
-        if loan.totalEMIsPending == 0 {
-            loan.loanStatus = .closed
-            loan.actualClosureDate = Date()
+
+        // Call backend API to record EMI payment
+        struct PayEMIBody: Codable {
+            let loanId: String
+            let emiNumber: Int
+            let amount: Double
         }
+        let body = PayEMIBody(loanId: loanId.uuidString, emiNumber: emiNumber, amount: amount)
         
-        if let idx = dataStore.activeLoans.firstIndex(where: { $0.id == loanId }) {
-            dataStore.activeLoans[idx] = loan
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        
+        if !isDemo {
+            // The API returns the updated ActiveLoan
+            let _: ActiveLoan = try await NetworkService.shared.request(
+                path: "loans/pay-emi",
+                method: "POST",
+                body: body,
+                requiresAuth: true
+            )
+            
+            await fetchActiveLoans()
+        } else {
+            loan.emiSchedule[emiIndex].status = .paid
+            loan.emiSchedule[emiIndex].paidDate = Date()
+            loan.emiSchedule[emiIndex].pendingAmount = 0
+            loan.totalRepaidAmount += amount
+            
+            if loan.totalEMIsPending == 0 {
+                loan.loanStatus = .closed
+                loan.actualClosureDate = Date()
+            }
+            
+            if let idx = dataStore.activeLoans.firstIndex(where: { $0.id == loanId }) {
+                dataStore.activeLoans[idx] = loan
+            }
+            session.activeLoans[loanIndex] = loan
+            session.lastActivityAt = Date()
+            try await saveSession()
+            
+            dataStore.addNotification(
+                recipientId: session.profile?.userId ?? session.borrowerId,
+                type: .emiReminder,
+                title: "EMI Payment Successful",
+                message: "Your EMI #\(emiNumber) of ₹\(Int(amount)) has been paid successfully.",
+                metadata: ["loanId": loanId.uuidString, "emiNumber": String(emiNumber)]
+            )
+            session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
         }
-        session.activeLoans[loanIndex] = loan
-        session.lastActivityAt = Date()
-        try await saveSession()
-        
-        dataStore.addNotification(
-            recipientId: session.profile?.userId ?? session.borrowerId,
-            type: .emiReminder,
-            title: "EMI Payment Successful",
-            message: "Your EMI #\(emiNumber) of ₹\(Int(amount)) has been paid successfully.",
-            metadata: ["loanId": loanId.uuidString, "emiNumber": String(emiNumber)]
-        )
-        
-        session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
     }
     
     public func getEMISchedule(loanId: UUID) -> [EMIEntry]? {

@@ -125,6 +125,23 @@ export class ApplicationOfficerController {
         doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
       }
     }
+    
+    if (application.borrower?.kycProfile) {
+      const kyc = application.borrower.kycProfile;
+      if (kyc.userPhotoUrl) {
+        kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
+      }
+      if (kyc.digitalSignatureUrl) {
+        kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
+      }
+      if (kyc.documents) {
+        for (const doc of kyc.documents) {
+          if (doc.documentUrl) {
+            doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+          }
+        }
+      }
+    }
 
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Application details retrieved', application)
