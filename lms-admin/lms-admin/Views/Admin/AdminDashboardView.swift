@@ -41,6 +41,10 @@ struct AdminDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .background(AppTheme.Colors.background.ignoresSafeArea())
+            .task {
+                await viewModel.loadEmployees()
+                await viewModel.loadBranches()
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Profile navigation button
