@@ -157,7 +157,7 @@ struct LOApplicationsListScreen: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Applications")
         .toolbarTitleDisplayMode(.inlineLarge)
-//        .withTopBarActions()
+        .withTopBarActions(officer: viewModel.officer)
         .sheet(isPresented: $showFilterSheet) {
             LOFilterSheetView(
                 selectedStatuses: $selectedStatuses,

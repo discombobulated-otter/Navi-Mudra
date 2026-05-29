@@ -110,6 +110,21 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
     
+    public func refreshProfile() async {
+        do {
+            let dbProfile: BorrowerProfile = try await NetworkService.shared.request(path: "kyc/profile")
+            self.session.kycProfile = dbProfile.kycProfile
+            
+            // Also update datastore if needed
+            if let index = dataStore.borrowers.firstIndex(where: { $0.id == session.borrowerId }) {
+                dataStore.borrowers[index] = dbProfile
+            }
+            try await saveSession()
+        } catch {
+            print("Failed to refresh profile: \(error)")
+        }
+    }
+    
     public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL, filename: String? = nil) async throws {
         isLoading = true
         defer { isLoading = false }

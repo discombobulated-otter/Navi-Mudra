@@ -119,11 +119,13 @@ struct LOBorrower: Identifiable {
 // MARK: - KYC Document
 
 struct LOKYCDocument: Identifiable {
-    let id   = UUID()
+    var id   = UUID()
     let name: String
     let type: String
     var status: LODocumentStatus
     var remarks: String
+    var networkId: String? = nil
+    var url: String? = nil
 }
 
 // MARK: - Risk Profile

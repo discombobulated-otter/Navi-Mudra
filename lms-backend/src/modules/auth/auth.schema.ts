@@ -44,6 +44,12 @@ export const changePasswordSchema = z.object({
   }),
 });
 
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    newPassword: z.string().min(8, 'New password must be at least 8 characters long'),
+  }),
+});
+
 export const refreshTokenSchema = z.object({
   body: z.object({
     refreshToken: z.string().min(1, 'Refresh token is required'),

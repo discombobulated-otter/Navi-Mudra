@@ -178,6 +178,9 @@ struct HomeView: View {
             }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .task {
+                await viewModel.refreshProfile()
+            }
         }
     }
 

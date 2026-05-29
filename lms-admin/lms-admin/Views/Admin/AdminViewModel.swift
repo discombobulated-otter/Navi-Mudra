@@ -544,31 +544,7 @@ public final class AdminViewModel {
 
     // MARK: - Seeding
 
-    private func seedUsers() {
-        func past(_ d: Int) -> Date {
-            Calendar.current.date(byAdding: .day, value: -d, to: Date()) ?? Date()
-        }
-        users = [
-            // Managers
-            AdminUser(id: UUID(), name: "Arjun Mehta",   email: "arjun.mehta@bank.in",   role: .manager,  status: .active,      joinedDate: past(180), branch: "Mumbai HQ",       employeeCode: "MGR-001"),
-            AdminUser(id: UUID(), name: "Priya Singh",   email: "priya.singh@bank.in",    role: .manager,  status: .active,      joinedDate: past(240), branch: "Delhi Central",   employeeCode: "MGR-002"),
-            AdminUser(id: UUID(), name: "Vikram Nair",   email: "vikram.nair@bank.in",    role: .manager,  status: .suspended,   joinedDate: past(300), branch: "Bengaluru South", employeeCode: "MGR-003"),
-            AdminUser(id: UUID(), name: "Kavya Reddy",   email: "kavya.reddy@bank.in",    role: .manager,  status: .active,      joinedDate: past(90),  branch: "Hyderabad",       employeeCode: "MGR-004"),
-            // Officers
-            AdminUser(id: UUID(), name: "Neha Sharma",   email: "neha.sharma@bank.in",    role: .officer,  status: .active,      joinedDate: past(120), branch: "Mumbai HQ",       employeeCode: "LO-001"),
-            AdminUser(id: UUID(), name: "Amit Patel",    email: "amit.patel@bank.in",     role: .officer,  status: .active,      joinedDate: past(150), branch: "Delhi Central",   employeeCode: "LO-002"),
-            AdminUser(id: UUID(), name: "Riya Kapoor",   email: "riya.kapoor@bank.in",    role: .officer,  status: .active,      joinedDate: past(80),  branch: "Mumbai HQ",       employeeCode: "LO-003"),
-            AdminUser(id: UUID(), name: "Rohan Desai",   email: "rohan.desai@bank.in",    role: .officer,  status: .deactivated, joinedDate: past(400), branch: "Pune",            employeeCode: "LO-004"),
-            AdminUser(id: UUID(), name: "Sanya Iyer",    email: "sanya.iyer@bank.in",     role: .officer,  status: .active,      joinedDate: past(60),  branch: "Chennai",         employeeCode: "LO-005"),
-            // Borrowers
-            AdminUser(id: UUID(), name: "Rahul Sharma",  email: "rahul.sharma@email.com", role: .borrower, status: .active,      joinedDate: past(30),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Ananya Singh",  email: "ananya.singh@email.com", role: .borrower, status: .active,      joinedDate: past(45),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Rohit Verma",   email: "rohit.verma@email.com",  role: .borrower, status: .active,      joinedDate: past(20),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Priya Mehta",   email: "priya.mehta@email.com",  role: .borrower, status: .suspended,   joinedDate: past(60),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Karan Patel",   email: "karan.patel@email.com",  role: .borrower, status: .active,      joinedDate: past(10),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Meera Nair",    email: "meera.nair@email.com",   role: .borrower, status: .active,      joinedDate: past(25),  branch: "Self-Registered", employeeCode: nil),
-        ]
-    }
+    // MARK: - Seeding
 
     private func seedLoanConfigs() {
         loanConfigs = [
@@ -591,10 +567,8 @@ public final class AdminViewModel {
         }
         auditLogs = [
             AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0042",   timestamp: past(2),   details: "Home Loan ₹15L approved for Rahul Sharma"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Rahul Sharma",   timestamp: past(3),   details: "All 4 documents verified successfully"),
             AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Loan Officer",          entityType: .user,        entityRef: "Sanya Iyer",     timestamp: past(4),   details: "New officer assigned to Chennai branch"),
             AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Rejected application",        entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(5),   details: "Business Loan — high debt-to-income ratio"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Requested missing documents", entityType: .kyc,         entityRef: "LN-2025-0051",   timestamp: past(6),   details: "Salary slip and bank statement missing"),
             AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Home Loan",      timestamp: past(8),   details: "Interest rate updated from 9.0% → 8.5%"),
             AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved sanction letter",    entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(24),  details: "Personal Loan ₹4.2L sanctioned for Rohit Verma"),
             AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Verified KYC document",       entityType: .kyc,         entityRef: "Ananya Singh",   timestamp: past(26),  details: "Aadhar Card verified successfully"),
@@ -607,7 +581,7 @@ public final class AdminViewModel {
             AdminAuditEntry(id: UUID(), actorName: "Rahul Sharma", actorRole: .borrower, action: "Updated profile information", entityType: .user,        entityRef: "Rahul Sharma",   timestamp: past(130), details: "Phone number and permanent address updated"),
             AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Branch Manager",        entityType: .user,        entityRef: "Kavya Reddy",    timestamp: past(144), details: "New manager assigned to Hyderabad branch"),
             AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Reviewed risk assessment",    entityType: .application, entityRef: "LN-2025-0047",   timestamp: past(150), details: "Risk score 55 (medium) — forwarded to sanction"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Created loan application",    entityType: .application, entityRef: "LN-2025-0051",   timestamp: past(168), details: "Home Loan ₹25L initiated for Priya Mehta"),
+            AdminAuditEntry(id: UUID(), actorName: "Cockroach",  actorRole: .officer,  action: "Created loan application",    entityType: .application, entityRef: "LN-2025-0051",   timestamp: past(168), details: "Home Loan ₹25L initiated for Priya Mehta"),
             AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Deactivated account",         entityType: .user,        entityRef: "Rohan Desai",    timestamp: past(170), details: "Officer account deactivated — resigned"),
             AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Quick Loan",     timestamp: past(192), details: "Processing fee updated from 2.5% to 3.0%"),
             AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0060",   timestamp: past(200), details: "Gold Loan ₹3.5L approved for Meera Nair"),

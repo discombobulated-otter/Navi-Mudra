@@ -46,6 +46,7 @@ struct LoanOfficerDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .withTopBarActions(officer: officer)
             .withTopBarActions()
             
 //            .toolbar {
