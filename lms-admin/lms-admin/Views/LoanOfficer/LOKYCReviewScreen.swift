@@ -90,6 +90,7 @@ struct LOKYCReviewScreen: View {
                     .padding(.vertical, 16)
                     .background(allReviewed ? (hasRejected ? AppTheme.Colors.warning : AppTheme.Colors.success) : AppTheme.Colors.primary)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .cornerRadius(50)
                 }
                 .padding()
             }
@@ -137,6 +138,7 @@ struct LOKYCReviewScreen: View {
         }
     }
 
+    @ViewBuilder
     func documentRow(_ doc: LOKYCDocument) -> some View {
         HStack(spacing: 14) {
             ZStack {
