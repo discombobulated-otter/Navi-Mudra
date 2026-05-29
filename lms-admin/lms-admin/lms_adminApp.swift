@@ -90,8 +90,7 @@ struct lms_adminApp: App {
             
             let nameParts  = profileData.name.components(separatedBy: " ")
             let firstName  = nameParts.first ?? profileData.name
-            let lastName   = nameParts.dropFirst().joined(separator: " ")
-            let finalLast  = lastName.isEmpty ? "Employee" : lastName
+            let finalLast  = nameParts.dropFirst().joined(separator: " ")
             
             let employeeRole: EmployeeRole
             switch profileData.role.lowercased() {

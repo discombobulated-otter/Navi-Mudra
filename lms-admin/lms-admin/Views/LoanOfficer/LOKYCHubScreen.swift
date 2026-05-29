@@ -131,7 +131,7 @@ struct LOKYCHubScreen: View {
     NavigationStack { LOKYCHubScreen(officer: BankEmployee(
         userId: UUID(),
         employeeCode: "LO-001",
-        firstName: "Cockroach", lastName: "Employee",
+        firstName: "Cockroach", lastName: "",
         email: "secre3110@gmail.com",
         phoneNumber: "+91 98765 43210",
         branchName: "Mumbai HQ",
