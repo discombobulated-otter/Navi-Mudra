@@ -124,6 +124,7 @@ import applicationRouter from '../modules/application/application.routes';
 import loanRouter from '../modules/loan/loan.routes';
 import officerApplicationRouter from '../modules/application/application.officer.routes';
 import managerApplicationRouter from '../modules/application/application.manager.routes';
+import productRouter from '../modules/product/product.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
 // Employee authenticated routes (e.g., change password)
@@ -142,6 +143,7 @@ router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
+router.use('/products', productRouter);
 
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);
