@@ -86,8 +86,7 @@ struct LOKYCReviewScreen: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(allVerified ? AppTheme.Colors.success : AppTheme.Colors.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
-                    .cornerRadius(50)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button))
                 }
                 .padding()
             }

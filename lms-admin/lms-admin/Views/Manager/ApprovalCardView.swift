@@ -145,7 +145,7 @@ struct ApprovalCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(
-                        RoundedRectangle(cornerRadius: 25)
+                        RoundedRectangle(cornerRadius: 50)
                             .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
                     )
             }
@@ -165,7 +165,7 @@ struct ApprovalCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(
-                        RoundedRectangle(cornerRadius: 25)
+                        RoundedRectangle(cornerRadius: 50)
                             .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
                     )
             }

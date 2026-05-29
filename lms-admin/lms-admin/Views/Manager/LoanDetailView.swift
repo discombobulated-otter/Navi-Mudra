@@ -258,7 +258,7 @@ struct LoanDetailView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(
-                            RoundedRectangle(cornerRadius: 25)
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.button)
                                 .stroke(Color.red, lineWidth: 1.5)
                         )
                 }
@@ -275,7 +275,7 @@ struct LoanDetailView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(Color(red: 0.48, green: 0.18, blue: 0.95))
-                        .cornerRadius(25)
+                        .cornerRadius(AppTheme.Radius.button)
                         .shadow(color: Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.3), radius: 8, x: 0, y: 4)
                 }
             }
@@ -311,7 +311,7 @@ struct LoanDetailView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(Color(uiColor: .systemGray5))
-                        .cornerRadius(25)
+                        .cornerRadius(AppTheme.Radius.button)
                         
                         Button("Send Back") {
                             showingSendBackAlert = false
@@ -323,7 +323,7 @@ struct LoanDetailView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(Color(red: 0.48, green: 0.18, blue: 0.95))
-                        .cornerRadius(25)
+                        .cornerRadius(AppTheme.Radius.button)
                     }
                 }
                 .padding(24)
@@ -335,7 +335,7 @@ struct LoanDetailView: View {
         }
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 30)
+            RoundedRectangle(cornerRadius: 50)
                 .fill(Color(uiColor: .systemBackground))
                 .shadow(color: .black.opacity(0.1), radius: 20, y: -5)
         )

@@ -179,31 +179,22 @@ public enum AuditDateFilter: String, CaseIterable {
 public final class AdminViewModel {
 
     // MARK: Bank-wide Stats
-    public var totalApplications: Int    = 1_284
-    public var totalBorrowers: Int       = 847
-    public var totalEmployees: Int       = 63
-    public var totalBranches: Int        = 12
-    public var totalDisbursedAmount: Double = 284_600_000
-    public var activeLoans: Int          = 612
-    public var npaRatio: Double          = 3.2
+    public var totalApplications: Int    = 0
+    public var totalBorrowers: Int       = 0
+    public var totalEmployees: Int       = 0
+    public var totalBranches: Int        = 0
+    public var totalDisbursedAmount: Double = 0
+    public var activeLoans: Int          = 0
+    public var npaRatio: Double          = 0
 
     // Application status breakdown
-    public var pendingCount: Int         = 142
-    public var approvedCount: Int        = 891
-    public var rejectedCount: Int        = 187
-    public var disbursedCount: Int       = 64
+    public var pendingCount: Int         = 0
+    public var approvedCount: Int        = 0
+    public var rejectedCount: Int        = 0
+    public var disbursedCount: Int       = 0
 
     // Loan type mini-distribution (dashboard chip row)
-    public let loanTypeCounts: [(name: String, count: Int, icon: String)] = [
-        ("Home",     312, "house.fill"),
-        ("Personal", 287, "person.fill"),
-        ("Business", 198, "briefcase.fill"),
-        ("Vehicle",  156, "car.fill"),
-        ("Education",143, "graduationcap.fill"),
-        ("Gold",      87, "star.fill"),
-        ("Quick",     62, "bolt.fill"),
-        ("Govt",      39, "building.columns.fill"),
-    ]
+    public var loanTypeCounts: [(name: String, count: Int, icon: String)] = []
 
     // MARK: - User Management
     public var users: [AdminUser] = []
@@ -241,18 +232,44 @@ public final class AdminViewModel {
 
     // MARK: - Init
 
-    public init(adminName: String = "Raj Kumar") {
+    public init(adminName: String = "Raj Kumar", seedMockData: Bool = false) {
         self.adminName = adminName
-        seedLoanConfigs()
-        seedAuditLogs()
-        self.branches = [
-            AdminBranch(name: "Mumbai HQ", ifscCode: "MUM001", city: "Mumbai", state: "Maharashtra"),
-            AdminBranch(name: "Delhi Central", ifscCode: "DEL002", city: "Delhi", state: "Delhi"),
-            AdminBranch(name: "Bengaluru South", ifscCode: "BEN003", city: "Bengaluru", state: "Karnataka"),
-            AdminBranch(name: "Hyderabad", ifscCode: "HYD004", city: "Hyderabad", state: "Telangana"),
-            AdminBranch(name: "Chennai", ifscCode: "CHE005", city: "Chennai", state: "Tamil Nadu")
-        ]
-        self.totalBranches = self.branches.count
+        
+        if seedMockData {
+            self.totalApplications = 1_284
+            self.totalBorrowers    = 847
+            self.totalEmployees    = 63
+            self.totalDisbursedAmount = 284_600_000
+            self.activeLoans       = 612
+            self.npaRatio          = 3.2
+
+            self.pendingCount      = 142
+            self.approvedCount     = 891
+            self.rejectedCount     = 187
+            self.disbursedCount    = 64
+            
+            self.loanTypeCounts = [
+                ("Home",     312, "house.fill"),
+                ("Personal", 287, "person.fill"),
+                ("Business", 198, "briefcase.fill"),
+                ("Vehicle",  156, "car.fill"),
+                ("Education",143, "graduationcap.fill"),
+                ("Gold",      87, "star.fill"),
+                ("Quick",     62, "bolt.fill"),
+                ("Govt",      39, "building.columns.fill"),
+            ]
+            
+            seedLoanConfigs()
+            seedAuditLogs()
+            self.branches = [
+                AdminBranch(name: "Mumbai HQ", ifscCode: "MUM001", city: "Mumbai", state: "Maharashtra"),
+                AdminBranch(name: "Delhi Central", ifscCode: "DEL002", city: "Delhi", state: "Delhi"),
+                AdminBranch(name: "Bengaluru South", ifscCode: "BEN003", city: "Bengaluru", state: "Karnataka"),
+                AdminBranch(name: "Hyderabad", ifscCode: "HYD004", city: "Hyderabad", state: "Telangana"),
+                AdminBranch(name: "Chennai", ifscCode: "CHE005", city: "Chennai", state: "Tamil Nadu")
+            ]
+            self.totalBranches = self.branches.count
+        }
     }
 
     public var isLoadingUsers = false
@@ -539,7 +556,7 @@ public final class AdminViewModel {
     // MARK: - Preview Helper
 
     public static func preview() -> AdminViewModel {
-        AdminViewModel(adminName: "Raj Kumar")
+        AdminViewModel(adminName: "Raj Kumar", seedMockData: true)
     }
 
     // MARK: - Seeding

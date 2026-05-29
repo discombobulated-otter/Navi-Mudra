@@ -46,7 +46,7 @@ struct LoanOfficerDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .withTopBarActions()
+            .withTopBarActions(officer: officer)
             
 //            .toolbar {
 //                ToolbarItemGroup(placement: .topBarTrailing) {
@@ -237,12 +237,12 @@ extension LoanOfficerDashboardView {
                             Text("Monthly Disbursement Target")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundColor(AppTheme.Colors.textSecondary)
-                            Text("₹8.4 Cr / ₹10.0 Cr Reached")
+                            Text(String(format: "₹%.1f Cr / ₹%.1f Cr Reached", viewModel.monthlyDisbursementReached, viewModel.monthlyDisbursementTarget))
                                 .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(AppTheme.Colors.textPrimary)
                         }
                         Spacer()
-                        Text("84%")
+                        Text("\(Int(viewModel.disbursementTargetProgress * 100))%")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(AppTheme.Colors.primary)
                     }
@@ -256,7 +256,7 @@ extension LoanOfficerDashboardView {
                                     colors: [AppTheme.Colors.primary, Color.indigoTwilight],
                                     startPoint: .leading, endPoint: .trailing
                                 ))
-                                .frame(width: geo.size.width * 0.84, height: 10)
+                                .frame(width: geo.size.width * CGFloat(viewModel.disbursementTargetProgress), height: 10)
                         }
                     }
                     .frame(height: 10)
@@ -267,11 +267,11 @@ extension LoanOfficerDashboardView {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
                     statCard(icon: "checkmark.shield.fill", iconBg: AppTheme.Colors.successLight,
                              iconColor: AppTheme.Colors.success,
-                             value: "92.5%", label: "KYC Approval Rate")
+                             value: String(format: "%.1f%%", viewModel.kycApprovalRate), label: "KYC Approval Rate")
 
                     statCard(icon: "hourglass.badge.plus", iconBg: .orange.opacity(0.12),
                              iconColor: .orange,
-                             value: "2.4 Days", label: "Avg. Underwrite Time")
+                             value: String(format: "%.1f Days", viewModel.avgUnderwriteTime), label: "Avg. Underwrite Time")
                 }
 
                 // Repayment health card
@@ -283,7 +283,7 @@ extension LoanOfficerDashboardView {
                     HStack(spacing: 20) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
-                                Text("98.2%")
+                                Text(String(format: "%.1f%%", viewModel.collectionEfficiency))
                                     .font(.system(size: 26, weight: .bold))
                                     .foregroundColor(AppTheme.Colors.success)
                                 Image(systemName: "arrow.up.forward.circle.fill")
@@ -301,10 +301,10 @@ extension LoanOfficerDashboardView {
                             .frame(width: 1, height: 50)
 
                         VStack(alignment: .leading, spacing: 8) {
-                            miniProgressRow(label: "Overdue Recovery", value: "86.4%",
-                                            fraction: 0.864, color: AppTheme.Colors.primary)
-                            miniProgressRow(label: "NPL Ratio", value: "1.1%",
-                                            fraction: 0.11, color: AppTheme.Colors.danger)
+                            miniProgressRow(label: "Overdue Recovery", value: String(format: "%.1f%%", viewModel.overdueRecovery),
+                                            fraction: viewModel.overdueRecovery / 100.0, color: AppTheme.Colors.primary)
+                            miniProgressRow(label: "NPL Ratio", value: String(format: "%.1f%%", viewModel.nplRatio),
+                                            fraction: viewModel.nplRatio / 100.0, color: AppTheme.Colors.danger)
                         }
                         .frame(maxWidth: .infinity)
                     }
@@ -373,32 +373,23 @@ extension LoanOfficerDashboardView {
             SectionLabel(text: "Recent Activity")
 
             VStack(spacing: 22) {
-                ActivityRow(title: "KYC Approved",
-                            subtitle: "Rahul Sharma — 2 mins ago",
-                            icon: "checkmark.circle.fill",
-                            color: AppTheme.Colors.success)
-                ActivityRow(title: "Risk Review Completed",
-                            subtitle: "Ananya Singh — 10 mins ago",
-                            icon: "chart.bar.fill",
-                            color: AppTheme.Colors.warning)
-                ActivityRow(title: "Documents Uploaded",
-                            subtitle: "Rohit Verma — 1 hour ago",
-                            icon: "doc.fill",
-                            color: AppTheme.Colors.primary)
-                ActivityRow(title: "EMI Payment Received",
-                            subtitle: "Meera Nair — 3 hours ago",
-                            icon: "indianrupeesign.circle.fill",
-                            color: AppTheme.Colors.success)
-                ActivityRow(title: "Application Submitted",
-                            subtitle: "Karan Patel — Yesterday",
-                            icon: "plus.circle.fill",
-                            color: AppTheme.Colors.primary)
+                if viewModel.recentActivities.isEmpty {
+                    Text("No recent activity.")
+                        .font(.system(size: 14))
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .padding(.vertical, 20)
+                } else {
+                    ForEach(viewModel.recentActivities) { activity in
+                        ActivityRow(title: activity.title,
+                                    subtitle: activity.subtitle,
+                                    icon: activity.icon,
+                                    color: activity.color)
+                    }
+                }
             }
             .padding()
             .background(AppTheme.Colors.surface)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
-            
-            
         }
     }
 }

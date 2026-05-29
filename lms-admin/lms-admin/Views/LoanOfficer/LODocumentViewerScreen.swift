@@ -63,14 +63,12 @@ struct LODocumentViewerScreen: View {
                     showRejectAlert = true
                 } label: {
                     actionBtn(title: "Reject", color: AppTheme.Colors.primary)
-                        .cornerRadius(50)
                 }
                 Button {
                     resubmitReason = ""
                     showResubmitAlert = true
                 } label: {
                     actionBtn(title: "Resubmit", color: AppTheme.Colors.primary)
-                        .cornerRadius(50)
                 }
                 Button {
                     document.status  = .verified
@@ -78,7 +76,6 @@ struct LODocumentViewerScreen: View {
                     dismiss()
                 } label: {
                     actionBtn(title: "Verify", color: AppTheme.Colors.primary)
-                        .cornerRadius(50)
                 }
             }
             .padding(.horizontal)
@@ -143,7 +140,7 @@ struct LODocumentViewerScreen: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(color)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button))
     }
 }
 

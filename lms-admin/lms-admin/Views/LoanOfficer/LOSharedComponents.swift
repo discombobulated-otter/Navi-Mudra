@@ -454,7 +454,7 @@ struct LOPrimaryActionButton: View {
         .frame(maxWidth: .infinity)
         .padding()
         .background(color)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button))
     }
 }
 
@@ -542,8 +542,10 @@ struct LONavigationTopBarActions: View {
 
 struct LOTopBarActionsModifier: ViewModifier {
     let enabled: Bool
+    let officer: BankEmployee?
     @State private var showNotifications = false
     @State private var showProfile = false
+    @State private var hasUnreadNotifications = true
 
     func body(content: Content) -> some View {
         content
@@ -551,35 +553,42 @@ struct LOTopBarActionsModifier: ViewModifier {
                 if enabled {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         LONavigationTopBarActions(
-                            unreadCount: 3,
+                            unreadCount: hasUnreadNotifications ? 1 : 0,
                             onBell: { showNotifications = true },
                             onProfile: { showProfile = true }
                         )
                     }
                 }
             }
-            .sheet(isPresented: $showNotifications) {
+            .sheet(isPresented: $showNotifications, onDismiss: {
+                // Mark notifications as read when the sheet is dismissed
+                hasUnreadNotifications = false
+            }) {
                 LONotificationsScreen()
                     .presentationDragIndicator(.visible)
             }
             .navigationDestination(isPresented: $showProfile) {
-                LOOfficerProfileScreen(officer: BankEmployee(
-                    userId: UUID(),
-                    employeeCode: "LO-001",
-                    firstName: "Neha", lastName: "Sharma",
-                    email: "neha.sharma@bank.com",
-                    phoneNumber: "+91 98765 43210",
-                    branchName: "Mumbai HQ",
-                    branchId: "BR001",
-                    region: "West",
-                    role: .officer
-                ))
+                if let officer = officer {
+                    LOOfficerProfileScreen(officer: officer)
+                } else {
+                    LOOfficerProfileScreen(officer: BankEmployee(
+                        userId: UUID(),
+                        employeeCode: "LO-001",
+                        firstName: "Neha", lastName: "Sharma",
+                        email: "neha.sharma@bank.com",
+                        phoneNumber: "+91 98765 43210",
+                        branchName: "Mumbai HQ",
+                        branchId: "BR001",
+                        region: "West",
+                        role: .officer
+                    ))
+                }
             }
     }
 }
 
 extension View {
-    func withTopBarActions(enabled: Bool = true) -> some View {
-        modifier(LOTopBarActionsModifier(enabled: enabled))
+    func withTopBarActions(enabled: Bool = true, officer: BankEmployee? = nil) -> some View {
+        modifier(LOTopBarActionsModifier(enabled: enabled, officer: officer))
     }
 }

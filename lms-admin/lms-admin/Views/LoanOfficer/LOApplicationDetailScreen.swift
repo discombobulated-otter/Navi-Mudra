@@ -297,7 +297,6 @@ extension LOApplicationDetailScreen {
                 LORemarksApprovalScreen(viewModel: viewModel, application: application)
             } label: {
                 LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
-                    .cornerRadius(50)
             }
 
             if application.stage == .approved {

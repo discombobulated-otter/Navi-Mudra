@@ -7,37 +7,35 @@ struct LOKYCHubScreen: View {
     @State private var selectedTab = 0
 
     var pendingApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
+        [LOLoanApplication]().filter { app in
             app.documents.contains { $0.status == .pending || $0.status == .missing }
         }
     }
 
     var approvedApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
+        [LOLoanApplication]().filter { app in
             app.documents.allSatisfy { $0.status == .verified }
         }
     }
 
     var rejectedApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
+        [LOLoanApplication]().filter { app in
             app.documents.contains { $0.status == .rejected }
         }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("KYC", selection: $selectedTab) {
-                Text("Applications").tag(0)
-                Text("Approved").tag(1)
-                Text("Rejected").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 16)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 8) {
+                Picker("KYC", selection: $selectedTab) {
+                    Text("Applications").tag(0)
+                    Text("Approved").tag(1)
+                    Text("Rejected").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 8)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
-                    switch selectedTab {
+                switch selectedTab {
                     case 0:
                         kycList(pendingApplications,
                                 emptyIcon: "doc.text.viewfinder",
@@ -60,10 +58,9 @@ struct LOKYCHubScreen: View {
                 .padding(.horizontal)
                 .padding(.bottom, 20)
             }
-        }
-        .background(AppTheme.Colors.background)
-        .navigationTitle("KYC")
-        .toolbarTitleDisplayMode(.inlineLarge)
+            .background(AppTheme.Colors.background)
+            .navigationTitle("KYC")
+            .toolbarTitleDisplayMode(.inlineLarge)
 //        .withTopBarActions()
     }
 

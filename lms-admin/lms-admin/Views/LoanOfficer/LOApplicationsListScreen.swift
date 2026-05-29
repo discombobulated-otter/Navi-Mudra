@@ -576,7 +576,7 @@ struct LOFilterSheetView: View {
 
             .toolbar {
 
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .topBarLeading) {
 
                     Button(action: {
                         dismiss()
