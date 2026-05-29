@@ -6,6 +6,7 @@ import SwiftUI
 
 struct LOApplicationsListScreen: View {
     var viewModel: LoanOfficerViewModel
+    @State var apiViewModel = LOApplicationAPIViewModel()
 
     @State private var searchText       = ""
     @State private var showFilterSheet  = false
@@ -22,7 +23,7 @@ struct LOApplicationsListScreen: View {
     }
 
     var filteredApplications: [LOLoanApplication] {
-        var results = viewModel.applications
+        var results = apiViewModel.applications.isEmpty ? viewModel.applications : apiViewModel.applications.map { $0.toDisplayModel() }
 
         if selectedSegment == 1 {
             results = results.filter { $0.stage == .approved }
@@ -143,7 +144,12 @@ struct LOApplicationsListScreen: View {
                     VStack(spacing: 14) {
                         ForEach(filteredApplications) { application in
                             NavigationLink {
-                                LOApplicationDetailScreen(viewModel: viewModel, application: application)
+                                LOApplicationDetailScreen(
+                                    viewModel: viewModel,
+                                    application: application,
+                                    apiViewModel: apiViewModel,
+                                    serverApplicationId: apiViewModel.applications.first(where: { $0.id.prefix(8).uppercased() == application.id })?.id
+                                )
                             } label: {
                                 LOApplicationCard(application: application)
                             }
@@ -163,6 +169,9 @@ struct LOApplicationsListScreen: View {
                 selectedLoanTypes: $selectedLoanTypes,
                 sortOrder: $sortOrder
             )
+        }
+        .task {
+            await apiViewModel.loadApplications()
         }
     }
 }

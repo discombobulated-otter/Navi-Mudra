@@ -1,23 +1,29 @@
 import SwiftUI
 
 // MARK: - LO Remarks & Approval Screen
-// Ported from the loan officer team's RemarksApprovalScreen.swift.
-// Officer submits a recommendation (approval or rejection) with remarks.
+// Officer can escalate to manager or send back to borrower, with remarks.
 
 struct LORemarksApprovalScreen: View {
 
     var viewModel: LoanOfficerViewModel
     let application: LOLoanApplication
-    @State private var recommendation: RecommendationType = .approval
+    
+    /// Real API view model for network calls
+    var apiViewModel: LOApplicationAPIViewModel? = nil
+    /// The real server application ID (UUID) — needed for API calls
+    var serverApplicationId: String? = nil
+    
+    @State private var recommendation: RecommendationType = .escalate
     @State private var remarks                = ""
     @State private var recommendedRate        = ""
     @State private var showSubmitConfirmation = false
     @State private var showSuccessAlert       = false
+    @State private var isSubmitting           = false
     @Environment(\.dismiss) var dismiss
 
     enum RecommendationType: String, CaseIterable {
-        case approval  = "Recommend Approval"
-        case rejection = "Flag for Rejection"
+        case escalate  = "Escalate to Manager"
+        case sendBack  = "Send Back to Borrower"
     }
 
     var isFormValid: Bool  { !remarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -70,9 +76,9 @@ struct LORemarksApprovalScreen: View {
                 }
                 .cardStyle()
 
-                // Recommendation
+                // Decision
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Recommendation").font(.headline)
+                    Text("Decision").font(.headline)
                     Picker("Decision", selection: $recommendation) {
                         ForEach(RecommendationType.allCases, id: \.self) { type in
                             Text(type.rawValue).tag(type)
@@ -106,15 +112,30 @@ struct LORemarksApprovalScreen: View {
                 .cardStyle()
 
                 // Submit
-                Button { showSubmitConfirmation = true } label: {
-                    LOPrimaryActionButton(
-                        "Submit Recommendation",
-                        icon: recommendation == .approval ? "hand.thumbsup.fill" : "hand.thumbsdown.fill",
-                        color: recommendation == .approval ? .green : .red
-                    )
+                Button {
+                    showSubmitConfirmation = true
+                } label: {
+                    if isSubmitting {
+                        HStack {
+                            ProgressView()
+                                .tint(.white)
+                            Text("Submitting...")
+                                .foregroundColor(.white)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.gray)
+                        .clipShape(RoundedRectangle(cornerRadius: 50))
+                    } else {
+                        LOPrimaryActionButton(
+                            recommendation == .escalate ? "Escalate to Manager" : "Send Back to Borrower",
+                            icon: recommendation == .escalate ? "arrow.up.forward.circle.fill" : "arrow.uturn.backward.circle.fill",
+                            color: recommendation == .escalate ? AppTheme.Colors.primary : .orange
+                        )
+                    }
                 }
-                .disabled(!isFormValid)
-                .opacity(isFormValid ? 1 : 0.5)
+                .disabled(!isFormValid || isSubmitting)
+                .opacity(isFormValid && !isSubmitting ? 1 : 0.5)
             }
             .padding()
         }
@@ -125,24 +146,56 @@ struct LORemarksApprovalScreen: View {
             recommendedRate  = application.recommendedRate ?? ""
         }
         .alert("Confirm Submission", isPresented: $showSubmitConfirmation) {
-            Button("Submit") { 
-                viewModel.submitOfficerReview(
-                    applicationIdCode: application.id, 
-                    isApproved: recommendation == .approval, 
-                    remarks: remarks, 
-                    recommendedRate: Double(recommendedRate) ?? 9.5
-                )
-                showSuccessAlert = true 
+            Button("Submit") {
+                Task {
+                    await submitDecision()
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You are about to \(recommendation.rawValue.lowercased()) for \(application.borrower.name). This will be forwarded to the manager for final review.")
+            if recommendation == .escalate {
+                Text("You are about to escalate \(application.borrower.name)'s application to the manager for final approval.")
+            } else {
+                Text("You are about to send back \(application.borrower.name)'s application to the borrower for corrections.")
+            }
         }
         .alert("Submitted Successfully", isPresented: $showSuccessAlert) {
             Button("OK") { dismiss() }
         } message: {
-            Text("Your recommendation has been forwarded to the manager for final decision.")
+            if recommendation == .escalate {
+                Text("The application has been escalated to the manager for final review.")
+            } else {
+                Text("The application has been sent back to the borrower.")
+            }
         }
+    }
+    
+    private func submitDecision() async {
+        isSubmitting = true
+        
+        if let api = apiViewModel, let serverId = serverApplicationId {
+            // Use real API
+            let success: Bool
+            if recommendation == .escalate {
+                success = await api.escalateToManager(applicationId: serverId, remarks: remarks)
+            } else {
+                success = await api.sendBackToBorrower(applicationId: serverId, remarks: remarks)
+            }
+            if success {
+                showSuccessAlert = true
+            }
+        } else {
+            // Fallback to local datastore
+            viewModel.submitOfficerReview(
+                applicationIdCode: application.id,
+                isApproved: recommendation == .escalate,
+                remarks: remarks,
+                recommendedRate: Double(recommendedRate) ?? 9.5
+            )
+            showSuccessAlert = true
+        }
+        
+        isSubmitting = false
     }
 
     func checklistRow(title: String, complete: Bool) -> some View {

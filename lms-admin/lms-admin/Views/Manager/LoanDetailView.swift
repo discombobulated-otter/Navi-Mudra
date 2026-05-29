@@ -9,14 +9,24 @@ struct LoanDetailView: View {
     // The detail data to display
     let detail: LoanDetailItem
     
-    // Callbacks for manager actions
+    // Callbacks for manager actions (local datastore fallback)
     var onApprove: () -> Void = {}
     var onReject: () -> Void = {}
     var onSendBack: () -> Void = {}
     
+    // Real API integration (optional)
+    var apiViewModel: ManagerApplicationAPIViewModel? = nil
+    var serverApplicationId: String? = nil
+    
     // Remarks text bound to the input field
     @State private var remarks: String = ""
     @State private var showingSendBackAlert = false
+    @State private var showDisburseSheet = false
+    @State private var disburseAmount: String = ""
+    @State private var disburseRate: String = ""
+    @State private var isSubmitting = false
+    @State private var showSuccessAlert = false
+    @State private var successMessage = ""
     
     @Environment(\.dismiss) private var dismiss
     
@@ -244,12 +254,24 @@ struct LoanDetailView: View {
     private var bottomActionView: some View {
         VStack(spacing: 16) {
             
-            // Approve and Reject buttons side-by-side
+            // Disburse and Reject buttons side-by-side
             HStack(spacing: 16) {
                 // Reject Button
                 Button(action: {
-                    onReject()
-                    dismiss()
+                    if let api = apiViewModel, let serverId = serverApplicationId {
+                        Task {
+                            isSubmitting = true
+                            let success = await api.rejectApplication(applicationId: serverId, remarks: remarks.isEmpty ? "Rejected by manager" : remarks)
+                            isSubmitting = false
+                            if success {
+                                successMessage = "Application has been rejected."
+                                showSuccessAlert = true
+                            }
+                        }
+                    } else {
+                        onReject()
+                        dismiss()
+                    }
                 }) {
                     Text("Reject")
                         .font(.headline)
@@ -262,13 +284,15 @@ struct LoanDetailView: View {
                                 .stroke(Color.red, lineWidth: 1.5)
                         )
                 }
+                .disabled(isSubmitting)
                 
-                // Approve Button
+                // Disburse Button
                 Button(action: {
-                    onApprove()
-                    dismiss()
+                    disburseAmount = "\(Int(detail.amount))"
+                    disburseRate = String(format: "%.1f", detail.interestRate)
+                    showDisburseSheet = true
                 }) {
-                    Text("Approve")
+                    Text("Disburse")
                         .font(.headline)
                         .fontWeight(.semibold)
                         .foregroundStyle(.white)
@@ -278,6 +302,7 @@ struct LoanDetailView: View {
                         .cornerRadius(25)
                         .shadow(color: Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.3), radius: 8, x: 0, y: 4)
                 }
+                .disabled(isSubmitting)
             }
             
             // Send Back Button
@@ -287,6 +312,7 @@ struct LoanDetailView: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
             }
+            .disabled(isSubmitting)
             .sheet(isPresented: $showingSendBackAlert) {
                 VStack(alignment: .leading, spacing: 20) {
                     
@@ -315,8 +341,20 @@ struct LoanDetailView: View {
                         
                         Button("Send Back") {
                             showingSendBackAlert = false
-                            onSendBack()
-                            dismiss()
+                            if let api = apiViewModel, let serverId = serverApplicationId {
+                                Task {
+                                    isSubmitting = true
+                                    let success = await api.sendBackApplication(applicationId: serverId, remarks: remarks)
+                                    isSubmitting = false
+                                    if success {
+                                        successMessage = "Application sent back to officer."
+                                        showSuccessAlert = true
+                                    }
+                                }
+                            } else {
+                                onSendBack()
+                                dismiss()
+                            }
                         }
                         .font(.headline)
                         .foregroundStyle(.white)
@@ -332,6 +370,9 @@ struct LoanDetailView: View {
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(30)
             }
+            .sheet(isPresented: $showDisburseSheet) {
+                disburseSheetView
+            }
         }
         .padding(20)
         .background(
@@ -339,9 +380,105 @@ struct LoanDetailView: View {
                 .fill(Color(uiColor: .systemBackground))
                 .shadow(color: .black.opacity(0.1), radius: 20, y: -5)
         )
-        // Add a padding layer at the very bottom to push it up from screen edge
         .padding(.horizontal, 10)
         .padding(.bottom, 10)
+        .alert("Success", isPresented: $showSuccessAlert) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text(successMessage)
+        }
+    }
+    
+    private var disburseSheetView: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Disburse Loan")
+                .font(.title3.bold())
+            
+            Text("Confirm the disbursement details for \(detail.borrowerName).")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Approved Amount")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                TextField("Amount", text: $disburseAmount)
+                    .keyboardType(.numberPad)
+                    .padding(12)
+                    .background(Color(uiColor: .systemGray6))
+                    .cornerRadius(12)
+            }
+            
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Interest Rate (%)")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                TextField("Rate", text: $disburseRate)
+                    .keyboardType(.decimalPad)
+                    .padding(12)
+                    .background(Color(uiColor: .systemGray6))
+                    .cornerRadius(12)
+            }
+            
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Manager Remarks (optional)")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                TextField("Remarks...", text: $remarks, axis: .vertical)
+                    .lineLimit(3...5)
+                    .padding(12)
+                    .background(Color(uiColor: .systemGray6))
+                    .cornerRadius(12)
+            }
+            
+            Spacer()
+            
+            HStack(spacing: 16) {
+                Button("Cancel") {
+                    showDisburseSheet = false
+                }
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color(uiColor: .systemGray5))
+                .cornerRadius(25)
+                
+                Button("Confirm Disbursement") {
+                    showDisburseSheet = false
+                    if let api = apiViewModel, let serverId = serverApplicationId {
+                        Task {
+                            isSubmitting = true
+                            let success = await api.disburseApplication(
+                                applicationId: serverId,
+                                approvedAmount: Double(disburseAmount) ?? detail.amount,
+                                interestRate: Double(disburseRate) ?? detail.interestRate,
+                                remarks: remarks
+                            )
+                            isSubmitting = false
+                            if success {
+                                successMessage = "Loan has been disbursed successfully! EMI schedule has been generated."
+                                showSuccessAlert = true
+                            }
+                        }
+                    } else {
+                        onApprove()
+                        dismiss()
+                    }
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color(red: 0.13, green: 0.7, blue: 0.45))
+                .cornerRadius(25)
+            }
+        }
+        .padding(24)
+        .padding(.top, 10)
+        .presentationDetents([.height(500)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(30)
     }
     
     // MARK: - Helpers

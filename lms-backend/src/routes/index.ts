@@ -120,6 +120,10 @@ import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
 import adminRouter from '../modules/admin/admin.routes';
 import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
+import applicationRouter from '../modules/application/application.routes';
+import loanRouter from '../modules/loan/loan.routes';
+import officerApplicationRouter from '../modules/application/application.officer.routes';
+import managerApplicationRouter from '../modules/application/application.manager.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
 // Employee authenticated routes (e.g., change password)
@@ -139,7 +143,15 @@ router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
 
+// Borrower application and loan routes
+router.use('/applications', applicationRouter);
+router.use('/loans', loanRouter);
+
 // Protected officer routes
 router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
+router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
+
+// Protected manager routes
+router.use('/manager/applications', authenticate, authorize(['manager']), managerApplicationRouter);
 
 export default router;

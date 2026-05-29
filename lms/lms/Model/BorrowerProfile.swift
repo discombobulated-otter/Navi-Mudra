@@ -134,7 +134,7 @@ public struct BorrowerSession: Codable, Identifiable {
     }
 
     public var canApplyForLoan: Bool {
-        isOnboardingComplete && (kycProfile?.isVerified ?? false)
+        kycProfile?.isVerified ?? false
     }
 
     public var currentApplication: LoanApplication? {

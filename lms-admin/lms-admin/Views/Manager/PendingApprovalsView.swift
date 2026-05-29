@@ -5,9 +5,11 @@ import SwiftUI
 // Has filter tabs (All, Escalated, High Risk), sort option, and scrollable cards.
 
 struct PendingApprovalsView: View {
-    
     // The shared view model with all pending approval data
     var viewModel: ManagerViewModel
+    
+    // API view model for real server data
+    @State var apiViewModel = ManagerApplicationAPIViewModel()
     
     // The search text for filtering by borrower name
     @State private var searchText = ""
@@ -46,12 +48,15 @@ struct PendingApprovalsView: View {
                     
                     // MARK: - Approval Cards List
                     ForEach(sortedItems) { item in
-                        if let detailItem = viewModel.buildLoanDetail(for: item.id) {
+                        let detailItem = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.toLoanDetailItem() ?? viewModel.buildLoanDetail(for: item.id)
+                        if let detailItem = detailItem {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
                                 onApprove: { viewModel.processApplication(id: item.id) },
                                 onReject: { viewModel.processApplication(id: item.id) },
-                                onSendBack: { viewModel.processApplication(id: item.id) }
+                                onSendBack: { viewModel.processApplication(id: item.id) },
+                                apiViewModel: apiViewModel,
+                                serverApplicationId: apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.id
                             )) {
                                 ApprovalCardView(
                                     item: item,
@@ -87,6 +92,9 @@ struct PendingApprovalsView: View {
         )
         .navigationTitle("Applications")
         .navigationBarTitleDisplayMode(.large)
+        .task {
+            await apiViewModel.loadEscalatedApplications()
+        }
     }
     
 
@@ -173,14 +181,15 @@ struct PendingApprovalsView: View {
     // Returns the items based on selected filter and search text
     
     private var filteredItems: [PendingApprovalItem] {
+        let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty
         let baseItems: [PendingApprovalItem]
         switch selectedFilter {
         case .all:
-            baseItems = viewModel.pendingApprovalItems
+            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() } : viewModel.pendingApprovalItems
         case .escalated:
-            baseItems = viewModel.escalatedApprovalItems
+            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isEscalated } : viewModel.escalatedApprovalItems
         case .highRisk:
-            baseItems = viewModel.highRiskApprovalItems
+            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isHighRisk } : viewModel.highRiskApprovalItems
         }
         
         if searchText.isEmpty {

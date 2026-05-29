@@ -31,11 +31,11 @@ export class KycOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
-    // Return all KYCs for the officer's branch (IFSC) or assigned explicitly
+    // Return all KYCs for the officer's branch (IFSC on KYCProfile) or assigned explicitly
     const kycProfiles = await prisma.kYCProfile.findMany({
       where: { 
         OR: [
-          { borrower: { ifscCode: officer.ifscCode } },
+          { ifscCode: officer.ifscCode },
           { officerAssignedId: officer.id }
         ]
       },
@@ -88,7 +88,10 @@ export class KycOfficerController {
     const profile = await prisma.kYCProfile.findFirst({
       where: { 
         id: kycId,
-        officerAssignedId: officer.id 
+        OR: [
+          { officerAssignedId: officer.id },
+          { ifscCode: officer.ifscCode }
+        ]
       },
       include: {
         borrower: {
@@ -157,6 +160,13 @@ export class KycOfficerController {
         reuploadRequired: verificationStatus === 'rejected',
       },
     });
+
+    if (verificationStatus === 'rejected') {
+      await prisma.kYCProfile.update({
+        where: { id: document.kycProfileId },
+        data: { overallStatus: 'reupload_required' },
+      });
+    }
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument));
   });
