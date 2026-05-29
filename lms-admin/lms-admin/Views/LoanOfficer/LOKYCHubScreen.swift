@@ -60,7 +60,6 @@ struct LOKYCHubScreen: View {
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .withTopBarActions(officer: officer)
         .task {
             await viewModel.loadAssignedKYC()
         }

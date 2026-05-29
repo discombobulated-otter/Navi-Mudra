@@ -21,9 +21,8 @@ export class KycOfficerController {
 
   // GET /api/v1/officer/kyc
   listAssignedKYC = asyncHandler(async (req: Request, res: Response) => {
-    const officerId = req.user!.userId; // Note: req.user.userId is the ID from User table. We need BankEmployee.id.
+    const officerId = req.user!.userId; 
     
-    // First, find the bank employee ID for this user
     const officer = await prisma.bankEmployee.findUnique({
       where: { userId: officerId },
     });
@@ -32,8 +31,14 @@ export class KycOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
+    // Return all KYCs for the officer's branch (IFSC) or assigned explicitly
     const kycProfiles = await prisma.kYCProfile.findMany({
-      where: { officerAssignedId: officer.id },
+      where: { 
+        OR: [
+          { borrower: { ifscCode: officer.ifscCode } },
+          { officerAssignedId: officer.id }
+        ]
+      },
       include: {
         borrower: {
           include: {
@@ -45,12 +50,20 @@ export class KycOfficerController {
       orderBy: { updatedAt: 'desc' }
     });
 
-    // Map through and resolve signed URLs if necessary, although for listing we might not need to load them immediately
-    // to save time, but let's do it for userPhotoUrl.
     const resolvedProfiles = await Promise.all(
       kycProfiles.map(async (profile) => {
         if (profile.userPhotoUrl) {
           profile.userPhotoUrl = (await this.getSignedUrlSafe(profile.userPhotoUrl)) || profile.userPhotoUrl;
+        }
+        if (profile.digitalSignatureUrl) {
+          profile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.digitalSignatureUrl)) || profile.digitalSignatureUrl;
+        }
+        if (profile.documents) {
+          for (const doc of profile.documents) {
+            if (doc.documentUrl) {
+              doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+            }
+          }
         }
         return profile;
       })
