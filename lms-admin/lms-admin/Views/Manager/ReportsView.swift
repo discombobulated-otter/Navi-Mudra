@@ -19,22 +19,14 @@ struct ReportsView: View {
     let formats = ["PDF", "CSV"]
     
     var body: some View {
-        VStack(spacing: 0) {
-            
-            
-            ScrollView {
-                VStack(spacing: 20) {
-                    
-                    // Generate Report Card
-                    generateReportCard
-                    
-                    // Recent Reports Card
-                    recentReportsCard
-                    
-                }
-                .padding(18)
-            }
+        VStack {
+            Spacer()
+            Text("Feature implementation in sprint 3 for now.")
+                .font(.headline)
+                .foregroundStyle(.secondary)
+            Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             Color(red: 0.95, green: 0.93, blue: 0.99)
                 .ignoresSafeArea()

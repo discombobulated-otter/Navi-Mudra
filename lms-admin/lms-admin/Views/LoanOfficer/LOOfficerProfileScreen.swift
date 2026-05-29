@@ -37,7 +37,6 @@ struct LOOfficerProfileScreen: View {
             
             Section("Contact Information") {
                 profileDetailRow(icon: "envelope.fill", label: "Email", value: officer.email)
-                profileDetailRow(icon: "phone.fill", label: "Phone", value: officer.phoneNumber)
             }
             
             Section("Branch Details") {

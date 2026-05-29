@@ -145,51 +145,14 @@ struct ManagerHomeScreen: View {
                         )
                     }
                     
-                    // MARK: - Configuration Card
-                    NavigationLink(destination: LoanProductsConfigView()) {
-                        HStack(spacing: 16) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
-                                    .frame(width: 44, height: 44)
-                                
-                                Image(systemName: "slider.horizontal.3")
-                                    .font(.title3)
-                                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                            }
-                            
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Configure Loan Products")
-                                    .font(.headline)
-                                    .foregroundStyle(.primary)
-                                
-                                Text("Set interest rates, fees, and eligibility")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            
-                            Spacer()
-                            
-                            Image(systemName: "chevron.right")
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(16)
-                        .contentShape(RoundedRectangle(cornerRadius: 16))
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(Color(uiColor: .systemBackground))
-                                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    
+
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 30)
             }
             .task {
                 await apiViewModel.loadEscalatedApplications()
+                await viewModel.fetchOfficersFromAPI()
             }
             .background(
                 // Light lavender background to match the design
@@ -302,7 +265,6 @@ struct ManagerHomeScreen: View {
             
             Section("Contact Information") {
                 profileDetailRow(icon: "envelope.fill", label: "Email", value: viewModel.manager.email)
-                profileDetailRow(icon: "phone.fill", label: "Phone", value: viewModel.manager.phoneNumber)
             }
             
             Section("Branch Details") {

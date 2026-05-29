@@ -19,6 +19,41 @@ export class ApplicationManagerController {
     }
   }
 
+  // GET /api/v1/manager/officers
+  listOfficers = asyncHandler(async (req: Request, res: Response) => {
+    const managerId = req.user!.userId;
+
+    const manager = await prisma.bankEmployee.findUnique({
+      where: { userId: managerId },
+    });
+
+    if (!manager) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const officers = await prisma.bankEmployee.findMany({
+      where: {
+        role: 'officer',
+        branch: manager.branch,
+      },
+      select: {
+        id: true,
+        userId: true,
+        name: true,
+        email: true,
+        employeeCode: true,
+        branch: true,
+        ifscCode: true,
+        phone: true,
+        status: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    return res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Officers retrieved successfully', officers));
+  });
+
   // GET /api/v1/manager/applications
   listEscalatedApplications = asyncHandler(async (req: Request, res: Response) => {
     const managerId = req.user!.userId;

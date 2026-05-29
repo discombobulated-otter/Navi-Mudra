@@ -219,7 +219,8 @@ struct ApprovalCardView: View {
         riskLevel: "Medium",
         isEscalated: false,
         isHighRisk: false,
-        isRejected: false
+        isRejected: false,
+        status: "completed"
     ))
     .padding()
     .background(Color(red: 0.95, green: 0.93, blue: 0.99))

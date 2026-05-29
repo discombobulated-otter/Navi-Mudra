@@ -227,7 +227,8 @@ struct LOServerApplication: Codable, Identifiable {
             riskLevel: riskLabel,
             isEscalated: status == "escalated",
             isHighRisk: isHighRisk,
-            isRejected: status == "rejected"
+            isRejected: status == "rejected",
+            status: status
         )
     }
     
