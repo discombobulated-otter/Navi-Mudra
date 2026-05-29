@@ -48,7 +48,8 @@ struct PendingApprovalsView: View {
                     
                     // MARK: - Approval Cards List
                     ForEach(sortedItems) { item in
-                        let detailItem = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.toLoanDetailItem() ?? viewModel.buildLoanDetail(for: item.id)
+                        let isPreview = isRunningInPreview()
+                        let detailItem = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
                         if let detailItem = detailItem {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
@@ -182,14 +183,15 @@ struct PendingApprovalsView: View {
     
     private var filteredItems: [PendingApprovalItem] {
         let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty
+        let isPreview = isRunningInPreview()
         let baseItems: [PendingApprovalItem]
         switch selectedFilter {
         case .all:
-            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() } : viewModel.pendingApprovalItems
+            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() } : viewModel.pendingApprovalItems
         case .escalated:
-            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isEscalated } : viewModel.escalatedApprovalItems
+            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isEscalated } : viewModel.escalatedApprovalItems
         case .highRisk:
-            baseItems = isUsingAPI ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isHighRisk } : viewModel.highRiskApprovalItems
+            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isHighRisk } : viewModel.highRiskApprovalItems
         }
         
         if searchText.isEmpty {
@@ -206,10 +208,25 @@ struct PendingApprovalsView: View {
     // MARK: - Filter Tabs View
     
     private var filterTabs: some View {
-        HStack(spacing: 8) {
-            filterTabButton(title: "All", filter: .all, count: viewModel.pendingApprovalItems.count)
-            filterTabButton(title: "Escalated", filter: .escalated, count: viewModel.escalatedApprovalItems.count)
-            filterTabButton(title: "High Risk", filter: .highRisk, count: viewModel.highRiskApprovalItems.count)
+        let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty
+        let isPreview = isRunningInPreview()
+        
+        let allCount = (isUsingAPI || !isPreview) 
+            ? apiViewModel.escalatedApplications.count 
+            : viewModel.pendingApprovalItems.count
+            
+        let escalatedCount = (isUsingAPI || !isPreview) 
+            ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isEscalated }.count 
+            : viewModel.escalatedApprovalItems.count
+            
+        let highRiskCount = (isUsingAPI || !isPreview) 
+            ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.isHighRisk }.count 
+            : viewModel.highRiskApprovalItems.count
+            
+        return HStack(spacing: 8) {
+            filterTabButton(title: "All", filter: .all, count: allCount)
+            filterTabButton(title: "Escalated", filter: .escalated, count: escalatedCount)
+            filterTabButton(title: "High Risk", filter: .highRisk, count: highRiskCount)
         }
         .padding(4)
         .background(Color(uiColor: .systemGray6))

@@ -23,7 +23,8 @@ struct LOApplicationsListScreen: View {
     }
 
     var filteredApplications: [LOLoanApplication] {
-        var results = apiViewModel.applications.isEmpty ? viewModel.applications : apiViewModel.applications.map { $0.toDisplayModel() }
+        let isPreview = isRunningInPreview()
+        var results = (apiViewModel.applications.isEmpty && isPreview) ? viewModel.applications : apiViewModel.applications.map { $0.toDisplayModel() }
 
         if selectedSegment == 1 {
             results = results.filter { $0.stage == .approved }
