@@ -52,6 +52,16 @@ export class KycOfficerController {
         if (profile.userPhotoUrl) {
           profile.userPhotoUrl = (await this.getSignedUrlSafe(profile.userPhotoUrl)) || profile.userPhotoUrl;
         }
+        if (profile.digitalSignatureUrl) {
+          profile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.digitalSignatureUrl)) || profile.digitalSignatureUrl;
+        }
+        if (profile.documents) {
+          for (const doc of profile.documents) {
+            if (doc.documentUrl) {
+              doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+            }
+          }
+        }
         return profile;
       })
     );
