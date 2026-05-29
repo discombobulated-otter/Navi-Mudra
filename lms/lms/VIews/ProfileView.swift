@@ -36,7 +36,7 @@ struct ProfileView: View {
                     if let kyc = kycProfile, !kyc.documents.isEmpty {
                         KYCDocumentsCard(
                             kycProfile: kyc,
-                            onReupload: { activeSheet = .kyc }
+                            onReupload: { showKYCForm = true }
                         )
                     } else {
                         StartKYCCard(
@@ -188,6 +188,9 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
+        .refreshable {
+            await viewModel.refreshProfile()
+        }
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
@@ -210,6 +213,9 @@ struct ProfileView: View {
                 email = profile.email ?? ""
                 phone = profile.phone ?? ""
             }
+            Task {
+                await viewModel.refreshProfile()
+            }
         }
         .onChange(of: profile?.id) { _, _ in
             if let profile = profile {
@@ -231,10 +237,6 @@ struct ProfileView: View {
                             activeSheet = nil
                         }
                     }
-                }
-            case .kyc:
-                KYCManagementSheet(viewModel: viewModel, profile: profile, kycProfile: kycProfile) {
-                    activeSheet = nil
                 }
             case .kycDetails:
                 KYCTrackingDetailsSheet(kycProfile: kycProfile)
@@ -286,7 +288,6 @@ struct ProfileView: View {
 
 private enum ProfileSheet: Identifiable {
     case editProfile
-    case kyc
     case kycDetails
     case application(LoanApplication)
     case contact(ContactDetailKind)
@@ -297,7 +298,6 @@ private enum ProfileSheet: Identifiable {
     var id: String {
         switch self {
         case .editProfile: return "editProfile"
-        case .kyc: return "kyc"
         case .kycDetails: return "kycDetails"
         case .application(let application): return "application-\(application.id)"
         case .contact(let kind): return "contact-\(kind.rawValue)"
@@ -454,8 +454,9 @@ private struct KYCDocumentsCard: View {
                 KYCDocRow(document: doc)
             }
 
-            if kycProfile.needsReupload {
-                Button("Re-upload Required Documents", action: onReupload)
+            let hasRejectedDocs = kycProfile.documents.contains { $0.verificationStatus == .rejected || $0.reuploadRequired }
+            if kycProfile.needsReupload || hasRejectedDocs {
+                Button("Re-submit Documents", action: onReupload)
                     .font(.footnote.bold())
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
@@ -1228,92 +1229,6 @@ private struct KYCTrackingDetailsSheet: View {
     }
 }
 
-private struct KYCManagementSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let viewModel: BorrowerViewModel
-    let profile: BorrowerProfile?
-    let kycProfile: KYCProfile?
-    let onDone: () -> Void
-
-    @State private var selectedType = "Aadhaar Card"
-    @State private var isSubmitting = false
-    @State private var errorMessage: String?
-
-    private let documentTypes = ["Aadhaar Card", "PAN Card", "Address Proof", "Salary Slip", "Bank Statement"]
-
-    var body: some View {
-        List {
-            Section {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Verification status")
-                            .font(.footnote.bold())
-                        KYCStatusBadge(status: kycProfile?.overallStatus ?? .pending)
-                    }
-                    Spacer()
-                }
-                if let docs = kycProfile?.documents, !docs.isEmpty {
-                    ForEach(docs) { doc in
-                        KYCDocRow(document: doc)
-                    }
-                }
-            }
-
-            Section("Upload Document") {
-                Picker("Document type", selection: $selectedType) {
-                    ForEach(documentTypes, id: \.self) { type in
-                        Text(type).tag(type)
-                    }
-                }
-                Button {
-                    submitDocument()
-                } label: {
-                    if isSubmitting {
-                        ProgressView()
-                    } else {
-                        Label("Submit for Review", systemImage: "arrow.up.doc.fill")
-                    }
-                }
-                .disabled(isSubmitting)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundColor(AppTheme.Colors.danger)
-                }
-            }
-        }
-        .navigationTitle("Manage KYC")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { dismiss() }
-            }
-        }
-    }
-
-    private func submitDocument() {
-        guard profile != nil else { return }
-        isSubmitting = true
-        errorMessage = nil
-        Task {
-            do {
-                let url = URL(string: "https://lms.local/documents/\(UUID().uuidString).pdf")!
-                if let existing = kycProfile?.documents.first(where: { $0.documentType == selectedType && $0.reuploadRequired }) {
-                    try await viewModel.reuploadKYCDocument(documentId: existing.id, documentType: selectedType, documentUrl: url)
-                } else {
-                    try await viewModel.uploadKYCDocument(documentType: selectedType, documentUrl: url)
-                }
-                isSubmitting = false
-                onDone()
-            } catch {
-                isSubmitting = false
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-}
 
 private struct ApplicationDetailsSheet: View {
     let application: LoanApplication

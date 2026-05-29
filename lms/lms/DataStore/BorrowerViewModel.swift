@@ -115,6 +115,10 @@ public final class BorrowerViewModel {
             let dbProfile: BorrowerProfile = try await NetworkService.shared.request(path: "kyc/profile")
             self.session.kycProfile = dbProfile.kycProfile
             
+            if dbProfile.kycProfile?.isVerified == true {
+                self.session.completeOnboarding()
+            }
+            
             // Also update datastore if needed
             if let index = dataStore.borrowers.firstIndex(where: { $0.id == session.borrowerId }) {
                 dataStore.borrowers[index] = dbProfile
@@ -249,6 +253,93 @@ public final class BorrowerViewModel {
         session.applications[index] = app
         session.lastActivityAt = Date()
         try await saveSession()
+    }
+    
+    // MARK: - Loan Application (Network-backed)
+    
+    public func createLoanApplicationOnServer(
+        productId: UUID,
+        requestedAmount: Double,
+        tenureMonths: Int
+    ) async throws -> LoanApplication {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct CreateBody: Codable {
+            let productId: String
+            let requestedAmount: Double
+            let tenureMonths: Int
+            let ifscCode: String?
+        }
+        let body = CreateBody(
+            productId: productId.uuidString,
+            requestedAmount: requestedAmount,
+            tenureMonths: tenureMonths,
+            ifscCode: session.profile?.ifscCode
+        )
+        let app: LoanApplication = try await NetworkService.shared.request(
+            path: "applications",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+        session.applications.append(app)
+        return app
+    }
+    
+    public func submitLoanApplicationOnServer(_ applicationId: UUID) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct UpdateBody: Codable {
+            let status: String
+        }
+        let body = UpdateBody(status: "submitted")
+        let updated: LoanApplication = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)",
+            method: "PUT",
+            body: body,
+            requiresAuth: true
+        )
+        if let idx = session.applications.firstIndex(where: { $0.id == applicationId }) {
+            session.applications[idx] = updated
+        }
+    }
+    
+    public func addDocumentToApplicationOnServer(
+        applicationId: UUID,
+        documentType: String,
+        name: String,
+        documentUrl: URL
+    ) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct DocBody: Codable {
+            let documentType: String
+            let name: String
+            let documentUrl: String
+        }
+        let body = DocBody(documentType: documentType, name: name, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)/documents",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+    }
+    
+    public func fetchApplications() async {
+        do {
+            let apps: [LoanApplication] = try await NetworkService.shared.request(
+                path: "applications",
+                method: "GET",
+                requiresAuth: true
+            )
+            session.applications = apps
+        } catch {
+            print("Failed to fetch applications: \(error)")
+        }
     }
     
     // MARK: - EMI Management

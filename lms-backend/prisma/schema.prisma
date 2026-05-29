@@ -63,6 +63,7 @@ enum ApplicationStatus {
   draft
   submitted
   under_review
+  escalated
   approved
   rejected
   disbursed
@@ -430,6 +431,8 @@ model LoanApplication {
   
   rejectionReason    String?
   remarks            String?
+  officerRemarks     String?
+  managerRemarks     String?
   
   documents          LoanDocument[]
   pageValues         LoanPageValue[]

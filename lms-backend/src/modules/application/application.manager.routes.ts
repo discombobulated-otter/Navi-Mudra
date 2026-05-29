@@ -1,0 +1,21 @@
+import { Router } from 'express';
+import { applicationManagerController } from './application.manager.controller';
+
+const router = Router();
+
+// GET /api/v1/manager/applications
+router.get('/', applicationManagerController.listEscalatedApplications);
+
+// GET /api/v1/manager/applications/:id
+router.get('/:id', applicationManagerController.getApplicationDetail);
+
+// PATCH /api/v1/manager/applications/:id/disburse
+router.patch('/:id/disburse', applicationManagerController.disburseApplication);
+
+// PATCH /api/v1/manager/applications/:id/reject
+router.patch('/:id/reject', applicationManagerController.rejectApplication);
+
+// PATCH /api/v1/manager/applications/:id/send-back
+router.patch('/:id/send-back', applicationManagerController.sendBackApplication);
+
+export default router;

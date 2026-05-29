@@ -29,13 +29,14 @@ class LOKYCViewModel {
         isLoading = false
     }
     
-    func updateDocumentStatus(kycId: String, documentId: String, status: String, notes: String?) async -> Bool {
+    /// Verify a document (sends "approved" to backend)
+    func verifyDocument(kycId: String, documentId: String) async -> Bool {
         do {
             struct DocumentStatusUpdate: Codable {
                 let verificationStatus: String
                 let officerNotes: String?
             }
-            let body = DocumentStatusUpdate(verificationStatus: status, officerNotes: notes)
+            let body = DocumentStatusUpdate(verificationStatus: "approved", officerNotes: nil)
             let _: LOKYCDocumentResponse = try await NetworkService.shared.request(
                 path: "officer/kyc/document/\(documentId)",
                 method: "PATCH",
@@ -43,7 +44,27 @@ class LOKYCViewModel {
             )
             return true
         } catch {
-            self.errorMessage = "Failed to update document: \(error.localizedDescription)"
+            self.errorMessage = "Failed to verify document: \(error.localizedDescription)"
+            return false
+        }
+    }
+    
+    /// Request resubmission of a document (sends "rejected" with reuploadRequired flag + notes)
+    func requestResubmission(kycId: String, documentId: String, notes: String) async -> Bool {
+        do {
+            struct DocumentStatusUpdate: Codable {
+                let verificationStatus: String
+                let officerNotes: String?
+            }
+            let body = DocumentStatusUpdate(verificationStatus: "rejected", officerNotes: notes)
+            let _: LOKYCDocumentResponse = try await NetworkService.shared.request(
+                path: "officer/kyc/document/\(documentId)",
+                method: "PATCH",
+                body: body
+            )
+            return true
+        } catch {
+            self.errorMessage = "Failed to request resubmission: \(error.localizedDescription)"
             return false
         }
     }
@@ -72,6 +93,8 @@ class LOKYCViewModel {
 struct LOKYCProfileResponse: Codable {
     let id: String
     let overallStatus: String
+    let userPhotoUrl: String?
+    let digitalSignatureUrl: String?
     let borrower: LOKYCBorrowerResponse
     let documents: [LOKYCDocumentResponse]
     
@@ -79,7 +102,7 @@ struct LOKYCProfileResponse: Codable {
         var domainStatus: LOKYCStatus = .pending
         if overallStatus == "verified" { domainStatus = .verified }
         else if overallStatus == "submitted" { domainStatus = .submitted }
-        else if overallStatus == "reuploadRequired" { domainStatus = .reuploadRequired }
+        else if overallStatus == "reupload_required" { domainStatus = .reuploadRequired }
         else if overallStatus == "rejected" { domainStatus = .rejected }
         
         let domainDocs = documents.map { $0.toDomainModel() }
@@ -105,22 +128,44 @@ struct LOKYCDocumentResponse: Codable {
     let documentUrl: String
     let verificationStatus: String
     let officerNotes: String?
+    let reuploadRequired: Bool?
     
     func toDomainModel() -> LOKYCDocument {
+        // Map Prisma KYCDocumentStatus: pending | approved | rejected
         var status: LODocumentStatus = .pending
-        if verificationStatus == "verified" { status = .verified }
-        else if verificationStatus == "rejected" { status = .rejected }
-        else if verificationStatus == "missing" { status = .missing }
+        if verificationStatus == "approved" { status = .verified }
+        else if verificationStatus == "rejected" {
+            // If reuploadRequired is true, show as resubmit
+            if reuploadRequired == true {
+                status = .resubmit
+            } else {
+                status = .rejected
+            }
+        }
+        
+        // Map document types to user-friendly names
+        let displayName = Self.displayName(for: documentType)
         
         return LOKYCDocument(
             id: UUID(uuidString: id) ?? UUID(),
-            name: documentType.capitalized,
+            name: displayName,
             type: documentType,
             status: status,
             remarks: officerNotes ?? "",
             networkId: id,
             url: documentUrl
         )
+    }
+    
+    static func displayName(for type: String) -> String {
+        let lower = type.lowercased()
+        if lower.contains("aadhaar") && lower.contains("front") { return "Aadhaar Card (Front)" }
+        if lower.contains("aadhaar") && lower.contains("back") { return "Aadhaar Card (Back)" }
+        if lower.contains("aadhaar") { return "Aadhaar Card" }
+        if lower.contains("pan") { return "PAN Card" }
+        if lower.contains("photo") || lower.contains("photograph") || lower.contains("selfie") { return "Live Photograph" }
+        if lower.contains("signature") { return "Digital Signature" }
+        return type.capitalized
     }
 }
 

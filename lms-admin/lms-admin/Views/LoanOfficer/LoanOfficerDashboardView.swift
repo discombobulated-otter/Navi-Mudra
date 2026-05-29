@@ -47,7 +47,6 @@ struct LoanOfficerDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .withTopBarActions(officer: officer)
-            .withTopBarActions()
             
 //            .toolbar {
 //                ToolbarItemGroup(placement: .topBarTrailing) {

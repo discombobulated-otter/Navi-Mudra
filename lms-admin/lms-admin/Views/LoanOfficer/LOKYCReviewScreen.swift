@@ -104,7 +104,7 @@ struct LOKYCReviewScreen: View {
                 if hasRejected {
                     Button("Request Re-upload") {
                         Task {
-                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reuploadRequired")
+                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reupload_required")
                             if success { dismiss() }
                         }
                     }

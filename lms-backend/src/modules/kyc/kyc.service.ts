@@ -120,9 +120,36 @@ export class KycService {
     });
 
     if (kycProfile.userPhotoUrl) {
+      const existing = await prisma.kYCDocument.findFirst({
+        where: { kycProfileId: kycProfile.id, documentType: 'Live Photograph' }
+      });
+      if (existing) {
+        await prisma.kYCDocument.update({
+          where: { id: existing.id },
+          data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
+        });
+      } else {
+        await prisma.kYCDocument.create({
+          data: { kycProfileId: kycProfile.id, documentType: 'Live Photograph', documentUrl: kycProfile.userPhotoUrl, filename: 'photo.jpg' }
+        });
+      }
       kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(kycProfile.userPhotoUrl)) || kycProfile.userPhotoUrl;
     }
+
     if (kycProfile.digitalSignatureUrl) {
+      const existing = await prisma.kYCDocument.findFirst({
+        where: { kycProfileId: kycProfile.id, documentType: 'Digital Signature' }
+      });
+      if (existing) {
+        await prisma.kYCDocument.update({
+          where: { id: existing.id },
+          data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
+        });
+      } else {
+        await prisma.kYCDocument.create({
+          data: { kycProfileId: kycProfile.id, documentType: 'Digital Signature', documentUrl: kycProfile.digitalSignatureUrl, filename: 'signature.png' }
+        });
+      }
       kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(kycProfile.digitalSignatureUrl)) || kycProfile.digitalSignatureUrl;
     }
 
