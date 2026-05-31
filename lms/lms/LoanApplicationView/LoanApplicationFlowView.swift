@@ -15,8 +15,8 @@ struct LoanApplicationFlowView: View {
 
     @State private var showExitAlert = false
 
-    init(product: LoanProduct) {
-        _flowVM = State(initialValue: LoanApplicationFlowViewModel(product: product))
+    init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
+        _flowVM = State(initialValue: LoanApplicationFlowViewModel(product: product, existingApplication: existingApplication))
     }
 
     var body: some View {

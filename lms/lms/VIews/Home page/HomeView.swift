@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
     @State private var showCorrectApplication = false
+    @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
     private var profile:    BorrowerProfile? { session.profile }
@@ -132,17 +133,20 @@ struct HomeView: View {
                         EmptyView()
                     }
 
-                    // ── In-progress application status card
-                    if let app = session.currentApplication {
-                        if app.status == .draft && (app.officerRemarks != nil || app.managerRemarks != nil) {
-                            Button {
-                                showCorrectApplication = true
-                            } label: {
+                    // ── In-progress application status cards
+                    VStack(spacing: 12) {
+                        ForEach(session.currentApplications) { app in
+                            if app.status == .draft {
+                                Button {
+                                    selectedAppToCorrect = app
+                                    showCorrectApplication = true
+                                } label: {
+                                    ApplicationStatusCard(application: app)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
                                 ApplicationStatusCard(application: app)
                             }
-                            .buttonStyle(.plain)
-                        } else {
-                            ApplicationStatusCard(application: app)
                         }
                     }
 
@@ -187,7 +191,7 @@ struct HomeView: View {
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
             .fullScreenCover(isPresented: $showCorrectApplication) {
-                if let app = session.currentApplication,
+                if let app = selectedAppToCorrect ?? session.currentApplication,
                    let product = viewModel.dataStore.products.first(where: { $0.id == app.loanProductId }) {
                     NavigationStack {
                         LoanApplicationFlowView(product: product, existingApplication: app)
