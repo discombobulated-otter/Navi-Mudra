@@ -1267,7 +1267,7 @@ private struct KYCTrackingDetailsSheet: View {
 }
 
 
-private struct ApplicationDetailsSheet: View {
+struct ApplicationDetailsSheet: View {
     let application: LoanApplication
     let onCorrect: () -> Void
 

@@ -141,6 +141,10 @@ public struct BorrowerSession: Codable, Identifiable {
         applications.first { $0.status == .draft || $0.status == .submitted }
     }
 
+    public var currentApplications: [LoanApplication] {
+        applications.filter { $0.status == .draft || $0.status == .submitted }
+    }
+
     public var activeLoansRequiringPayment: [ActiveLoan] {
         activeLoans.filter { $0.nextDueEMI != nil }
     }
