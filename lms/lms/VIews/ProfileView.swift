@@ -296,8 +296,8 @@ struct ProfileView: View {
     }
 
     private func maskedPAN(_ pan: String?) -> String? {
-        guard let pan = pan, pan.count == 10 else { return pan }
-        return String(pan.prefix(5)) + "XXXXX"
+        guard let pan = pan, pan.count >= 4 else { return pan }
+        return "XXXXXX" + String(pan.suffix(4))
     }
 
     private func maskedAadhaar(_ aadhar: String?) -> String? {
