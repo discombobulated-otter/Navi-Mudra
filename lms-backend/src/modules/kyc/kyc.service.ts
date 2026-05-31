@@ -54,11 +54,19 @@ export class KycService {
       }
     }
 
-    const { user, ...rest } = profile;
+    const { user, kycProfile, ...rest } = profile;
+
+    let flatKycData = {};
+    if (kycProfile) {
+      const { id, borrowerId, createdAt, updatedAt, documents, overallStatus, verifiedAt, officerAssignedId, ...otherKycProps } = kycProfile;
+      flatKycData = otherKycProps;
+    }
 
     return {
       ...rest,
+      ...flatKycData,
       email,
+      kycProfile,
     };
   }
 
@@ -203,14 +211,32 @@ export class KycService {
       kycProfileId = newKyc.id;
     }
 
-    const document = await prisma.kYCDocument.create({
-      data: {
-        kycProfileId,
-        documentType,
-        documentUrl,
-        filename,
-      },
+    const existingDocument = await prisma.kYCDocument.findFirst({
+      where: { kycProfileId, documentType },
     });
+
+    let document;
+    if (existingDocument) {
+      document = await prisma.kYCDocument.update({
+        where: { id: existingDocument.id },
+        data: {
+          documentUrl,
+          filename,
+          verificationStatus: 'pending',
+          reuploadRequired: false,
+          officerNotes: null,
+        },
+      });
+    } else {
+      document = await prisma.kYCDocument.create({
+        data: {
+          kycProfileId,
+          documentType,
+          documentUrl,
+          filename,
+        },
+      });
+    }
 
     // Update KYC Profile status to submitted
     await prisma.kYCProfile.update({

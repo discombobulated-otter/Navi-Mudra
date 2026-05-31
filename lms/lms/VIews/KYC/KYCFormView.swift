@@ -63,6 +63,10 @@ struct KYCFormView: View {
     @State private var aadhaarBackOCRError: String? = nil
     @State private var panOCRError: String? = nil
     
+    // OCR Extracted Data
+    @State private var extractedAadhaar: String? = nil
+    @State private var extractedPan: String? = nil
+    
     // Alert state for OCR rejections
     @State private var showOCRAlert: Bool = false
     @State private var ocrAlertMessage: String = ""
@@ -647,8 +651,15 @@ struct KYCFormView: View {
                                 await MainActor.run {
                                     isVerifying?.wrappedValue = false
                                     switch result {
-                                    case .valid:
+                                    case .valid(let extractedText):
                                         isUploaded.wrappedValue = true
+                                        if let text = extractedText {
+                                            if docType == .aadhaarFront || docType == .aadhaarBack {
+                                                extractedAadhaar = text
+                                            } else if docType == .panCard {
+                                                extractedPan = text
+                                            }
+                                        }
                                     case .invalid(let reason):
                                         ocrError?.wrappedValue = reason
                                         ocrAlertMessage = reason
@@ -874,6 +885,9 @@ struct KYCFormView: View {
                     profile.currentState          = stateVal
                     profile.currentPincode        = pincodeVal
                     profile.currentCountry        = "India"
+                    
+                    if let aadhaar = extractedAadhaar { profile.aadharNumber = aadhaar }
+                    if let pan = extractedPan { profile.panNumber = pan }
                     
                     // Upload Selfie
                     var finalSelfieUrl: String? = nil
