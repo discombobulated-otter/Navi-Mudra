@@ -940,20 +940,18 @@ struct KYCFormView: View {
                         panUrl = try await viewModel.uploadMediaToS3(fileData: data, filename: "pan.jpg")
                     }
                     
-                    if let doc = viewModel.session.kycProfile?.documents.first(where: {
-                        $0.documentType.lowercased().contains("aadhaar") && $0.reuploadRequired
-                    }) {
-                        if let frontUrl = aadhaarFrontUrl {
-                            try await viewModel.reuploadKYCDocument(documentId: doc.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
-                        }
-                        if let backUrl = aadhaarBackUrl {
-                            try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
-                        }
-                    } else {
-                        if let frontUrl = aadhaarFrontUrl {
+                    if let frontUrl = aadhaarFrontUrl {
+                        if let existingFront = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "Aadhaar Card Front" && $0.reuploadRequired }) {
+                            try await viewModel.reuploadKYCDocument(documentId: existingFront.id, documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
+                        } else {
                             try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Front", documentUrl: frontUrl, filename: "aadhaar_front.jpg")
                         }
-                        if let backUrl = aadhaarBackUrl {
+                    }
+                    
+                    if let backUrl = aadhaarBackUrl {
+                        if let existingBack = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "Aadhaar Card Back" && $0.reuploadRequired }) {
+                            try await viewModel.reuploadKYCDocument(documentId: existingBack.id, documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
+                        } else {
                             try await viewModel.uploadKYCDocument(documentType: "Aadhaar Card Back", documentUrl: backUrl, filename: "aadhaar_back.jpg")
                         }
                     }

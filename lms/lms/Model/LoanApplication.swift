@@ -37,7 +37,7 @@ public struct LoanApplication: Codable, Identifiable {
     public var remarks: String?          // Read-only for borrower
 
     public var documents: [LoanDocument] = []
-    public var trackingSteps: [ApplicationTrackStep] = []
+    public var trackingSteps: [ApplicationTrackStep]?
 
     public var applicationDate: Date
     public var approvalDate: Date?

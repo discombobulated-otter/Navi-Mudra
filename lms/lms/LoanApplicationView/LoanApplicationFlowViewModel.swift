@@ -320,8 +320,8 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Create draft application
-            var app = try vm.createNewLoanApplication(
+            // 1. Create application on server
+            var app = try await vm.createLoanApplicationOnServer(
                 productId: product.id,
                 requestedAmount: requestedAmount,
                 tenureMonths: tenureMonths
@@ -335,20 +335,18 @@ final class LoanApplicationFlowViewModel {
             // 3. Attach uploaded documents to application
             let userId = vm.session.profile?.userId ?? UUID()
             for item in uploadedDocuments {
-                let doc = LoanDocument(
+                try await vm.addDocumentToApplicationOnServer(
                     applicationId: app.id,
                     documentType: item.requiredType.documentType,
                     name: item.fileName,
-                    documentUrl: item.fileURL,
-                    uploadedBy: userId
+                    documentUrl: item.fileURL
                 )
-                try await vm.addDocumentToApplication(doc, applicationId: app.id)
                 // Refresh local app reference after each mutation
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
             }
 
             // 4. Submit
-            try await vm.submitLoanApplication(app)
+            try await vm.submitLoanApplicationOnServer(app.id)
 
             submittedApplication = vm.session.applications.first(where: { $0.id == app.id })
             isSubmitted = true

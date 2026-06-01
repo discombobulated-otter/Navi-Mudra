@@ -32,11 +32,12 @@ struct ApplicationTrackerCard: View {
             }
             
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(application.trackingSteps.enumerated()), id: \.element.id) { index, step in
+                let steps = application.trackingSteps ?? []
+                ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                     TrackStepRow(
                         step: step,
                         isFirst: index == 0,
-                        isLast: index == application.trackingSteps.count - 1
+                        isLast: index == steps.count - 1
                     )
                 }
             }
