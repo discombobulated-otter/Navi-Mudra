@@ -97,6 +97,7 @@ struct LOServerApplication: Codable, Identifiable {
     let requestedAmount: Double
     let tenureMonths: Int
     let approvedAmount: Double?
+    let disbursedAmount: Double?
     let interestRate: Double?
     let emiAmount: Double?
     let officerRemarks: String?
