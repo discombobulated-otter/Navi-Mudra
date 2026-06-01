@@ -359,6 +359,19 @@ public final class BorrowerViewModel {
             print("Failed to fetch applications: \(error)")
         }
     }
+
+    public func fetchActiveLoans() async {
+        do {
+            let loans: [ActiveLoan] = try await NetworkService.shared.request(
+                path: "loans",
+                method: "GET",
+                requiresAuth: true
+            )
+            session.activeLoans = loans
+        } catch {
+            print("Failed to fetch active loans: \(error)")
+        }
+    }
     
     // MARK: - EMI Management
     

@@ -38,13 +38,14 @@ export class ApplicationOfficerController {
           { assignedOfficerId: officer.id },
           { ifscCode: officer.ifscCode },
         ],
-        // Officers see submitted and under_review apps (not escalated or beyond)
-        status: { in: ['submitted', 'under_review'] as ApplicationStatus[] },
+        // Officers see all non-draft applications
+        status: { in: ['submitted', 'under_review', 'escalated', 'approved', 'rejected', 'disbursed'] as ApplicationStatus[] },
       },
       include: {
         borrower: {
           include: {
             user: { select: { email: true } },
+            kycProfile: true,
           },
         },
         loanProduct: true,

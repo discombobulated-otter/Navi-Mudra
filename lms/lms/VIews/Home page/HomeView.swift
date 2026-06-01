@@ -180,6 +180,8 @@ struct HomeView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
                 await viewModel.refreshProfile()
+                await viewModel.fetchApplications()
+                await viewModel.fetchActiveLoans()
             }
         }
     }

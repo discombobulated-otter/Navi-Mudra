@@ -113,14 +113,19 @@ struct LOServerApplication: Codable, Identifiable {
     // Map to display-friendly LOLoanApplication
     func toDisplayModel() -> LOLoanApplication {
         let borrowerName = borrower.map { "\($0.firstName) \($0.lastName)" } ?? "Unknown"
+        let kyc = borrower?.kycProfile
+        let addressParts = [kyc?.currentAddressLine1, kyc?.currentAddressLine2, kyc?.currentCity, kyc?.currentState, kyc?.currentPincode]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+        let address = addressParts.isEmpty ? "N/A" : addressParts.joined(separator: ", ")
         let borrowerModel = LOBorrower(
             name: borrowerName,
-            phone: borrower?.phoneNumber ?? "+91 XXXXX XXXXX",
+            phone: borrower?.phone ?? "+91 XXXXX XXXXX",
             email: borrower?.user?.email ?? "\(borrowerName.lowercased().replacingOccurrences(of: " ", with: "."))@email.com",
-            address: borrower?.address ?? "N/A",
-            employment: borrower?.employmentType ?? "N/A",
-            employer: borrower?.employer ?? "N/A",
-            monthlyIncome: "₹\(Int(borrower?.monthlyIncome ?? 0).formatted())",
+            address: address,
+            employment: kyc?.occupation ?? "N/A",
+            employer: kyc?.companyName ?? "N/A",
+            monthlyIncome: "₹\(Int(kyc?.monthlyIncome ?? 0).formatted())",
             yearsEmployed: 0
         )
         
@@ -140,7 +145,7 @@ struct LOServerApplication: Codable, Identifiable {
             case "draft": return .kycPending
             case "submitted": return .riskReview
             case "under_review": return .riskReview
-            case "escalated": return .approved
+            case "escalated": return .riskReview
             case "approved": return .approved
             case "rejected": return .rejected
             case "disbursed": return .disbursed
@@ -162,14 +167,48 @@ struct LOServerApplication: Codable, Identifiable {
         
         let risk: LORiskLevel = requestedAmount > 2_000_000 ? .high : (requestedAmount > 500_000 ? .medium : .low)
         
+        let creditScore = kyc?.creditScore ?? 0
+        let monthlyIncomeForRisk = kyc?.monthlyIncome ?? 0
+        let existingDebtsForRisk = kyc?.existingDebts ?? 0
+        
+        // Calculate EMI for DTI
+        let rateForRisk = (interestRate ?? loanProduct?.interestRate ?? 8.5) / 12 / 100
+        let nForRisk = Double(tenureMonths)
+        let emiForRisk = rateForRisk > 0
+            ? requestedAmount * rateForRisk * pow(1 + rateForRisk, nForRisk) / (pow(1 + rateForRisk, nForRisk) - 1)
+            : requestedAmount / nForRisk
+        let dtiRatio = monthlyIncomeForRisk > 0 ? (existingDebtsForRisk + emiForRisk) / monthlyIncomeForRisk : 0.0
+        
+        // Risk score: weighted from credit score (40%), DTI (30%), income (30%)
+        let creditScoreNorm = min(Double(max(creditScore - 300, 0)) / 600.0, 1.0)
+        let dtiScore = max(1.0 - dtiRatio, 0.0)
+        let incomeScore = min(monthlyIncomeForRisk / 200000.0, 1.0)
+        let riskScore = Int((creditScoreNorm * 0.4 + dtiScore * 0.3 + incomeScore * 0.3) * 100)
+        
+        let incomeStability: String = {
+            if monthlyIncomeForRisk > 100000 { return "Very Stable" }
+            if monthlyIncomeForRisk > 50000 { return "Stable" }
+            if monthlyIncomeForRisk > 20000 { return "Variable" }
+            return "Low"
+        }()
+        
+        let creditLabel: String = {
+            if creditScore >= 750 { return "Excellent" }
+            if creditScore >= 700 { return "Good" }
+            if creditScore >= 650 { return "Fair" }
+            return "Poor"
+        }()
+        
+        let maxEligible = monthlyIncomeForRisk > 0 ? monthlyIncomeForRisk * 60 : requestedAmount * 1.5
+        
         let riskProfile = LORiskProfile(
-            creditScore: 700,
-            incomeStability: "Stable",
-            repaymentHistory: "Good",
-            debtToIncomeRatio: 0.35,
-            existingLoans: 0,
-            riskScore: 50,
-            maxEligibleAmount: "₹\(Int(requestedAmount * 1.5).formatted())",
+            creditScore: creditScore,
+            incomeStability: incomeStability,
+            repaymentHistory: creditLabel,
+            debtToIncomeRatio: dtiRatio,
+            existingLoans: existingDebtsForRisk > 0 ? 1 : 0,
+            riskScore: riskScore,
+            maxEligibleAmount: "₹\(Int(maxEligible).formatted())",
             recommendedTenure: "\(tenureMonths / 12) Years"
         )
         
@@ -242,10 +281,10 @@ struct LOServerApplication: Codable, Identifiable {
             return (requestedAmount * r * pow(1 + r, n)) / (pow(1 + r, n) - 1)
         }()
         
-        let monthlyIncome = borrower?.monthlyIncome ?? 95000
-        let existingDebts: Double = 20000 // mock
+        let monthlyIncome = borrower?.kycProfile?.monthlyIncome ?? 0
+        let existingDebts: Double = borrower?.kycProfile?.existingDebts ?? 0
         let totalObligations = existingDebts + emi
-        let foir = (totalObligations / monthlyIncome) * 100
+        let foir = monthlyIncome > 0 ? (totalObligations / monthlyIncome) * 100 : 0
         
         return LoanDetailItem(
             id: UUID(uuidString: id) ?? UUID(),
@@ -259,9 +298,9 @@ struct LOServerApplication: Codable, Identifiable {
             interestRate: interestRate ?? loanProduct?.interestRate ?? 8.5,
             emiAmount: emi,
             processingFee: requestedAmount * 0.01,
-            creditScore: 742,
+            creditScore: borrower?.kycProfile?.creditScore ?? 0,
             monthlyIncome: monthlyIncome,
-            companyName: borrower?.employer ?? "Self-Employed",
+            companyName: borrower?.kycProfile?.companyName ?? borrower?.kycProfile?.occupation ?? "N/A",
             foirPercentage: min(foir, 100)
         )
     }
@@ -280,12 +319,22 @@ struct LOServerBorrower: Codable {
     let id: String
     let firstName: String
     let lastName: String
-    let phoneNumber: String?
-    let address: String?
-    let employmentType: String?
-    let employer: String?
-    let monthlyIncome: Double?
+    let phone: String?
     let user: LOServerUser?
+    let kycProfile: LOServerKYCProfile?
+}
+
+struct LOServerKYCProfile: Codable {
+    let occupation: String?
+    let companyName: String?
+    let monthlyIncome: Double?
+    let existingDebts: Double?
+    let creditScore: Int?
+    let currentAddressLine1: String?
+    let currentAddressLine2: String?
+    let currentCity: String?
+    let currentState: String?
+    let currentPincode: String?
 }
 
 struct LOServerUser: Codable {

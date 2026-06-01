@@ -79,6 +79,7 @@ export class ApplicationManagerController {
         borrower: {
           include: {
             user: { select: { email: true } },
+            kycProfile: true,
           },
         },
         loanProduct: true,

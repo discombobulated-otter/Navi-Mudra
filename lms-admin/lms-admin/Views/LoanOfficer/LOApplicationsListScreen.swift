@@ -13,7 +13,7 @@ struct LOApplicationsListScreen: View {
     @State private var selectedStatuses = Set<String>()
     @State private var selectedLoanTypes = Set<String>()
     @State private var sortOrder: LOSortOrder? = nil
-    @State private var selectedSegment  = 0  // 0: Total, 1: Approved, 2: Rejected
+    @State private var selectedSegment  = 0  // 0: All, 1: Pending, 2: Escalated, 3: Approved, 4: Rejected, 5: Disbursed
 
     enum LOSortOrder: String, CaseIterable {
         case dateNewest = "Newest First"
@@ -24,12 +24,24 @@ struct LOApplicationsListScreen: View {
 
     var filteredApplications: [LOLoanApplication] {
         let isPreview = isRunningInPreview()
-        var results = (apiViewModel.applications.isEmpty && isPreview) ? viewModel.applications : apiViewModel.applications.map { $0.toDisplayModel() }
+        let serverApps = apiViewModel.applications
+        var results = (serverApps.isEmpty && isPreview) ? viewModel.applications : serverApps.map { $0.toDisplayModel() }
 
-        if selectedSegment == 1 {
-            results = results.filter { $0.stage == .approved }
-        } else if selectedSegment == 2 {
-            results = results.filter { $0.stage == .rejected }
+        switch selectedSegment {
+        case 1: // Pending (submitted / under_review)
+            let pendingIds = Set(serverApps.filter { $0.status == "submitted" || $0.status == "under_review" }.map { String($0.id.prefix(8)).uppercased() })
+            results = results.filter { pendingIds.contains($0.id) }
+        case 2: // Escalated
+            let escalatedIds = Set(serverApps.filter { $0.status == "escalated" }.map { String($0.id.prefix(8)).uppercased() })
+            results = results.filter { escalatedIds.contains($0.id) }
+        case 3: // Approved / Disbursed
+            let approvedIds = Set(serverApps.filter { $0.status == "approved" || $0.status == "disbursed" }.map { String($0.id.prefix(8)).uppercased() })
+            results = results.filter { approvedIds.contains($0.id) }
+        case 4: // Rejected
+            let rejectedIds = Set(serverApps.filter { $0.status == "rejected" }.map { String($0.id.prefix(8)).uppercased() })
+            results = results.filter { rejectedIds.contains($0.id) }
+        default: // 0 = All
+            break
         }
 
         if !searchText.isEmpty {
@@ -103,9 +115,11 @@ struct LOApplicationsListScreen: View {
                
                 // Segmented control
                 Picker("Application Status", selection: $selectedSegment) {
-                    Text("Pending").tag(0)
-                    Text("Approved").tag(1)
-                    Text("Rejected").tag(2)
+                    Text("All").tag(0)
+                    Text("Pending").tag(1)
+                    Text("Escalated").tag(2)
+                    Text("Approved").tag(3)
+                    Text("Rejected").tag(4)
                 }
                 .pickerStyle(.segmented)
 

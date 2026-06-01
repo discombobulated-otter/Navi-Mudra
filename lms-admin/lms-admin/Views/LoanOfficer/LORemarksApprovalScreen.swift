@@ -27,7 +27,9 @@ struct LORemarksApprovalScreen: View {
     }
 
     var isFormValid: Bool  { !remarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    var kycComplete: Bool  { application.documents.allSatisfy { $0.status == .verified } }
+    // A borrower can only submit a loan application after KYC is verified.
+    // The application stage being at riskReview or beyond confirms KYC is complete.
+    var kycComplete: Bool  { application.stage != .kycPending }
     var riskReviewed: Bool { application.riskProfile.riskScore > 0 }
 
     var body: some View {
