@@ -10,6 +10,11 @@ import Foundation
 // MARK: - MockData Namespace
 enum MockData {
 
+    // MARK: - Bank-wide Base Lending Rate (BLR)
+    /// Reference rate used across all loan products (similar to MCLR / repo-linked rate).
+    /// Effective rate for any loan = baseLendingRate + category-specific rateMargin.
+    static let baseLendingRate: Double = 8.5
+
     // MARK: - Shared Profile
     static var profile: BorrowerProfile = {
         let userId = UUID()
@@ -55,9 +60,12 @@ enum MockData {
         let iconBg: String      // hex
         let iconFg: String      // hex
         let type: LoanType
-        let defaultInterestRate: Double   // annual %
+        let rateMargin: Double            // spread over baseLendingRate (can be negative)
         let maxAmount: Double
         let tenureOptions: [Int]          // in months
+
+        /// Effective annual interest rate = baseLendingRate + rateMargin
+        var defaultInterestRate: Double { MockData.baseLendingRate + rateMargin }
     }
 
     static let loanTypes: [LoanTypeItem] = [
@@ -67,7 +75,7 @@ enum MockData {
             subtitle: "Up to ₹50L",
             iconBg: "EDE8FD", iconFg: "7E58F4",
             type: .home,
-            defaultInterestRate: 8.5,
+            rateMargin: -0.60,
             maxAmount: 5_000_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -77,7 +85,7 @@ enum MockData {
             subtitle: "Up to ₹10L",
             iconBg: "FFF8DC", iconFg: "B8860B",
             type: .personal,
-            defaultInterestRate: 11.5,
+            rateMargin: 2.40,
             maxAmount: 1_000_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -87,7 +95,7 @@ enum MockData {
             subtitle: "Up to ₹20L",
             iconBg: "E3F9ED", iconFg: "1A9A52",
             type: .vehicle,
-            defaultInterestRate: 9.75,
+            rateMargin: 0.65,
             maxAmount: 2_000_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -97,7 +105,7 @@ enum MockData {
             subtitle: "Up to ₹15L",
             iconBg: "FFE8D6", iconFg: "C05010",
             type: .education,
-            defaultInterestRate: 10.0,
+            rateMargin: 0.90,
             maxAmount: 1_500_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -107,7 +115,7 @@ enum MockData {
             subtitle: "Up to ₹30L",
             iconBg: "E8F4FF", iconFg: "1565C0",
             type: .business,
-            defaultInterestRate: 13.0,
+            rateMargin: 3.90,
             maxAmount: 3_000_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -117,7 +125,7 @@ enum MockData {
             subtitle: "Up to ₹25L",
             iconBg: "FFE8FD", iconFg: "C05090",
             type: .gold,
-            defaultInterestRate: 7.9,
+            rateMargin: -1.20,
             maxAmount: 2_500_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -127,7 +135,7 @@ enum MockData {
             subtitle: "Up to ₹12L",
             iconBg: "E3F9ED", iconFg: "1A9A52",
             type: .insurance,
-            defaultInterestRate: 9.0,
+            rateMargin: -0.10,
             maxAmount: 1_200_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -137,7 +145,7 @@ enum MockData {
             subtitle: "Up to ₹8L",
             iconBg: "EDE8FD", iconFg: "7E58F4",
             type: .taxation,
-            defaultInterestRate: 10.5,
+            rateMargin: 1.40,
             maxAmount: 800_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -147,7 +155,7 @@ enum MockData {
             subtitle: "Up to ₹5L",
             iconBg: "FFF8DC", iconFg: "B8860B",
             type: .quick,
-            defaultInterestRate: 14.5,
+            rateMargin: 5.40,
             maxAmount: 500_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         ),
@@ -157,7 +165,7 @@ enum MockData {
             subtitle: "Up to ₹40L",
             iconBg: "E8F4FF", iconFg: "1565C0",
             type: .government,
-            defaultInterestRate: 6.5,
+            rateMargin: -2.60,
             maxAmount: 4_000_000,
             tenureOptions: [6, 9, 12, 18, 24, 36, 48, 60]
         )
