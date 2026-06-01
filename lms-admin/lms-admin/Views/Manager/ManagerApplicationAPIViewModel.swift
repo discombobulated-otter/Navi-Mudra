@@ -14,8 +14,8 @@ class ManagerApplicationAPIViewModel {
 
     var totalDisbursedAmount: Double {
         allApplications
-            .filter { $0.status == "disbursed" || $0.status == "active" || $0.status == "closed" }
-            .reduce(0) { $0 + ($1.approvedAmount ?? $1.requestedAmount) }
+            .filter { $0.status == "disbursed" }
+            .reduce(0) { $0 + ($1.disbursedAmount ?? $1.approvedAmount ?? $1.requestedAmount) }
     }
 
     var disbursedAmountText: String {
@@ -24,7 +24,11 @@ class ManagerApplicationAPIViewModel {
     }
 
     var activeLoansCount: Int {
-        allApplications.filter { $0.status == "disbursed" || $0.status == "active" }.count
+        allApplications.filter { $0.status == "disbursed" }.count
+    }
+
+    var pendingEscalatedCount: Int {
+        allApplications.filter { $0.status == "escalated" }.count
     }
 
     // MARK: - Fetch Escalated Applications (for PendingApprovalsView)

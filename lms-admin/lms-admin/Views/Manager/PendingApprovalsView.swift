@@ -31,18 +31,25 @@ struct PendingApprovalsView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            
-            
             ScrollView {
                 VStack(spacing: 18) {
-                    
+
                     // MARK: - Search Bar
                     searchBar
                         .padding(.top, 4)
-                    
-                    // MARK: - Status Bar (count + sort)
+
+                    // MARK: - Segmented Filter
+                    Picker("Filter", selection: $selectedFilter) {
+                        Text("All").tag(ApprovalFilter.all)
+                        Text("Escalated").tag(ApprovalFilter.inReview)
+                        Text("Disbursed").tag(ApprovalFilter.approved)
+                        Text("Rejected").tag(ApprovalFilter.rejected)
+                    }
+                    .pickerStyle(.segmented)
+
+                    // MARK: - Status Bar
                     statusBar
-                    
+
                     // MARK: - Approval Cards List
                     ForEach(sortedItems) { item in
                         let isPreview = isRunningInPreview()
@@ -92,62 +99,47 @@ struct PendingApprovalsView: View {
     
 
     // MARK: - Search Bar
-    
+
     private var searchBar: some View {
-        HStack(spacing: 12) {
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                
-                TextField("Search borrower or loan...", text: $searchText)
-                    .font(.subheadline)
-                
-                if !searchText.isEmpty {
-                    Button(action: { searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+
+            TextField("Search borrower or loan...", text: $searchText)
+                .font(.subheadline)
+
+            if !searchText.isEmpty {
+                Button(action: { searchText = "" }) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
                 }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(Color(uiColor: .systemBackground))
-                    .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-            )
-            
-            // Filter Menu
-            Menu {
-                Button(action: { selectedFilter = .all }) {
-                    Label("All",       systemImage: selectedFilter == .all       ? "checkmark" : "")
-                }
-                Button(action: { selectedFilter = .inReview }) {
-                    Label("Escalated", systemImage: selectedFilter == .inReview  ? "checkmark" : "")
-                }
-                Button(action: { selectedFilter = .approved }) {
-                    Label("Disbursed", systemImage: selectedFilter == .approved  ? "checkmark" : "")
-                }
-                Button(action: { selectedFilter = .rejected }) {
-                    Label("Rejected",  systemImage: selectedFilter == .rejected  ? "checkmark" : "")
-                }
-            } label: {
-                Image(systemName: "line.3.horizontal.decrease.circle")
-                    .font(.title2)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(Color(uiColor: .systemBackground))
+                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
+        )
     }
     
     // MARK: - Status Bar
-    // Shows "X awaiting your decision" and sort dropdown
-    
+
     private var statusBar: some View {
         HStack {
-            Text("\(filteredItems.count) awaiting your decision")
+            let label: String = {
+                switch selectedFilter {
+                case .all:      return "\(filteredItems.count) total applications"
+                case .inReview: return "\(filteredItems.count) awaiting decision"
+                case .approved: return "\(filteredItems.count) disbursed"
+                case .rejected: return "\(filteredItems.count) rejected"
+                case .pending:  return "\(filteredItems.count) pending"
+                }
+            }()
+            Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            
             Spacer()
         }
     }
