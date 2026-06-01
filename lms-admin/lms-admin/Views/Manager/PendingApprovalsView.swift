@@ -58,9 +58,11 @@ struct PendingApprovalsView: View {
                             ?? apiViewModel.allApplications.first(where: { UUID(uuidString: $0.id) == item.id })
                         let detailItem = serverApp?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
                         if let detailItem = detailItem {
+                            let appStatus = serverApp?.status ?? item.status
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
                                 serverApplication: serverApp,
+                                applicationStatus: appStatus,
                                 onApprove: { viewModel.processApplication(id: item.id) },
                                 onReject:  { viewModel.processApplication(id: item.id) },
                                 onSendBack: { viewModel.processApplication(id: item.id) },
@@ -69,6 +71,7 @@ struct PendingApprovalsView: View {
                             )) {
                                 ApprovalCardView(
                                     item: item,
+                                    showActions: selectedFilter == .all,
                                     onApprove:  { viewModel.processApplication(id: item.id) },
                                     onReject:   { viewModel.processApplication(id: item.id) },
                                     onSendBack: { viewModel.processApplication(id: item.id) }
@@ -76,7 +79,7 @@ struct PendingApprovalsView: View {
                             }
                             .buttonStyle(.plain)
                         } else {
-                            ApprovalCardView(item: item, onApprove: {}, onReject: {}, onSendBack: {})
+                            ApprovalCardView(item: item, showActions: selectedFilter == .all, onApprove: {}, onReject: {}, onSendBack: {})
                         }
                     }
                 }

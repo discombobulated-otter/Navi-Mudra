@@ -56,6 +56,12 @@ export class ApplicationManagerController {
         },
         loanProduct: true,
         documents: true,
+        assignedOfficer: {
+          select: { name: true, employeeCode: true },
+        },
+        assignedManager: {
+          select: { name: true },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -139,6 +145,12 @@ export class ApplicationManagerController {
         },
         loanProduct: true,
         documents: true,
+        assignedOfficer: {
+          select: { name: true, employeeCode: true },
+        },
+        assignedManager: {
+          select: { name: true },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     });
