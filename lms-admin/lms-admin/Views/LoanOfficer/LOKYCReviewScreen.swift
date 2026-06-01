@@ -10,6 +10,8 @@ struct LOKYCReviewScreen: View {
     @State private var documents: [LOKYCDocument] = []
     @State private var showApproveAlert  = false
     @State private var selectedDocument: LOKYCDocument? = nil
+    @State private var showSuccessAlert = false
+    @State private var showReuploadSuccessAlert = false
 
     var verifiedCount: Int { documents.filter { $0.status == .verified }.count }
     var allReviewed: Bool  { !documents.contains { $0.status == .pending } }
@@ -105,14 +107,18 @@ struct LOKYCReviewScreen: View {
                     Button("Request Re-upload") {
                         Task {
                             let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reupload_required")
-                            if success { dismiss() }
+                            if success { 
+                                await MainActor.run { showReuploadSuccessAlert = true }
+                            }
                         }
                     }
                 } else {
                     Button("Approve KYC") {
                         Task {
                             let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "verified")
-                            if success { dismiss() }
+                            if success { 
+                                await MainActor.run { showSuccessAlert = true }
+                            }
                         }
                     }
                 }
@@ -124,6 +130,16 @@ struct LOKYCReviewScreen: View {
             Text(allReviewed
                  ? (hasRejected ? "Some documents were rejected. Request the borrower to re-upload them?" : "All KYC documents have been verified. Approve KYC?")
                  : "Not all documents are verified yet. Please review all documents before making a decision.")
+        }
+        .alert("KYC Approved", isPresented: $showSuccessAlert) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text("KYC has been successfully approved.")
+        }
+        .alert("Re-upload Requested", isPresented: $showReuploadSuccessAlert) {
+            Button("OK") { dismiss() }
+        } message: {
+            Text("Successfully requested re-upload from borrower.")
         }
         .sheet(item: $selectedDocument) { doc in
             if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
