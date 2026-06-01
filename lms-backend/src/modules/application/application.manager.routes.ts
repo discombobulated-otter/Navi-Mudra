@@ -6,6 +6,9 @@ const router = Router();
 // GET /api/v1/manager/officers
 router.get('/officers', applicationManagerController.listOfficers);
 
+// GET /api/v1/manager/applications/all — must be before /:id
+router.get('/all', applicationManagerController.listAllApplications);
+
 // GET /api/v1/manager/applications
 router.get('/', applicationManagerController.listEscalatedApplications);
 

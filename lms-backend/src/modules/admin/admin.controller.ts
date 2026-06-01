@@ -5,6 +5,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { z } from 'zod';
 import { validate } from '../../middlewares/validate.middleware';
+import { prisma } from '../../config/prisma';
 
 export const inviteEmployeeSchema = z.object({
   body: z.object({
@@ -106,6 +107,154 @@ export class AdminController {
     const { status } = req.body;
     const employee = await adminService.setEmployeeStatus(id, status);
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Employee status updated', employee));
+  });
+
+  // ── NEW: Bank-wide aggregate stats ──────────────────────────────────────────
+  getStats = asyncHandler(async (_req: Request, res: Response) => {
+    const [
+      totalApplications,
+      totalBorrowers,
+      totalBranches,
+      employees,
+      statusGroups,
+      loanTypeGroups,
+      disbursedAgg,
+      activeLoansCount,
+      npaLoansCount,
+    ] = await Promise.all([
+      prisma.loanApplication.count(),
+      prisma.borrowerProfile.count(),
+      prisma.branch.count(),
+      prisma.bankEmployee.findMany({ select: { role: true, status: true } }),
+      prisma.loanApplication.groupBy({
+        by: ['status'],
+        _count: { status: true },
+      }),
+      prisma.loanApplication.groupBy({
+        by: ['loanType'],
+        _count: { loanType: true },
+      }),
+      prisma.loanApplication.aggregate({
+        where: { status: { in: ['disbursed', 'active', 'closed'] } },
+        _sum: { disbursedAmount: true },
+      }),
+      prisma.activeLoan.count({ where: { loanStatus: 'active' } }),
+      prisma.activeLoan.count({ where: { loanStatus: 'npa' } }),
+    ]);
+
+    const totalEmployees = employees.filter((e) => e.role !== 'admin').length;
+
+    // Build per-status counts
+    const statusMap: Record<string, number> = {};
+    for (const g of statusGroups) {
+      statusMap[g.status] = g._count.status;
+    }
+
+    // Loan-type distribution
+    const loanTypeCounts = loanTypeGroups.map((g) => ({
+      loanType: g.loanType,
+      count: g._count.loanType,
+    }));
+
+    // NPA ratio = npa active loans / all active loans
+    const totalActiveForRatio = activeLoansCount + npaLoansCount;
+    const npaRatio = totalActiveForRatio > 0
+      ? (npaLoansCount / totalActiveForRatio) * 100
+      : 0;
+
+    const stats = {
+      totalApplications,
+      totalBorrowers,
+      totalEmployees,
+      totalBranches,
+      totalDisbursedAmount: disbursedAgg._sum.disbursedAmount ?? 0,
+      activeLoans: activeLoansCount,
+      npaRatio: Math.round(npaRatio * 10) / 10,
+      pendingCount: statusMap['submitted'] ?? 0,
+      approvedCount: (statusMap['approved'] ?? 0) + (statusMap['escalated'] ?? 0),
+      rejectedCount: statusMap['rejected'] ?? 0,
+      disbursedCount: statusMap['disbursed'] ?? 0,
+      loanTypeCounts,
+    };
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Stats retrieved', stats));
+  });
+
+  // ── NEW: List all loan products ──────────────────────────────────────────────
+  listLoanProducts = asyncHandler(async (_req: Request, res: Response) => {
+    const products = await prisma.loanProduct.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        loanType: true,
+        interestRate: true,
+        processingFee: true,
+        penaltyRate: true,
+        minimumAmount: true,
+        maximumAmount: true,
+        minimumTenure: true,
+        maximumTenure: true,
+        minimumSalary: true,
+        minimumCreditScore: true,
+        isActive: true,
+        isClosed: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan products retrieved', products));
+  });
+
+  // ── NEW: Update a loan product's configurable fields ────────────────────────
+  updateLoanProduct = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const {
+      interestRate,
+      processingFee,
+      penaltyRate,
+      minimumAmount,
+      maximumAmount,
+      minimumTenure,
+      maximumTenure,
+      minimumSalary,
+      minimumCreditScore,
+      isActive,
+    } = req.body;
+
+    const product = await prisma.loanProduct.update({
+      where: { id },
+      data: {
+        ...(interestRate !== undefined && { interestRate: Number(interestRate) }),
+        ...(processingFee !== undefined && { processingFee: Number(processingFee) }),
+        ...(penaltyRate !== undefined && { penaltyRate: Number(penaltyRate) }),
+        ...(minimumAmount !== undefined && { minimumAmount: Number(minimumAmount) }),
+        ...(maximumAmount !== undefined && { maximumAmount: Number(maximumAmount) }),
+        ...(minimumTenure !== undefined && { minimumTenure: Number(minimumTenure) }),
+        ...(maximumTenure !== undefined && { maximumTenure: Number(maximumTenure) }),
+        ...(minimumSalary !== undefined && { minimumSalary: Number(minimumSalary) }),
+        ...(minimumCreditScore !== undefined && { minimumCreditScore: Number(minimumCreditScore) }),
+        ...(isActive !== undefined && { isActive: Boolean(isActive) }),
+      },
+      select: {
+        id: true,
+        name: true,
+        loanType: true,
+        interestRate: true,
+        processingFee: true,
+        penaltyRate: true,
+        minimumAmount: true,
+        maximumAmount: true,
+        minimumTenure: true,
+        maximumTenure: true,
+        minimumSalary: true,
+        minimumCreditScore: true,
+        isActive: true,
+        updatedAt: true,
+      },
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan product updated', product));
   });
 }
 

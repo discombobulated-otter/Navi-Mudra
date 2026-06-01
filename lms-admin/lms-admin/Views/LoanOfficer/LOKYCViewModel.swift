@@ -107,34 +107,11 @@ struct LOKYCProfileResponse: Codable {
         
         let domainDocs = documents.map { $0.toDomainModel() }
         
-        // Add userPhoto and digitalSignature as viewable documents if available
-        var allDocs = domainDocs
-        if let photoUrl = userPhotoUrl, !photoUrl.isEmpty {
-            allDocs.append(LOKYCDocument(
-                name: "Live Photograph",
-                type: "photograph",
-                status: .verified,
-                remarks: "",
-                networkId: nil,
-                url: photoUrl
-            ))
-        }
-        if let sigUrl = digitalSignatureUrl, !sigUrl.isEmpty {
-            allDocs.append(LOKYCDocument(
-                name: "Digital Signature",
-                type: "signature",
-                status: .verified,
-                remarks: "",
-                networkId: nil,
-                url: sigUrl
-            ))
-        }
-        
         return LOKYCProfileModel(
             id: id,
             status: domainStatus,
             borrowerName: "\(borrower.firstName) \(borrower.lastName)",
-            documents: allDocs
+            documents: domainDocs
         )
     }
 }

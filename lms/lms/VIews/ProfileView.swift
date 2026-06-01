@@ -694,12 +694,13 @@ private struct ProfileAllApplicationsTrackerCard: View {
         case .disbursed: return "Disbursed"
         case .active: return "Active"
         case .closed: return "Closed"
+        case .escalated: return "Escalated"
         }
     }
 
     private func applicationStatusColor(_ status: ApplicationStatus) -> Color {
         switch status {
-        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.success
+        case .approved, .disbursed, .active, .escalated, .closed: return AppTheme.Colors.success
         case .draft, .submitted, .underReview: return AppTheme.Colors.warning
         case .rejected: return AppTheme.Colors.danger
         }
@@ -707,7 +708,7 @@ private struct ProfileAllApplicationsTrackerCard: View {
 
     private func applicationStatusBackground(_ status: ApplicationStatus) -> Color {
         switch status {
-        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.successLight
+        case .approved, .disbursed, .active, .closed, .escalated: return AppTheme.Colors.successLight
         case .draft, .submitted, .underReview: return Color(hex: "FFF3E0")
         case .rejected: return Color(hex: "FFEBEB")
         }

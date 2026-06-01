@@ -289,18 +289,22 @@ final class LoanApplicationFlowViewModel {
         firstName    = profile.firstName
         lastName     = profile.lastName
         gender       = profile.gender ?? ""
-        panNumber    = profile.panNumber ?? ""
+        if let dob   = profile.dateOfBirth { dateOfBirth = dob }
+
+        // On the iOS side, all profile data lives in BorrowerProfile.
+        // The backend syncs kyc_profiles fields back into BorrowerProfile on fetch.
+        panNumber    = profile.panNumber    ?? ""
         aadharNumber = profile.aadharNumber ?? ""
         addressLine1 = profile.currentAddressLine1 ?? ""
         addressLine2 = profile.currentAddressLine2 ?? ""
-        city         = profile.currentCity ?? ""
-        state        = profile.currentState ?? ""
+        city         = profile.currentCity    ?? ""
+        state        = profile.currentState   ?? ""
         pincode      = profile.currentPincode ?? ""
-        occupation   = profile.occupation ?? ""
+        occupation   = profile.occupation  ?? ""
         companyName  = profile.companyName ?? ""
-        if let dob   = profile.dateOfBirth { dateOfBirth = dob }
-        if let inc   = profile.monthlyIncome { monthlyIncome = String(format: "%.0f", inc) }
-        if let debt  = profile.existingDebts { existingDebts = String(format: "%.0f", debt) }
+
+        if let inc  = profile.monthlyIncome  { monthlyIncome = String(format: "%.0f", inc) }
+        if let debt = profile.existingDebts  { existingDebts = String(format: "%.0f", debt) }
     }
 
     // MARK: - Document attach / remove
@@ -340,89 +344,44 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            let isDemo = TokenManager.shared.accessToken == "demo_access_token"
-            
-            var app: LoanApplication
-            
-            if let existingId = existingApplicationId, let existing = draftApplication {
-                // Resume existing application
-                app = existing
-            } else if !isDemo {
-                // 1. Create draft application on server
-                // Look up real product in case the current one is a dummy (from race condition)
-                let realProduct = vm.dataStore.products.first(where: { $0.loanType == product.loanType }) ?? product
-                
-                app = try await vm.createLoanApplicationOnServer(
-                    productId: realProduct.id,
-                    loanType: product.loanType,
-                    requestedAmount: requestedAmount,
-                    tenureMonths: tenureMonths
-                )
-            } else {
-                // 1. Create draft application locally
-                app = try vm.createNewLoanApplication(
-                    productId: product.id,
-                    requestedAmount: requestedAmount,
-                    tenureMonths: tenureMonths
-                )
-            }
+            // 1. Create application on server
+            var app = try await vm.createLoanApplicationOnServer(
+                productId: product.id,
+                requestedAmount: requestedAmount,
+                tenureMonths: tenureMonths
+            )
 
-            // 2. Build updated BorrowerProfile from Step 2 edits and persist
-            // (We write back only if the user changed something.)
-            // Note: BorrowerViewModel does not expose updateProfile directly,
-            // so we save via the dataStore-aware path used in completeOnboarding.
+            // 2. Persist any edits the user made in Step 2 back to the KYC profile
+            if var updatedProfile = vm.session.profile {
+                updatedProfile.occupation   = occupation.isEmpty ? updatedProfile.occupation : occupation
+                updatedProfile.companyName  = companyName.isEmpty ? updatedProfile.companyName : companyName
+                updatedProfile.monthlyIncome = Double(monthlyIncome)
+                updatedProfile.existingDebts = Double(existingDebts)
+                updatedProfile.currentAddressLine1 = addressLine1.isEmpty ? updatedProfile.currentAddressLine1 : addressLine1
+                updatedProfile.currentAddressLine2 = addressLine2.isEmpty ? updatedProfile.currentAddressLine2 : addressLine2
+                updatedProfile.currentCity    = city.isEmpty    ? updatedProfile.currentCity    : city
+                updatedProfile.currentState   = state.isEmpty   ? updatedProfile.currentState   : state
+                updatedProfile.currentPincode = pincode.isEmpty ? updatedProfile.currentPincode : pincode
+                try? await vm.updateProfile(updatedProfile)
+            }
 
             // 3. Attach uploaded documents to application
             let userId = vm.session.profile?.userId ?? UUID()
             for item in uploadedDocuments {
-                if !isDemo {
-                    var remoteUrl = item.fileURL
-                    if !item.fileURL.absoluteString.hasPrefix("http") {
-                        if let fileData = try? Data(contentsOf: item.fileURL) {
-                            remoteUrl = try await vm.uploadMediaToS3(
-                                fileData: fileData,
-                                filename: item.fileName,
-                                mimeType: item.fileType == .pdf ? "application/pdf" : "image/jpeg"
-                            )
-                        }
-                    }
-                    try await vm.addDocumentToApplicationOnServer(
-                        applicationId: app.id,
-                        documentType: item.requiredType.documentType,
-                        name: item.fileName,
-                        documentUrl: remoteUrl
-                    )
-                } else {
-                    let doc = LoanDocument(
-                        applicationId: app.id,
-                        documentType: item.requiredType.documentType,
-                        name: item.fileName,
-                        documentUrl: item.fileURL,
-                        uploadedBy: userId
-                    )
-                    try await vm.addDocumentToApplication(doc, applicationId: app.id)
-                }
-            }
-
-            if !isDemo {
-                // 4. Submit on server
-                try await vm.submitLoanApplicationOnServer(
-                    app.id,
-                    requestedAmount: requestedAmount,
-                    tenureMonths: tenureMonths
+                try await vm.addDocumentToApplicationOnServer(
+                    applicationId: app.id,
+                    documentType: item.requiredType.documentType,
+                    name: item.fileName,
+                    documentUrl: item.fileURL
                 )
-                // Refresh local applications from server to reflect this submission
-                await vm.fetchApplications()
-                app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
-            } else {
-                // 4. Submit locally
-                app.requestedAmount = requestedAmount
-                app.tenureMonths = tenureMonths
-                try await vm.submitLoanApplication(app)
+                // Refresh local app reference after each mutation
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
             }
 
-            submittedApplication = app
+            // 4. Submit
+            try await vm.submitLoanApplicationOnServer(app.id)
+
+            submittedApplication = vm.session.applications.first(where: { $0.id == app.id })
             isSubmitted = true
 
         } catch let error as BorrowerError {

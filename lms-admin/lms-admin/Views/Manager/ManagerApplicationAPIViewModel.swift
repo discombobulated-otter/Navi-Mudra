@@ -1,20 +1,38 @@
 import SwiftUI
 
 // MARK: - Manager Application API ViewModel
-// Connects the Manager views to the backend API for escalated applications.
+// Connects the Manager views to the backend API for applications.
 
 @Observable
 class ManagerApplicationAPIViewModel {
     var escalatedApplications: [LOServerApplication] = []
+    var allApplications: [LOServerApplication] = []
     var isLoading = false
     var errorMessage: String? = nil
-    
-    // MARK: - Fetch Escalated Applications
-    
+
+    // MARK: - Computed Portfolio Metrics (from live data)
+
+    var totalDisbursedAmount: Double {
+        allApplications
+            .filter { $0.status == "disbursed" || $0.status == "active" || $0.status == "closed" }
+            .reduce(0) { $0 + ($1.approvedAmount ?? $1.requestedAmount) }
+    }
+
+    var disbursedAmountText: String {
+        let inLakhs = totalDisbursedAmount / 100_000
+        return "₹\(String(format: "%.1f", inLakhs))L"
+    }
+
+    var activeLoansCount: Int {
+        allApplications.filter { $0.status == "disbursed" || $0.status == "active" }.count
+    }
+
+    // MARK: - Fetch Escalated Applications (for PendingApprovalsView)
+
     func loadEscalatedApplications() async {
         isLoading = true
         errorMessage = nil
-        
+
         do {
             let response: [LOServerApplication] = try await NetworkService.shared.request(
                 path: "manager/applications"
@@ -23,8 +41,22 @@ class ManagerApplicationAPIViewModel {
         } catch {
             self.errorMessage = "Failed to load applications: \(error.localizedDescription)"
         }
-        
+
         isLoading = false
+    }
+
+    // MARK: - Fetch All Applications (for portfolio metrics)
+
+    func loadAllApplications() async {
+        do {
+            let response: [LOServerApplication] = try await NetworkService.shared.request(
+                path: "manager/applications/all"
+            )
+            self.allApplications = response
+        } catch {
+            // Fallback: use escalated list if all-apps endpoint not available
+            self.allApplications = self.escalatedApplications
+        }
     }
     
     // MARK: - Get Application Detail

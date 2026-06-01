@@ -19,6 +19,44 @@ export class ApplicationManagerController {
     }
   }
 
+  // GET /api/v1/manager/applications/all — all statuses for portfolio metrics
+  listAllApplications = asyncHandler(async (req: Request, res: Response) => {
+    const managerId = req.user!.userId;
+
+    const manager = await prisma.bankEmployee.findUnique({
+      where: { userId: managerId },
+    });
+
+    if (!manager) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const applications = await prisma.loanApplication.findMany({
+      where: {
+        OR: [
+          { assignedManagerId: manager.id },
+          { ifscCode: manager.ifscCode },
+        ],
+      },
+      select: {
+        id: true,
+        status: true,
+        requestedAmount: true,
+        approvedAmount: true,
+        disbursedAmount: true,
+        loanType: true,
+        applicationDate: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'All applications retrieved', applications)
+    );
+  });
+
   // GET /api/v1/manager/officers
   listOfficers = asyncHandler(async (req: Request, res: Response) => {
     const managerId = req.user!.userId;
@@ -79,6 +117,7 @@ export class ApplicationManagerController {
         borrower: {
           include: {
             user: { select: { email: true } },
+            kycProfile: true,
           },
         },
         loanProduct: true,

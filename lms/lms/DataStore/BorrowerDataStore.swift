@@ -147,7 +147,7 @@ public final class BorrowerDataStore {
     
     public func createLoanApplication(
         borrowerId: UUID,
-        productId: UUID,
+        productId: String,
         requestedAmount: Double,
         tenureMonths: Int
     ) throws -> LoanApplication {
@@ -330,11 +330,11 @@ public final class BorrowerDataStore {
     private func seedMockProducts() {
         let types: [LoanType] = LoanType.allCases
         self.products = types.enumerated().map { idx, type in
-            let id = UUID()
+            let id = UUID().uuidString
             let documentTypes = ["Identity Proof", "Income Proof", "Bank Statement"]
             let reqDocs = documentTypes.map { docType in
                 LoanProductDocument(
-                    id: UUID(),
+                    id: UUID().uuidString,
                     loanProductId: id,
                     documentType: docType,
                     isMandatory: true,
@@ -343,9 +343,9 @@ public final class BorrowerDataStore {
             }
             
             // Build a simple Form Template for this product
-            let pageId = UUID()
+            let pageId = UUID().uuidString
             let field1 = LoanFormField(
-                id: UUID(),
+                id: UUID().uuidString,
                 pageId: pageId,
                 label: "Monthly Income",
                 fieldKey: "monthly_income",
@@ -359,7 +359,7 @@ public final class BorrowerDataStore {
                 createdAt: Date()
             )
             let field2 = LoanFormField(
-                id: UUID(),
+                id: UUID().uuidString,
                 pageId: pageId,
                 label: "Purpose of Loan",
                 fieldKey: "purpose",
@@ -384,7 +384,7 @@ public final class BorrowerDataStore {
             )
             
             let template = LoanFormTemplate(
-                id: UUID(),
+                id: UUID().uuidString,
                 loanProductId: id,
                 title: "\(type.rawValue.capitalized) Loan Application Form",
                 loanType: type,

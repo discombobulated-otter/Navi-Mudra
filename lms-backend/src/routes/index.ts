@@ -122,6 +122,7 @@ import adminRouter from '../modules/admin/admin.routes';
 import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
 import applicationRouter from '../modules/application/application.routes';
 import loanRouter from '../modules/loan/loan.routes';
+import productRouter from '../modules/product/product.routes';
 import officerApplicationRouter from '../modules/application/application.officer.routes';
 import managerApplicationRouter from '../modules/application/application.manager.routes';
 import productRouter from '../modules/product/product.routes';
@@ -148,6 +149,7 @@ router.use('/products', productRouter);
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);
 router.use('/loans', loanRouter);
+router.use('/products', productRouter);
 
 // Protected officer routes
 router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);

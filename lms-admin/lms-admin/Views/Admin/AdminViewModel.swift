@@ -88,12 +88,13 @@ public enum AdminUserStatus: String, CaseIterable {
 
 public struct AdminLoanConfig: Identifiable {
     public let id: UUID
+    public var serverId: String          // real DB UUID string for PATCH
     public var loanType: LoanType
     public var name: String
     public var icon: String
     public var iconColor: Color
     public var interestRate: Double      // annual %
-    public var processingFee: Double     // %
+    public var processingFee: Double     // ₹ flat fee
     public var penaltyRate: Double       // %
     public var minAmount: Double         // ₹
     public var maxAmount: Double         // ₹
@@ -213,6 +214,9 @@ public final class AdminViewModel {
     public var showToast: Bool    = false
     public var toastMessage: String = ""
 
+    // MARK: - Loading states
+    public var isLoadingLoanProducts = false
+
     // MARK: - Admin Identity
     public var adminName: String
 
@@ -249,6 +253,130 @@ public final class AdminViewModel {
     public var isLoadingUsers = false
     
     // MARK: - Actions
+
+    /// Loads bank-wide aggregate stats from /admin/stats
+    public func loadStats() async {
+        struct StatsLoanType: Codable {
+            let loanType: String
+            let count: Int
+        }
+        struct StatsResponse: Codable {
+            let totalApplications: Int
+            let totalBorrowers: Int
+            let totalEmployees: Int
+            let totalBranches: Int
+            let totalDisbursedAmount: Double
+            let activeLoans: Int
+            let npaRatio: Double
+            let pendingCount: Int
+            let approvedCount: Int
+            let rejectedCount: Int
+            let disbursedCount: Int
+            let loanTypeCounts: [StatsLoanType]
+        }
+
+        do {
+            let stats: StatsResponse = try await NetworkService.shared.request(path: "admin/stats")
+            DispatchQueue.main.async {
+                self.totalApplications    = stats.totalApplications
+                self.totalBorrowers       = stats.totalBorrowers
+                self.totalEmployees       = stats.totalEmployees
+                self.totalBranches        = stats.totalBranches
+                self.totalDisbursedAmount = stats.totalDisbursedAmount
+                self.activeLoans          = stats.activeLoans
+                self.npaRatio             = stats.npaRatio
+                self.pendingCount         = stats.pendingCount
+                self.approvedCount        = stats.approvedCount
+                self.rejectedCount        = stats.rejectedCount
+                self.disbursedCount       = stats.disbursedCount
+
+                // Rebuild loanTypeCounts preserving icons
+                let iconMap: [String: (name: String, icon: String)] = [
+                    "home":       ("Home",      "house.fill"),
+                    "personal":   ("Personal",  "person.fill"),
+                    "business":   ("Business",  "briefcase.fill"),
+                    "vehicle":    ("Vehicle",   "car.fill"),
+                    "education":  ("Education", "graduationcap.fill"),
+                    "gold":       ("Gold",       "star.fill"),
+                    "quick":      ("Quick",      "bolt.fill"),
+                    "government": ("Govt",       "building.columns.fill"),
+                    "insurance":  ("Insurance",  "shield.fill"),
+                    "taxation":   ("Tax",        "doc.plaintext.fill"),
+                ]
+                self.loanTypeCounts = stats.loanTypeCounts.compactMap { item in
+                    guard let meta = iconMap[item.loanType] else { return nil }
+                    return (name: meta.name, count: item.count, icon: meta.icon)
+                }
+            }
+        } catch {
+            print("Failed to load stats: \(error)")
+        }
+    }
+
+    /// Loads all loan products from /admin/loan-products and maps them to AdminLoanConfig
+    public func loadLoanProducts() async {
+        isLoadingLoanProducts = true
+        defer { isLoadingLoanProducts = false }
+
+        struct ProductResponse: Codable {
+            let id: String
+            let name: String
+            let loanType: String
+            let interestRate: Double
+            let processingFee: Double
+            let penaltyRate: Double
+            let minimumAmount: Double
+            let maximumAmount: Double
+            let minimumTenure: Int
+            let maximumTenure: Int
+            let minimumSalary: Double
+            let minimumCreditScore: Int
+            let isActive: Bool
+        }
+
+        do {
+            let products: [ProductResponse] = try await NetworkService.shared.request(path: "admin/loan-products")
+            let iconMap: [String: (icon: String, color: Color)] = [
+                "home":       ("house.fill",              Color(hex: "0891B2")),
+                "personal":   ("person.fill",             AppTheme.Colors.primary),
+                "business":   ("briefcase.fill",          Color(hex: "7C3AED")),
+                "vehicle":    ("car.fill",                AppTheme.Colors.warning),
+                "education":  ("graduationcap.fill",      AppTheme.Colors.success),
+                "gold":       ("star.fill",               Color(hex: "D97706")),
+                "insurance":  ("shield.fill",             Color(hex: "059669")),
+                "taxation":   ("doc.plaintext.fill",      Color(hex: "6B7280")),
+                "quick":      ("bolt.fill",               Color(hex: "DC2626")),
+                "government": ("building.columns.fill",   Color(hex: "1D4ED8")),
+            ]
+            DispatchQueue.main.async {
+                self.loanConfigs = products.map { p in
+                    let meta = iconMap[p.loanType] ?? ("creditcard.fill", AppTheme.Colors.primary)
+                    // Map loanType string to LoanType enum
+                    let loanTypeEnum = LoanType(rawValue: p.loanType) ?? .personal
+                    return AdminLoanConfig(
+                        id: UUID(),
+                        serverId: p.id,
+                        loanType: loanTypeEnum,
+                        name: p.name,
+                        icon: meta.icon,
+                        iconColor: meta.color,
+                        interestRate: p.interestRate,
+                        processingFee: p.processingFee,
+                        penaltyRate: p.penaltyRate,
+                        minAmount: p.minimumAmount,
+                        maxAmount: p.maximumAmount,
+                        minTenureMonths: p.minimumTenure,
+                        maxTenureMonths: p.maximumTenure,
+                        minMonthlySalary: p.minimumSalary,
+                        minCreditScore: p.minimumCreditScore,
+                        isActive: p.isActive
+                    )
+                }
+            }
+        } catch {
+            print("Failed to load loan products: \(error)")
+        }
+    }
 
     public func loadEmployees() async {
         isLoadingUsers = true
@@ -515,10 +643,54 @@ public final class AdminViewModel {
     }
 
     public func updateLoanConfig(_ config: AdminLoanConfig) {
+        // Optimistic local update
         if let idx = loanConfigs.firstIndex(where: { $0.id == config.id }) {
             loanConfigs[idx] = config
         }
-        showToastMessage("✅ \(config.name) configuration saved")
+        // Persist to server
+        Task {
+            do {
+                struct UpdateBody: Codable {
+                    let interestRate: Double
+                    let processingFee: Double
+                    let penaltyRate: Double
+                    let minimumAmount: Double
+                    let maximumAmount: Double
+                    let minimumTenure: Int
+                    let maximumTenure: Int
+                    let minimumSalary: Double
+                    let minimumCreditScore: Int
+                    let isActive: Bool
+                }
+                let body = UpdateBody(
+                    interestRate: config.interestRate,
+                    processingFee: config.processingFee,
+                    penaltyRate: config.penaltyRate,
+                    minimumAmount: config.minAmount,
+                    maximumAmount: config.maxAmount,
+                    minimumTenure: config.minTenureMonths,
+                    maximumTenure: config.maxTenureMonths,
+                    minimumSalary: config.minMonthlySalary,
+                    minimumCreditScore: config.minCreditScore,
+                    isActive: config.isActive
+                )
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "admin/loan-products/\(config.serverId)",
+                    method: "PATCH",
+                    body: body
+                )
+                DispatchQueue.main.async {
+                    self.showToastMessage("✅ \(config.name) configuration saved")
+                }
+            } catch {
+                print("Failed to update loan product: \(error)")
+                // Reload to restore server truth on failure
+                await self.loadLoanProducts()
+                DispatchQueue.main.async {
+                    self.showToastMessage("❌ Failed to save — changes reverted")
+                }
+            }
+        }
     }
 
     private func showToastMessage(_ message: String) {

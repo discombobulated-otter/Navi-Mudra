@@ -53,6 +53,7 @@ public enum ApplicationStatus: String, Codable {
     case draft
     case submitted
     case underReview  = "under_review"
+    case escalated
     case approved
     case rejected
     case disbursed

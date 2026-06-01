@@ -205,6 +205,8 @@ struct HomeView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
                 await viewModel.refreshProfile()
+                await viewModel.fetchApplications()
+                await viewModel.fetchActiveLoans()
             }
         }
     }
@@ -219,9 +221,9 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Previews
-#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
-#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
-#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
-#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
-#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }
+//// MARK: - Previews
+//#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
+//#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
+//#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
+//#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
+//#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }

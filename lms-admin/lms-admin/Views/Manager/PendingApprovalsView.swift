@@ -46,36 +46,30 @@ struct PendingApprovalsView: View {
                     // MARK: - Approval Cards List
                     ForEach(sortedItems) { item in
                         let isPreview = isRunningInPreview()
-                        let detailItem = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
+                        // Look in both escalated and all-applications lists
+                        let serverApp = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                            ?? apiViewModel.allApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                        let detailItem = serverApp?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
                         if let detailItem = detailItem {
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
+                                serverApplication: serverApp,
                                 onApprove: { viewModel.processApplication(id: item.id) },
-                                onReject: { viewModel.processApplication(id: item.id) },
+                                onReject:  { viewModel.processApplication(id: item.id) },
                                 onSendBack: { viewModel.processApplication(id: item.id) },
                                 apiViewModel: apiViewModel,
-                                serverApplicationId: apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })?.id
+                                serverApplicationId: serverApp?.id
                             )) {
                                 ApprovalCardView(
                                     item: item,
-                                    onApprove: {
-                                        viewModel.processApplication(id: item.id)
-                                    },
-                                    onReject: {
-                                        viewModel.processApplication(id: item.id)
-                                    },
-                                    onSendBack: {
-                                        viewModel.processApplication(id: item.id)
-                                    }
+                                    onApprove:  { viewModel.processApplication(id: item.id) },
+                                    onReject:   { viewModel.processApplication(id: item.id) },
+                                    onSendBack: { viewModel.processApplication(id: item.id) }
                                 )
                             }
-                            .buttonStyle(.plain) // Prevent the card from looking like a default button
+                            .buttonStyle(.plain)
                         } else {
-                            // Fallback if data is somehow missing
-                            ApprovalCardView(
-                                item: item,
-                                onApprove: {}, onReject: {}, onSendBack: {}
-                            )
+                            ApprovalCardView(item: item, onApprove: {}, onReject: {}, onSendBack: {})
                         }
                     }
                 }
@@ -92,6 +86,7 @@ struct PendingApprovalsView: View {
         .navigationBarTitleDisplayMode(.large)
         .task {
             await apiViewModel.loadEscalatedApplications()
+            await apiViewModel.loadAllApplications()
         }
     }
     
@@ -125,19 +120,16 @@ struct PendingApprovalsView: View {
             // Filter Menu
             Menu {
                 Button(action: { selectedFilter = .all }) {
-                    Label("All", systemImage: selectedFilter == .all ? "checkmark" : "")
-                }
-                Button(action: { selectedFilter = .pending }) {
-                    Label("Pending", systemImage: selectedFilter == .pending ? "checkmark" : "")
+                    Label("All",       systemImage: selectedFilter == .all       ? "checkmark" : "")
                 }
                 Button(action: { selectedFilter = .inReview }) {
-                    Label("In Review", systemImage: selectedFilter == .inReview ? "checkmark" : "")
+                    Label("Escalated", systemImage: selectedFilter == .inReview  ? "checkmark" : "")
                 }
                 Button(action: { selectedFilter = .approved }) {
-                    Label("Approved", systemImage: selectedFilter == .approved ? "checkmark" : "")
+                    Label("Disbursed", systemImage: selectedFilter == .approved  ? "checkmark" : "")
                 }
                 Button(action: { selectedFilter = .rejected }) {
-                    Label("Rejected", systemImage: selectedFilter == .rejected ? "checkmark" : "")
+                    Label("Rejected",  systemImage: selectedFilter == .rejected  ? "checkmark" : "")
                 }
             } label: {
                 Image(systemName: "line.3.horizontal.decrease.circle")
@@ -164,30 +156,41 @@ struct PendingApprovalsView: View {
     // Returns the items based on selected filter and search text
     
     private var filteredItems: [PendingApprovalItem] {
-        let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty
+        let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty || !apiViewModel.allApplications.isEmpty
         let isPreview = isRunningInPreview()
+
+        let allItems: [PendingApprovalItem] = (isUsingAPI || !isPreview)
+            ? apiViewModel.allApplications.map { $0.toPendingApprovalItem() }
+            : viewModel.pendingApprovalItems
+
+        let escalatedItems: [PendingApprovalItem] = (isUsingAPI || !isPreview)
+            ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }
+            : viewModel.escalatedApprovalItems
+
         let baseItems: [PendingApprovalItem]
         switch selectedFilter {
         case .all:
-            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() } : viewModel.pendingApprovalItems
+            // Show all non-draft applications the manager is involved with
+            baseItems = allItems
         case .pending:
-            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.status == "submitted" || $0.status == "pending" } : viewModel.pendingApprovalItems.filter { $0.status == "submitted" || $0.status == "pending" }
+            // Escalated = awaiting manager decision
+            baseItems = escalatedItems
         case .inReview:
-            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.status == "under_review" || $0.status == "escalated" } : viewModel.pendingApprovalItems.filter { $0.status == "under_review" || $0.status == "escalated" }
+            // Escalated = awaiting manager decision
+            baseItems = escalatedItems
         case .approved:
-            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.status == "approved" || $0.status == "disbursed" } : viewModel.pendingApprovalItems.filter { $0.status == "approved" || $0.status == "disbursed" }
+            // Disbursed loans
+            baseItems = allItems.filter { $0.status == "disbursed" || $0.status == "approved" }
         case .rejected:
-            baseItems = (isUsingAPI || !isPreview) ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }.filter { $0.status == "rejected" } : viewModel.pendingApprovalItems.filter { $0.status == "rejected" }
+            // Rejected or sent back to officer
+            baseItems = allItems.filter { $0.status == "rejected" || $0.status == "under_review" }
         }
-        
-        if searchText.isEmpty {
-            return baseItems
-        } else {
-            return baseItems.filter { item in
-                item.borrowerName.localizedCaseInsensitiveContains(searchText) ||
-                item.loanType.localizedCaseInsensitiveContains(searchText) ||
-                item.applicationCode.localizedCaseInsensitiveContains(searchText)
-            }
+
+        if searchText.isEmpty { return baseItems }
+        return baseItems.filter { item in
+            item.borrowerName.localizedCaseInsensitiveContains(searchText) ||
+            item.loanType.localizedCaseInsensitiveContains(searchText) ||
+            item.applicationCode.localizedCaseInsensitiveContains(searchText)
         }
     }
     
