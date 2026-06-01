@@ -5,24 +5,25 @@ import SwiftUI
 
 struct ApplicationTrackerCard: View {
     let application: LoanApplication
+    var viewModel: BorrowerViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("APPLICATION TRACKER")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.primary)
                         .kerning(1.2)
                     
                     Text("\(application.loanType.rawValue.capitalized) Loan Status")
-                        .font(.system(size: 18, weight: .bold))
+                        .font(.title3.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
                 
                 Text("₹\(Int(application.requestedAmount).formatted())")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.subheadline.bold())
                     .foregroundColor(AppTheme.Colors.primary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -39,6 +40,25 @@ struct ApplicationTrackerCard: View {
                     )
                 }
             }
+            
+            Divider()
+            
+            NavigationLink {
+                ChatScreen(applicationId: application.id, viewModel: viewModel)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .font(.footnote)
+                    Text("Chat with Loan Officer")
+                        .font(.subheadline.bold())
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.bold())
+                }
+                .foregroundColor(AppTheme.Colors.primary)
+                .padding(.top, 4)
+            }
+            .buttonStyle(.plain)
         }
         .cardStyle()
     }
@@ -59,7 +79,7 @@ struct TrackStepRow: View {
                     case .completed:
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundColor(AppTheme.Colors.success)
-                            .font(.system(size: 18))
+                            .font(.title3)
                     case .inProgress:
                         Circle()
                             .strokeBorder(AppTheme.Colors.warning, lineWidth: 3)
@@ -87,20 +107,20 @@ struct TrackStepRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     Text(step.title)
-                        .font(.system(size: 14, weight: step.status == .inProgress ? .bold : .semibold))
+                        .font(.subheadline.weight(step.status == .inProgress ? .bold : .semibold))
                         .foregroundColor(step.status == .pending ? AppTheme.Colors.textSecondary : AppTheme.Colors.textPrimary)
                     
                     Spacer()
                     
                     if let date = step.date {
                         Text(formatDate(date))
-                            .font(.system(size: 11))
+                            .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                     }
                 }
                 
                 Text(step.description)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .padding(.bottom, 12)
                     .fixedSize(horizontal: false, vertical: true)

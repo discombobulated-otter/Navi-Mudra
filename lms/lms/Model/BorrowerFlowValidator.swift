@@ -6,7 +6,7 @@ public struct BorrowerFlowValidator {
 
     /// Borrower can start a loan application only after onboarding is complete and KYC is verified.
     public static func canStartLoanApplication(_ session: BorrowerSession) -> Bool {
-        session.isOnboardingComplete && (session.kycProfile?.isVerified ?? false)
+        session.kycProfile?.isVerified ?? false
     }
 
     /// Application must be in draft with an amount and tenure to be submittable.

@@ -32,7 +32,7 @@ struct LoanView: View {
                                         .font(.system(size: 10, weight: .bold))
                                 }
                             }
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.primary)
                         }
 
@@ -73,11 +73,18 @@ struct LoanView: View {
                         .navigationBarBackButtonHidden()
                 }
             }
+            .task {
+                await viewModel.fetchProducts()
+            }
         }
     }
 
     private func loanProduct(from item: MockData.LoanTypeItem) -> LoanProduct {
-        LoanProduct(
+        if let existingProduct = viewModel.dataStore.products.first(where: { $0.loanType == item.type }) {
+            return existingProduct
+        }
+        
+        return LoanProduct(
             id: UUID(),
             name: item.name,
             loanType: item.type,
@@ -100,6 +107,7 @@ struct LoanView: View {
         )
     }
 }
+
 
 // MARK: - Loan Type Grid
 private struct LoanTypeGrid: View {
@@ -125,13 +133,13 @@ private struct LoanTypeGrid: View {
                                 .foregroundColor(Color(hex: item.iconFg))
                         }
                         Text(item.name)
-                            .font(.system(size: 13, weight: .bold))
+                            .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         Text(item.subtitle)
-                            .font(.system(size: 11))
+                            .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.caption2.bold())
                             .foregroundColor(Color(hex: item.iconFg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,7 +164,7 @@ private struct AllLoanCategoriesPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Select a loan category below to apply.")
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .padding(.horizontal, 4)
 
@@ -178,13 +186,13 @@ private struct AllLoanCategoriesPage: View {
                                         .foregroundColor(Color(hex: item.iconFg))
                                 }
                                 Text(item.name)
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.footnote.bold())
                                     .foregroundColor(AppTheme.Colors.textPrimary)
                                 Text(item.subtitle)
-                                    .font(.system(size: 11))
+                                    .font(.caption2)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
                                 Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.caption2.bold())
                                     .foregroundColor(Color(hex: item.iconFg))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)

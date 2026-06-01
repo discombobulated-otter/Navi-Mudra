@@ -30,25 +30,29 @@ struct ForgotPasswordView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
                         
-                        Text("Enter your email or phone number. We'll send you a 6-digit verification code to reset your password.")
+                        Text("Enter your email. We'll send you a 6-digit verification code to reset your password.")
                             .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .foregroundColor(AppTheme.Colors.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 16)
                     }
                     
                     // Input Form
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Email or Phone Number")
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                        HStack(spacing: 2) {
+                            Text("Email Address")
+                            Text("*")
+                                .foregroundColor(.red)
+                        }
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
                         
                         HStack(spacing: 12) {
                             Image(systemName: "envelope.badge.shield.half.filled")
-                                .foregroundStyle(isFieldFocused ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                .foregroundColor(isFieldFocused ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                             
-                            TextField("Enter email or 10-digit phone", text: $emailOrPhone)
+                            TextField("Enter email", text: $emailOrPhone)
                                 .textInputAutocapitalization(.never)
                                 .keyboardType(.emailAddress)
                                 .focused($isFieldFocused)
@@ -99,7 +103,7 @@ struct ForgotPasswordView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
-                    .disabled(viewModel.isLoading)
+                    .disabled(emailOrPhone.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isLoading)
                 }
                 .padding()
             }

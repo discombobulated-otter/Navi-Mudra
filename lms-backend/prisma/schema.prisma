@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DB_URL")
+  url      = env( "DATABASE_URL")
 }
 
 model Otp {
@@ -63,6 +63,7 @@ enum ApplicationStatus {
   draft
   submitted
   under_review
+  escalated
   approved
   rejected
   disbursed
@@ -130,6 +131,7 @@ model User {
   updatedAt       DateTime         @updatedAt
   
   borrowerProfile BorrowerProfile?
+  bankEmployee    BankEmployee?
   supportTickets  SupportTicket[]
   loanMessages    LoanMessage[]
   notifications   Notification[]
@@ -140,9 +142,17 @@ model User {
 
 model BankEmployee {
   id                    String            @id @default(uuid()) @db.Uuid
+  userId                String            @unique @db.Uuid
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name                  String
   email                 String            @unique
   role                  String            // "officer" | "manager" | "admin"
+  employeeCode          String?           @unique
+  branch                String?
+  ifscCode              String?
+  phone                 String?
+  status                String            @default("active") // "active" | "suspended" | "deactivated"
+  mustChangePassword    Boolean           @default(false)
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   
@@ -163,46 +173,18 @@ model BorrowerProfile {
   user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   firstName             String
+  middleName            String?
   lastName              String
   gender                String?
   dateOfBirth           DateTime?
   
-  panNumber             String?           @unique
-  aadharNumber          String?           @unique
-  
-  occupation            String?
-  companyName           String?
-  
-  monthlyIncome         Float?
-  yearlyIncome          Float?
-  existingDebts         Float?
-  creditScore           Int?
-  
-  permanentAddressLine1 String?
-  permanentAddressLine2 String?
-  permanentCity         String?
-  permanentState        String?
-  permanentPincode      String?
-  permanentCountry      String?
-  
-  currentAddressLine1   String?
-  currentAddressLine2   String?
-  currentCity           String?
-  currentState          String?
-  currentPincode        String?
-  currentCountry        String?
-  
-  guardianName          String?
-  guardianRelation      String?
-  maritalStatus         String?
+  phone                 String?           @unique
   educationQualification String?
   nationality           String?
+  ifscCode              String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
-  
-  userPhotoUrl          String?
-  digitalSignatureUrl   String?
   
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
@@ -257,10 +239,44 @@ model KYCProfile {
   overallStatus     KYCProfileStatus  @default(pending)
   verifiedAt        DateTime?
   
+  ifscCode          String?
+
   officerAssignedId String?           @db.Uuid
   officerAssigned   BankEmployee?     @relation("KYCOfficer", fields: [officerAssignedId], references: [id])
   
   documents         KYCDocument[]
+
+  panNumber             String?           @unique
+  aadharNumber          String?           @unique
+  
+  occupation            String?
+  companyName           String?
+  
+  monthlyIncome         Float?
+  yearlyIncome          Float?
+  existingDebts         Float?
+  creditScore           Int?
+  
+  permanentAddressLine1 String?
+  permanentAddressLine2 String?
+  permanentCity         String?
+  permanentState        String?
+  permanentPincode      String?
+  permanentCountry      String?
+  
+  currentAddressLine1   String?
+  currentAddressLine2   String?
+  currentCity           String?
+  currentState          String?
+  currentPincode        String?
+  currentCountry        String?
+  
+  guardianName          String?
+  guardianRelation      String?
+  maritalStatus         String?
+  
+  userPhotoUrl          String?
+  digitalSignatureUrl   String?
   
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -275,6 +291,7 @@ model KYCDocument {
   
   documentType       String            // "pan" | "aadhaar" | "salary_slip" etc.
   documentUrl        String
+  filename           String?
   uploadedAt         DateTime          @default(now())
   
   verificationStatus KYCDocumentStatus @default(pending)
@@ -393,6 +410,8 @@ model LoanApplication {
   loanType           LoanType
   status             ApplicationStatus @default(draft)
   
+  ifscCode           String?
+
   assignedOfficerId  String?           @db.Uuid
   assignedOfficer    BankEmployee?     @relation("LoanOfficer", fields: [assignedOfficerId], references: [id])
   
@@ -412,6 +431,8 @@ model LoanApplication {
   
   rejectionReason    String?
   remarks            String?
+  officerRemarks     String?
+  managerRemarks     String?
   
   documents          LoanDocument[]
   pageValues         LoanPageValue[]
@@ -584,3 +605,16 @@ model SanctionLetter {
 
   @@map("sanction_letters")
 }
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  ifscCode  String   @unique
+  name      String
+  city      String?
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("branches")
+}
+

@@ -230,6 +230,7 @@ final class LoanApplicationFlowViewModel {
     // Derived
     let product: LoanProduct
     var draftApplication: LoanApplication?
+    var existingApplicationId: UUID?
 
     var requiredDocuments: [LoanDocumentRequirement] {
         LoanDocumentRequirement.requirements(for: product.loanType)
@@ -256,10 +257,29 @@ final class LoanApplicationFlowViewModel {
         return requestedAmount * r * pow(1 + r, n) / (pow(1 + r, n) - 1)
     }
 
-    init(product: LoanProduct) {
+    init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
         self.product = product
-        self.requestedAmount = (product.minimumAmount + product.maximumAmount) / 2
-        self.tenureMonths = (product.minimumTenure + product.maximumTenure) / 2
+        self.existingApplicationId = existingApplication?.id
+        self.requestedAmount = existingApplication?.requestedAmount ?? (product.minimumAmount + product.maximumAmount) / 2
+        self.tenureMonths = existingApplication?.tenureMonths ?? (product.minimumTenure + product.maximumTenure) / 2
+        if let existing = existingApplication {
+            self.draftApplication = existing
+            
+            // Map existing documents so the user doesn't have to re-upload them.
+            let requirements = LoanDocumentRequirement.requirements(for: product.loanType)
+            self.uploadedDocuments = existing.documents.compactMap { doc in
+                guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
+                // Use a dummy local URL for the sake of the UI model; when submitted, we can skip re-uploading these
+                // if they are remote URLs. The UI can display remote URLs if we adjust it, but for now just map it.
+                let fileType: AttachedFileType = doc.documentUrl.absoluteString.lowercased().hasSuffix(".pdf") ? .pdf : .image
+                return UploadedDocumentItem(
+                    requiredType: req,
+                    fileName: doc.name,
+                    fileURL: doc.documentUrl,
+                    fileType: fileType
+                )
+            }
+        }
     }
 
     // MARK: - Auto-fill from KYC profile + BorrowerProfile
@@ -320,12 +340,32 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Create draft application
-            var app = try vm.createNewLoanApplication(
-                productId: product.id,
-                requestedAmount: requestedAmount,
-                tenureMonths: tenureMonths
-            )
+            let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+            
+            var app: LoanApplication
+            
+            if let existingId = existingApplicationId, let existing = draftApplication {
+                // Resume existing application
+                app = existing
+            } else if !isDemo {
+                // 1. Create draft application on server
+                // Look up real product in case the current one is a dummy (from race condition)
+                let realProduct = vm.dataStore.products.first(where: { $0.loanType == product.loanType }) ?? product
+                
+                app = try await vm.createLoanApplicationOnServer(
+                    productId: realProduct.id,
+                    loanType: product.loanType,
+                    requestedAmount: requestedAmount,
+                    tenureMonths: tenureMonths
+                )
+            } else {
+                // 1. Create draft application locally
+                app = try vm.createNewLoanApplication(
+                    productId: product.id,
+                    requestedAmount: requestedAmount,
+                    tenureMonths: tenureMonths
+                )
+            }
 
             // 2. Build updated BorrowerProfile from Step 2 edits and persist
             // (We write back only if the user changed something.)
@@ -335,22 +375,54 @@ final class LoanApplicationFlowViewModel {
             // 3. Attach uploaded documents to application
             let userId = vm.session.profile?.userId ?? UUID()
             for item in uploadedDocuments {
-                let doc = LoanDocument(
-                    applicationId: app.id,
-                    documentType: item.requiredType.documentType,
-                    name: item.fileName,
-                    documentUrl: item.fileURL,
-                    uploadedBy: userId
+                if !isDemo {
+                    var remoteUrl = item.fileURL
+                    if !item.fileURL.absoluteString.hasPrefix("http") {
+                        if let fileData = try? Data(contentsOf: item.fileURL) {
+                            remoteUrl = try await vm.uploadMediaToS3(
+                                fileData: fileData,
+                                filename: item.fileName,
+                                mimeType: item.fileType == .pdf ? "application/pdf" : "image/jpeg"
+                            )
+                        }
+                    }
+                    try await vm.addDocumentToApplicationOnServer(
+                        applicationId: app.id,
+                        documentType: item.requiredType.documentType,
+                        name: item.fileName,
+                        documentUrl: remoteUrl
+                    )
+                } else {
+                    let doc = LoanDocument(
+                        applicationId: app.id,
+                        documentType: item.requiredType.documentType,
+                        name: item.fileName,
+                        documentUrl: item.fileURL,
+                        uploadedBy: userId
+                    )
+                    try await vm.addDocumentToApplication(doc, applicationId: app.id)
+                }
+            }
+
+            if !isDemo {
+                // 4. Submit on server
+                try await vm.submitLoanApplicationOnServer(
+                    app.id,
+                    requestedAmount: requestedAmount,
+                    tenureMonths: tenureMonths
                 )
-                try await vm.addDocumentToApplication(doc, applicationId: app.id)
-                // Refresh local app reference after each mutation
+                // Refresh local applications from server to reflect this submission
+                await vm.fetchApplications()
+                app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
+            } else {
+                // 4. Submit locally
+                app.requestedAmount = requestedAmount
+                app.tenureMonths = tenureMonths
+                try await vm.submitLoanApplication(app)
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
             }
 
-            // 4. Submit
-            try await vm.submitLoanApplication(app)
-
-            submittedApplication = vm.session.applications.first(where: { $0.id == app.id })
+            submittedApplication = app
             isSubmitted = true
 
         } catch let error as BorrowerError {

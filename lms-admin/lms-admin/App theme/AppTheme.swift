@@ -37,28 +37,28 @@ enum AppTheme {
 
     // MARK: Colors
     enum Colors {
-        /// #7E58F4 — Indigo Twilight (primary brand)
-        static let primary       = Color(hex: "7E58F4")
-        /// #F0EDFF — Lavender Mist (page background)
-        static let background    = Color(hex: "F0EDFF")
-        /// #FFFFFF — White (card / surface)
-        static let surface       = Color.white
-        /// #1A1A1A — Jet Black (primary text)
-        static let textPrimary   = Color(hex: "1A1A1A")
-        /// #767676 — Dim Gray (secondary text)
-        static let textSecondary = Color(hex: "767676")
-        /// Success green
-        static let success       = Color(hex: "1A9A52")
-        /// Warning amber
-        static let warning       = Color(hex: "E07B00")
-        /// Danger red
-        static let danger        = Color(hex: "E05050")
-        /// Light purple tint for icon backgrounds
-        static let primaryLight  = Color(hex: "EDE8FD")
-        /// Light green tint
-        static let successLight  = Color(hex: "E3F9ED")
-        /// Light amber tint
-        static let warningLight  = Color(hex: "FFF3E0")
+        /// Primary brand color (from Asset Catalog)
+        static let primary       = Color("BrandPrimary")
+        /// Page background color (from Asset Catalog)
+        static let background    = Color("Background")
+        /// Card / surface background color (from Asset Catalog)
+        static let surface       = Color("Surface")
+        /// Primary text color (from Asset Catalog)
+        static let textPrimary   = Color("TextPrimary")
+        /// Secondary text color (from Asset Catalog)
+        static let textSecondary = Color("TextSecondary")
+        /// Success semantic color (from Asset Catalog)
+        static let success       = Color("Success")
+        /// Warning semantic color (from Asset Catalog)
+        static let warning       = Color("Warning")
+        /// Danger semantic color (from Asset Catalog)
+        static let danger        = Color("Danger")
+        /// Light purple tint for card / icon backgrounds (from Asset Catalog)
+        static let primaryLight  = Color("PrimaryLight")
+        /// Light green tint (from Asset Catalog)
+        static let successLight  = Color("SuccessLight")
+        /// Light amber tint (from Asset Catalog)
+        static let warningLight  = Color("WarningLight")
     }
 
     // MARK: Corner Radius
@@ -112,3 +112,47 @@ struct SectionLabel: View {
             .kerning(1.2)
     }
 }
+
+// MARK: - STATUS BADGE
+struct StatusBadge: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text)
+            .font(AppTheme.Font.footnote.bold())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(color.opacity(0.15))
+            .foregroundStyle(color)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small))
+    }
+}
+
+
+// MARK: - EMPTY STATE
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: icon)
+                .font(.system(size: 48))
+                .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
+
+            Text(title)
+                .font(AppTheme.Font.title3)
+                .foregroundStyle(AppTheme.Colors.textPrimary)
+
+            Text(subtitle)
+                .font(AppTheme.Font.body)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(40)
+    }
+}
+

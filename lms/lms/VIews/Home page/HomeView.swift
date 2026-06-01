@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
+    @State private var showCorrectApplication = false
+    @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
     private var profile:    BorrowerProfile? { session.profile }
@@ -35,10 +37,10 @@ struct HomeView: View {
                     // Greeting Header
                     VStack(alignment: .leading, spacing: 1) {
                         Text(greetingText)
-                            .font(.system(size: 13, weight: .regular))
+                            .font(.footnote)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Text("\(profile?.firstName ?? "") \(profile?.lastName ?? "")")
-                            .font(.system(size: 22, weight: .bold))
+                            .font(.title2.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
@@ -46,18 +48,36 @@ struct HomeView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 4)
 
-                    // ── Hero card — tappable, opens LoanDetailView
-                    Button { showLoanDetail = true } label: {
-                        HeroCard(session: session)
-                    }
-                    .buttonStyle(.plain)
+                    // ── Hero card
+                    HeroCard(session: session)
 
-                    // ── EMIPills progress section (overall)
+                    // ── Consolidated EMI & Payments Section
                     if !session.activeLoans.filter({ $0.loanStatus == .active }).isEmpty {
-                        let activeLoans = session.activeLoans.filter { $0.loanStatus == .active }
-                        let totalPaid = activeLoans.reduce(0) { $0 + $1.totalEMIsPaid }
-                        let totalSchedule = activeLoans.reduce(0) { $0 + $1.emiSchedule.count }
-                        EMIPill(totalEMIsPaid: totalPaid, totalEMIs: totalSchedule)
+                        VStack(alignment: .leading, spacing: 10) {
+                            SectionLabel(text: "EMI & Payments")
+                            
+                            // ── Overdue EMI warning banner
+                            if let loan = activeLoan {
+                                let overdueEMIs = loan.emiSchedule.filter { $0.status == .overdue }
+                                if !overdueEMIs.isEmpty {
+                                    OverdueEMIBanner(
+                                        count:       overdueEMIs.count,
+                                        totalAmount: overdueEMIs.reduce(0) { $0 + $1.amount + $1.lateFee }
+                                    )
+                                }
+                            }
+                            
+                            // ── Next EMI due card (primary loan)
+                            if let loan = activeLoan, let next = loan.nextDueEMI {
+                                NextEMICard(emi: next)
+                            }
+                            
+                            // ── EMIPills progress section (overall)
+                            let activeLoans = session.activeLoans.filter { $0.loanStatus == .active }
+                            let totalPaid = activeLoans.reduce(0) { $0 + $1.totalEMIsPaid }
+                            let totalSchedule = activeLoans.reduce(0) { $0 + $1.emiSchedule.count }
+                            EMIPill(totalEMIsPaid: totalPaid, totalEMIs: totalSchedule)
+                        }
                     }
 
                     // ── Horizontal loan cards (replaces Features section)
@@ -68,42 +88,34 @@ struct HomeView: View {
                         onTapLoan: { _ in showLoanDetail = true }
                     )
 
-                    // ── Next EMI due card (primary loan)
-                    if let loan = activeLoan, let next = loan.nextDueEMI {
-                        NextEMICard(emi: next)
-                    }
-
-                    // ── Overdue EMI warning banner
-                    if let loan = activeLoan {
-                        let overdueEMIs = loan.emiSchedule.filter { $0.status == .overdue }
-                        if !overdueEMIs.isEmpty {
-                            OverdueEMIBanner(
-                                count:       overdueEMIs.count,
-                                totalAmount: overdueEMIs.reduce(0) { $0 + $1.amount + $1.lateFee }
-                            )
-                        }
-                    }
-
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel)
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
                     if !session.isOnboardingComplete {
-                        Button { showKYCForm = true } label: {
+                        if kycStatus == .submitted {
                             SetupProgressCard(session: session)
+                        } else {
+                            Button { showKYCForm = true } label: {
+                                SetupProgressCard(session: session)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
 
                     // ── KYC status banners
                     switch kycStatus {
-                    case .pending, .submitted:
+                    case .pending:
                         Button { showKYCForm = true } label: {
                             KYCStatusBanner(status: .pending)
                         }
                         .buttonStyle(.plain)
+
+                    case .submitted:
+                        // Static banner, no Button wrapper to prevent reopening KYCFormView
+                        KYCStatusBanner(status: .submitted)
 
                     case .reuploadRequired:
                         Button { showKYCForm = true } label: {
@@ -121,9 +133,21 @@ struct HomeView: View {
                         EmptyView()
                     }
 
-                    // ── In-progress application status card
-                    if let app = session.currentApplication {
-                        ApplicationStatusCard(application: app)
+                    // ── In-progress application status cards
+                    VStack(spacing: 12) {
+                        ForEach(session.currentApplications) { app in
+                            if app.status == .draft {
+                                Button {
+                                    selectedAppToCorrect = app
+                                    showCorrectApplication = true
+                                } label: {
+                                    ApplicationStatusCard(application: app)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                ApplicationStatusCard(application: app)
+                            }
+                        }
                     }
 
                     // NOTE: FeaturesGrid removed as requested.
@@ -138,19 +162,6 @@ struct HomeView: View {
                         showNotifications = true
                     } label: {
                         Image(systemName: "bell")
-                            .font(.system(size: 18))
-                            .foregroundColor(AppTheme.Colors.textPrimary)
-                            .overlay(
-                                Group {
-                                    if session.unreadNotificationCount > 0 {
-                                        Circle()
-                                            .fill(Color.red)
-                                            .frame(width: 8, height: 8)
-                                            .offset(x: 4, y: -4)
-                                    }
-                                },
-                                alignment: .topTrailing
-                            )
                     }
                 }
                 
@@ -179,8 +190,22 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
+            .fullScreenCover(isPresented: $showCorrectApplication) {
+                if let app = selectedAppToCorrect ?? session.currentApplication,
+                   let product = viewModel.dataStore.products.first(where: { $0.id == app.loanProductId }) {
+                    NavigationStack {
+                        LoanApplicationFlowView(product: product, existingApplication: app)
+                    }
+                    .environment(viewModel)
+                } else {
+                    Text("Error loading application").padding()
+                }
+            }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .task {
+                await viewModel.refreshProfile()
+            }
         }
     }
 

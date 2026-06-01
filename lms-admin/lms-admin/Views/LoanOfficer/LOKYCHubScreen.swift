@@ -4,24 +4,20 @@ import SwiftUI
 // Ported from the loan officer team's KYCHubScreen.swift.
 
 struct LOKYCHubScreen: View {
+    let officer: BankEmployee
+    @State private var viewModel = LOKYCViewModel()
     @State private var selectedTab = 0
 
-    var pendingApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
-            app.documents.contains { $0.status == .pending || $0.status == .missing }
-        }
+    var pendingApplications: [LOKYCProfileModel] {
+        viewModel.pendingProfiles
     }
 
-    var approvedApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
-            app.documents.allSatisfy { $0.status == .verified }
-        }
+    var approvedApplications: [LOKYCProfileModel] {
+        viewModel.approvedProfiles
     }
 
-    var rejectedApplications: [LOLoanApplication] {
-        loSampleApplications.filter { app in
-            app.documents.contains { $0.status == .rejected }
-        }
+    var rejectedApplications: [LOKYCProfileModel] {
+        viewModel.rejectedProfiles
     }
 
     var body: some View {
@@ -64,30 +60,36 @@ struct LOKYCHubScreen: View {
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .withTopBarActions()
+        .task {
+            await viewModel.loadAssignedKYC()
+        }
     }
 
     @ViewBuilder
-    func kycList(_ applications: [LOLoanApplication],
+    func kycList(_ profiles: [LOKYCProfileModel],
                  emptyIcon: String, emptyTitle: String, emptySubtitle: String) -> some View {
-        if applications.isEmpty {
+        if viewModel.isLoading {
+            ProgressView("Loading...")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(40)
+        } else if profiles.isEmpty {
             LOEmptyStateView(icon: emptyIcon, title: emptyTitle, subtitle: emptySubtitle)
         } else {
-            ForEach(applications) { app in
+            ForEach(profiles) { profile in
                 NavigationLink {
-                    LOKYCReviewScreen(application: app)
+                    LOKYCReviewScreen(profile: profile, viewModel: viewModel)
                 } label: {
-                    kycRow(app)
+                    kycRow(profile)
                 }
             }
         }
     }
 
     @ViewBuilder
-    func kycRow(_ app: LOLoanApplication) -> some View {
-        let verified    = app.documents.filter { $0.status == .verified }.count
-        let total       = app.documents.count
-        let hasRejected = app.documents.contains { $0.status == .rejected }
+    func kycRow(_ profile: LOKYCProfileModel) -> some View {
+        let verified    = profile.documents.filter { $0.status == .verified }.count
+        let total       = profile.documents.count
+        let hasRejected = profile.documents.contains { $0.status == .rejected }
 
         HStack(spacing: 14) {
             ZStack {
@@ -99,10 +101,10 @@ struct LOKYCHubScreen: View {
                     .font(.system(size: 18))
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(app.borrower.name)
+                Text(profile.borrowerName)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(AppTheme.Colors.textPrimary)
-                Text(app.id)
+                Text(String(profile.id.prefix(8)))
                     .font(.system(size: 12))
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
@@ -126,5 +128,15 @@ struct LOKYCHubScreen: View {
 }
 
 #Preview {
-    NavigationStack { LOKYCHubScreen() }
+    NavigationStack { LOKYCHubScreen(officer: BankEmployee(
+        userId: UUID(),
+        employeeCode: "LO-001",
+        firstName: "Cockroach", lastName: "",
+        email: "secre3110@gmail.com",
+        phoneNumber: "+91 98765 43210",
+        branchName: "Mumbai HQ",
+        branchId: "BR001",
+        region: "West",
+        role: .officer
+    )) }
 }

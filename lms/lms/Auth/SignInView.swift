@@ -13,6 +13,7 @@ struct SignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var rememberMe = false
+    @State private var showPassword = false
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -36,20 +37,20 @@ struct SignInView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
                         
-                        Text("Sign in to continue your learning journey")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
                     }
                     
                     // Form Fields
                     VStack(spacing: 20) {
                         // Email Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Email Address")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Email Address")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "envelope.fill")
@@ -75,21 +76,39 @@ struct SignInView: View {
                         
                         // Password Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Password")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Password")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 
-                                SecureField("••••••••", text: $password)
-                                    .focused($focusedField, equals: .password)
-                                    .submitLabel(.done)
-                                    .onSubmit {
-                                        performSignIn()
-                                    }
+                                if showPassword {
+                                    TextField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                } else {
+                                    SecureField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                }
+                                
+                                Button(action: { showPassword.toggle() }) {
+                                    Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -153,7 +172,7 @@ struct SignInView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
-                    .disabled(viewModel.isLoading)
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || viewModel.isLoading)
                 }
                 .padding()
             }

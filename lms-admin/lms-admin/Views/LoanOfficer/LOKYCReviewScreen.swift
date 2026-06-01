@@ -4,14 +4,16 @@ import SwiftUI
 // Ported from the loan officer team's KYCReviewScreen.swift.
 
 struct LOKYCReviewScreen: View {
-
-    let application: LOLoanApplication
+    @Environment(\.dismiss) private var dismiss
+    let profile: LOKYCProfileModel
+    let viewModel: LOKYCViewModel
     @State private var documents: [LOKYCDocument] = []
     @State private var showApproveAlert  = false
     @State private var selectedDocument: LOKYCDocument? = nil
 
     var verifiedCount: Int { documents.filter { $0.status == .verified }.count }
-    var allVerified: Bool  { documents.allSatisfy { $0.status == .verified } }
+    var allReviewed: Bool  { !documents.contains { $0.status == .pending } }
+    var hasRejected: Bool  { documents.contains { $0.status == .rejected || $0.status == .missing || $0.status == .resubmit } }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -20,10 +22,10 @@ struct LOKYCReviewScreen: View {
 
                     // Header
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(application.borrower.name)
+                        Text(profile.borrowerName)
                             .font(.system(size: 24, weight: .bold))
                             .foregroundColor(AppTheme.Colors.textPrimary)
-                        Text("Customer ID: \(application.id)")
+                        Text("Customer ID: \(String(profile.id.prefix(8)))")
                             .font(.system(size: 13))
                             .foregroundColor(AppTheme.Colors.textSecondary)
 
@@ -77,15 +79,18 @@ struct LOKYCReviewScreen: View {
             VStack(spacing: 0) {
                 Button { showApproveAlert = true } label: {
                     HStack(spacing: 8) {
-                        if allVerified { Image(systemName: "checkmark.shield.fill") }
-                        Text(allVerified ? "Approve All KYC" : "Verify Remaining")
+                        if allReviewed && !hasRejected { Image(systemName: "checkmark.shield.fill") }
+                        else if allReviewed && hasRejected { Image(systemName: "exclamationmark.triangle.fill") }
+                        
+                        Text(allReviewed ? (hasRejected ? "Request Re-upload" : "Approve All KYC") : "Verify Remaining")
                     }
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(allVerified ? AppTheme.Colors.success : AppTheme.Colors.primary)
+                    .background(allReviewed ? (hasRejected ? AppTheme.Colors.warning : AppTheme.Colors.success) : AppTheme.Colors.primary)
                     .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .cornerRadius(50)
                 }
                 .padding()
             }
@@ -93,26 +98,47 @@ struct LOKYCReviewScreen: View {
         .background(AppTheme.Colors.background)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { documents = application.documents }
+        .onAppear { documents = profile.documents }
         .alert("KYC Verification", isPresented: $showApproveAlert) {
-            if allVerified {
-                Button("Approve") {}
+            if allReviewed {
+                if hasRejected {
+                    Button("Request Re-upload") {
+                        Task {
+                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reupload_required")
+                            if success { dismiss() }
+                        }
+                    }
+                } else {
+                    Button("Approve KYC") {
+                        Task {
+                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "verified")
+                            if success { dismiss() }
+                        }
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK") {}
             }
         } message: {
-            Text(allVerified
-                 ? "All KYC documents have been verified. Approve KYC?"
-                 : "Not all documents are verified yet. Please verify all documents before approving.")
+            Text(allReviewed
+                 ? (hasRejected ? "Some documents were rejected. Request the borrower to re-upload them?" : "All KYC documents have been verified. Approve KYC?")
+                 : "Not all documents are verified yet. Please review all documents before making a decision.")
         }
         .sheet(item: $selectedDocument) { doc in
             if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
-                NavigationStack { LODocumentViewerScreen(document: $documents[idx]) }
+                NavigationStack { 
+                    LODocumentViewerScreen(
+                        document: $documents[idx],
+                        kycId: profile.id,
+                        viewModel: viewModel
+                    ) 
+                }
             }
         }
     }
 
+    @ViewBuilder
     func documentRow(_ doc: LOKYCDocument) -> some View {
         HStack(spacing: 14) {
             ZStack {
@@ -146,5 +172,8 @@ struct LOKYCReviewScreen: View {
 }
 
 #Preview {
-    NavigationStack { LOKYCReviewScreen(application: loSampleApplications[0]) }
+    NavigationStack { LOKYCReviewScreen(
+        profile: LOKYCProfileModel(id: "mock-kyc-id", status: .pending, borrowerName: "Priya Mehta", documents: []),
+        viewModel: LOKYCViewModel()
+    ) }
 }

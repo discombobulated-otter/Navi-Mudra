@@ -1,15 +1,18 @@
 import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 import {
   borrowerRegisterSchema,
   loginSchema,
   verifyOtpSchema,
   forgetPasswordSchema,
   changePasswordSchema,
+  resetPasswordSchema,
   refreshTokenSchema,
 } from '../modules/auth/auth.schema';
+import { asyncHandler } from '../utils/asyncHandler';
+import { ApiResponse } from '../utils/ApiResponse';
 
 const router = Router();
 
@@ -45,8 +48,19 @@ borrowerRouter.post(
 );
 borrowerRouter.post(
   '/change-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
+);
+
+import { prisma } from '../config/prisma';
+borrowerRouter.get(
+  '/branches',
+  asyncHandler(async (req, res) => {
+    const branches = await prisma.branch.findMany({
+      select: { name: true, ifscCode: true, city: true, state: true }
+    });
+    res.status(200).json(new ApiResponse(200, 'Branches retrieved successfully', branches));
+  })
 );
 
 // ==========================================
@@ -60,6 +74,11 @@ employeeRouter.post(
   authController.employeeLogin
 );
 employeeRouter.post(
+  '/change-password',
+  authenticate,
+  authController.employeeChangePassword
+);
+employeeRouter.post(
   '/forget-password',
   validate(forgetPasswordSchema),
   authController.forgotPassword
@@ -70,8 +89,8 @@ employeeRouter.post(
   authController.verifyForgotPasswordOtp
 );
 employeeRouter.post(
-  '/change-password',
-  validate(changePasswordSchema),
+  '/reset-password',
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
@@ -96,9 +115,45 @@ globalAuthRouter.get(
   authController.me
 );
 
+import kycRouter from '../modules/kyc/kyc.routes';
+import utilityRouter from '../utils/pincode';
+import uploadRouter from '../modules/upload/upload.routes';
+import adminRouter from '../modules/admin/admin.routes';
+import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
+import applicationRouter from '../modules/application/application.routes';
+import loanRouter from '../modules/loan/loan.routes';
+import officerApplicationRouter from '../modules/application/application.officer.routes';
+import managerApplicationRouter from '../modules/application/application.manager.routes';
+import productRouter from '../modules/product/product.routes';
+import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+
+// Employee authenticated routes (e.g., change password)
+employeeRouter.post(
+  '/change-password-auth',
+  authenticate,
+  validate(employeeChangePasswordSchema),
+  authController.employeeChangePassword
+);
+
 // Mount Sub-routers
+router.use('/admin', adminRouter);
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
 router.use('/auth', globalAuthRouter);
+router.use('/kyc', kycRouter);
+router.use('/utility', utilityRouter);
+router.use('/upload', uploadRouter);
+router.use('/products', productRouter);
+
+// Borrower application and loan routes
+router.use('/applications', applicationRouter);
+router.use('/loans', loanRouter);
+
+// Protected officer routes
+router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
+router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
+
+// Protected manager routes
+router.use('/manager/applications', authenticate, authorize(['manager']), managerApplicationRouter);
 
 export default router;

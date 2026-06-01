@@ -1,0 +1,25 @@
+import { Router } from 'express';
+import { adminController, inviteEmployeeSchema, inviteBorrowerSchema, updateStatusSchema } from './admin.controller';
+import { authenticate } from '../../middlewares/auth.middleware';
+import { validate } from '../../middlewares/validate.middleware';
+import { requireRole } from '../../middlewares/requireRole.middleware';
+
+const router = Router();
+
+// Only admin can access these routes
+router.use(authenticate, requireRole('admin'));
+
+router.post('/employees', validate(inviteEmployeeSchema), adminController.createEmployee);
+router.get('/employees', adminController.listEmployees);
+router.patch('/employees/:id/status', validate(updateStatusSchema), adminController.updateEmployeeStatus);
+router.post('/borrowers', validate(inviteBorrowerSchema), adminController.createBorrower);
+router.get('/borrowers', adminController.listBorrowers);
+
+// Branch management routes
+router.post('/branches', validate(adminController.createBranchSchema), adminController.createBranch);
+router.get('/branches', adminController.listBranches);
+router.put('/branches/:id', validate(adminController.updateBranchSchema), adminController.updateBranch);
+router.delete('/branches/:id', adminController.deleteBranch);
+
+
+export default router;

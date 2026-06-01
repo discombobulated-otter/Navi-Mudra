@@ -57,7 +57,8 @@ public struct BankEmployee: Codable, Identifiable {
     }
     
     public var fullName: String {
-        "\(firstName) \(lastName)"
+        let trimmedLast = lastName.trimmingCharacters(in: .whitespaces)
+        return trimmedLast.isEmpty ? firstName : "\(firstName) \(trimmedLast)"
     }
 }
 
@@ -208,6 +209,7 @@ public struct BorrowerProfile: Codable, Identifiable {
     public var maritalStatus: String?
     public var educationQualification: String?
     public var nationality: String?
+    public var ifscCode: String?
 
     public var assignedLoanOfficerId: UUID? // FK → bank_employees.id (set by bank)
 

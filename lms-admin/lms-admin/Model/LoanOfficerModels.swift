@@ -119,11 +119,13 @@ struct LOBorrower: Identifiable {
 // MARK: - KYC Document
 
 struct LOKYCDocument: Identifiable {
-    let id   = UUID()
+    var id   = UUID()
     let name: String
     let type: String
     var status: LODocumentStatus
     var remarks: String
+    var networkId: String? = nil
+    var url: String? = nil
 }
 
 // MARK: - Risk Profile
@@ -217,6 +219,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
     switch scenario {
     case 0:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .pending, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",     type: "Income",    status: .pending,  remarks: ""),
@@ -224,6 +228,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 1:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .rejected, remarks: "Signature not clear"),
             LOKYCDocument(name: "Aadhar Card",     type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .rejected, remarks: "Blurry image"),
             LOKYCDocument(name: "GST Certificate", type: "Business",  status: .verified, remarks: ""),
@@ -232,6 +238,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 2:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",     type: "Income",    status: .verified, remarks: ""),
@@ -239,6 +247,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 3:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .missing, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",     type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "Medical License", type: "Professional", status: .verified, remarks: ""),
@@ -247,6 +257,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 4:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",     status: .pending,  remarks: ""),
             LOKYCDocument(name: "CA Certificate", type: "Professional", status: .verified, remarks: ""),
@@ -255,6 +267,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     default:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",   type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",       type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",    type: "Income",    status: .verified, remarks: ""),

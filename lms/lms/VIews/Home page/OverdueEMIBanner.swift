@@ -11,9 +11,9 @@ struct OverdueEMIBanner: View {
                 .foregroundColor(AppTheme.Colors.danger).font(.system(size: 18))
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(count) EMI\(count > 1 ? "s" : "") Overdue")
-                    .font(.system(size: 12, weight: .bold)).foregroundColor(AppTheme.Colors.danger)
+                    .font(.caption.bold()).foregroundColor(AppTheme.Colors.danger)
                 Text("Total due: ₹\(Int(totalAmount).formatted()) (incl. penalties)")
-                    .font(.system(size: 11)).foregroundColor(AppTheme.Colors.danger.opacity(0.8))
+                    .font(.caption2).foregroundColor(AppTheme.Colors.danger.opacity(0.8))
             }
             Spacer()
             Image(systemName: "chevron.right")

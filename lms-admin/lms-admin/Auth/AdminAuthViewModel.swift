@@ -25,36 +25,144 @@ public final class AdminAuthViewModel {
     public struct LoginData: Codable {
         public let user: UserResponse
         public let tokens: TokensResponse
+        public let mustChangePassword: Bool?
+    }
+    
+    public struct ForgotPasswordResponseData: Codable {
+        public let message: String
     }
 
     // MARK: - State Properties
     public var isLoading: Bool = false
     public var errorMessage: String? = nil
     public var isAuthenticated: Bool = false
+    public var mustChangePassword: Bool = false
     public var otpSent: Bool = false
     public var otpVerified: Bool = false
     
     public var loggedInUser: UserResponse? = nil
     
-    /// Set when a dummy login bypasses the real network call.
-    /// The app uses this to skip `auth/me` and create the session directly.
-    public var dummyRole: String? = nil
-    
-    // MARK: - Dummy Credentials
-    // These accounts always work offline — no backend needed.
-    public static let dummyOfficerEmail    = "officer@lms.demo"
-    public static let dummyOfficerPassword = "officer123"
-    public static let dummyManagerEmail    = "manager@lms.demo"
-    public static let dummyManagerPassword = "manager123"
-    public static let dummyAdminEmail      = "admin@lms.demo"
-    public static let dummyAdminPassword   = "admin123"
-    
     // MARK: - Initializer
     public init() {}
     
+    // MARK: - State properties for Forgot Password flow
+    public var pendingEmail: String? = nil
+    public var resetToken: String? = nil
+    public var resetPasswordSuccess: Bool = false
+    
     // MARK: - Auth Actions
     
-    /// Sign in. If dummy credentials are provided, skips the backend entirely.
+    public func sendOTP(email: String) async -> Bool {
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        do {
+            struct ForgotPasswordRequest: Codable {
+                let email: String
+            }
+            let body = ForgotPasswordRequest(email: email)
+            let _: ForgotPasswordResponseData = try await NetworkService.shared.request(
+                path: "employee/forget-password",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            self.pendingEmail = email
+            self.resetToken = "pending_reset_token"
+            otpSent = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
+    }
+    
+    public func verifyOTP(otp: String) async -> Bool {
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        guard let email = pendingEmail else {
+            self.errorMessage = "Email not found for verification."
+            return false
+        }
+        
+        do {
+            struct VerifyForgotRequest: Codable {
+                let email: String
+                let otp: String
+            }
+            let body = VerifyForgotRequest(email: email, otp: otp)
+            
+            struct ResetTokenResponse: Codable {
+                let message: String
+                let token: String
+            }
+            
+            let response: ResetTokenResponse = try await NetworkService.shared.request(
+                path: "employee/verify-forgot-password-otp",
+                method: "POST",
+                body: body,
+                requiresAuth: false
+            )
+            
+            self.resetToken = response.token
+            otpVerified = true
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
+    }
+    
+    public func resetPassword(password: String, confirmPassword: String) async -> Bool {
+        guard password == confirmPassword else {
+            errorMessage = "Passwords do not match."
+            return false
+        }
+        
+        guard let token = resetToken else {
+            errorMessage = "Reset token missing."
+            return false
+        }
+        
+        isLoading = true
+        errorMessage = nil
+        
+        defer {
+            isLoading = false
+        }
+        
+        do {
+            struct ResetPasswordRequest: Codable {
+                let newPassword: String
+            }
+            let body = ResetPasswordRequest(newPassword: password)
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "employee/reset-password",
+                method: "POST",
+                body: body,
+                headers: ["Authorization": "Bearer \(token)"],
+                requiresAuth: false
+            )
+            
+            resetPasswordSuccess = true
+            self.resetToken = nil
+            return true
+        } catch {
+            self.errorMessage = error.localizedDescription
+            return false
+        }
+    }
+    
+    /// Sign in with backend.
     public func signIn(email: String, password: String) async -> Bool {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard validateEmail(trimmedEmail) else {
@@ -70,56 +178,6 @@ public final class AdminAuthViewModel {
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
-        
-        // --- DUMMY CREDENTIAL FAST PATH ---
-        let lowercasedEmail = trimmedEmail.lowercased()
-        let normalizedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        
-        if lowercasedEmail == Self.dummyOfficerEmail.lowercased() && normalizedPassword == Self.dummyOfficerPassword.lowercased() {
-            dummyRole = "officer"
-            loggedInUser = UserResponse(
-                id: "DUMMY-OFFICER-001",
-                email: trimmedEmail,
-                name: "Neha Sharma",
-                role: "officer",
-                image: nil
-            )
-            TokenManager.shared.accessToken  = "dummy-officer-token"
-            TokenManager.shared.refreshToken = "dummy-officer-refresh"
-            isAuthenticated = true
-            return true
-        }
-        
-        if lowercasedEmail == Self.dummyManagerEmail.lowercased() && normalizedPassword == Self.dummyManagerPassword.lowercased() {
-            dummyRole = "manager"
-            loggedInUser = UserResponse(
-                id: "DUMMY-MANAGER-001",
-                email: trimmedEmail,
-                name: "Arjun Mehta",
-                role: "manager",
-                image: nil
-            )
-            TokenManager.shared.accessToken  = "dummy-manager-token"
-            TokenManager.shared.refreshToken = "dummy-manager-refresh"
-            isAuthenticated = true
-            return true
-        }
-        
-        if lowercasedEmail == Self.dummyAdminEmail.lowercased() && normalizedPassword == Self.dummyAdminPassword.lowercased() {
-            dummyRole = "admin"
-            loggedInUser = UserResponse(
-                id: "DUMMY-ADMIN-001",
-                email: trimmedEmail,
-                name: "Raj Kumar",
-                role: "admin",
-                image: nil
-            )
-            TokenManager.shared.accessToken  = "dummy-admin-token"
-            TokenManager.shared.refreshToken = "dummy-admin-refresh"
-            isAuthenticated = true
-            return true
-        }
-        // --- END DUMMY FAST PATH ---
         
         do {
             struct LoginBody: Codable {
@@ -138,7 +196,7 @@ public final class AdminAuthViewModel {
             TokenManager.shared.accessToken = loginData.tokens.accessToken
             TokenManager.shared.refreshToken = loginData.tokens.refreshToken
             self.loggedInUser = loginData.user
-            dummyRole = nil   // real login — let restoreSession handle role
+            self.mustChangePassword = loginData.mustChangePassword ?? false
             
             isAuthenticated = true
             return true
@@ -148,15 +206,37 @@ public final class AdminAuthViewModel {
         }
     }
     
-    public func sendOTP(email: String) async -> Bool {
-        otpSent = true
-        return true
-    }
-    
-    public func verifyOTP(otp: String) async -> Bool {
-        otpVerified = true
-        isAuthenticated = true
-        return true
+    /// Change Password for newly invited employees
+    public func changePassword(current: String, new: String) async -> Bool {
+        guard new.count >= 8 else {
+            errorMessage = "New password must be at least 8 characters long."
+            return false
+        }
+        
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        
+        do {
+            struct ChangePasswordBody: Codable {
+                let currentPassword: String
+                let newPassword: String
+            }
+            let body = ChangePasswordBody(currentPassword: current, newPassword: new)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "employee/change-password-auth",
+                method: "POST",
+                body: body,
+                requiresAuth: true
+            )
+            
+            self.mustChangePassword = false
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
     
     // MARK: - Validation Helpers
@@ -174,8 +254,9 @@ public final class AdminAuthViewModel {
         isLoading    = false
         errorMessage = nil
         isAuthenticated = false
+        mustChangePassword = false
         otpSent      = false
         otpVerified  = false
-        dummyRole    = nil
+        loggedInUser = nil
     }
 }

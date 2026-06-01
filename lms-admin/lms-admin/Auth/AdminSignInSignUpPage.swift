@@ -28,6 +28,8 @@ public struct AdminSignInSignUpPage: View {
                     switch route {
                     case .signIn:
                         AdminSignInView(viewModel: viewModel, path: $path)
+                    case .forgotPassword:
+                        AdminForgotPasswordView(viewModel: viewModel, path: $path)
                     case .otpVerification(let email):
                         AdminOTPVerificationView(viewModel: viewModel, path: $path, email: email)
                     }

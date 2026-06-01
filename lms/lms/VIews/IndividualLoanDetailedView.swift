@@ -48,7 +48,13 @@ struct IndividualLoanDetailedView: View {
 
                         // ── Repayment Progress Card
                         repaymentProgressCard(loan: loan)
-
+                        
+                        // ── Next EMI Paying Card
+                        nextEMIPayingCard(loan: loan)
+                        
+                        // ── Chat with Officer Card
+                        chatSectionCard(loan: loan)
+ 
                         // ── EMI Timeline List
                         timelineSection(loan: loan)
                     }
@@ -63,7 +69,7 @@ struct IndividualLoanDetailedView: View {
                         .font(.system(size: 44))
                         .foregroundColor(AppTheme.Colors.danger)
                     Text("Loan details not found")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.callout.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,6 +78,17 @@ struct IndividualLoanDetailedView: View {
         }
         .navigationTitle("Loan Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let loan = loan {
+                    NavigationLink {
+                        ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
+                    } label: {
+                        Image(systemName: "message")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Header Card
@@ -90,10 +107,10 @@ struct IndividualLoanDetailedView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(loanTypeName)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.callout.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                     Text("Disbursed on \(formatDate(loan.disbursedDate, format: "MMMM d, yyyy"))")
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundColor(AppTheme.Colors.textSecondary)
                 }
                 Spacer()
@@ -105,12 +122,12 @@ struct IndividualLoanDetailedView: View {
             // Loan ID Row with Copy action
             HStack {
                 Text("LOAN ID:")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .kerning(0.5)
                 
                 Text(loan.id.uuidString)
-                    .font(.system(size: 11))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -133,7 +150,7 @@ struct IndividualLoanDetailedView: View {
                             .font(.system(size: 11))
                         if copiedToClipboard {
                             Text("Copied")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.caption2.bold())
                         }
                     }
                     .foregroundColor(copiedToClipboard ? AppTheme.Colors.success : AppTheme.Colors.primary)
@@ -186,12 +203,12 @@ struct IndividualLoanDetailedView: View {
         VStack(spacing: 12) {
             HStack {
                 Text("REPAYMENT PROGRESS")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.caption2.bold())
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .kerning(0.5)
                 Spacer()
                 Text(String(format: "%.0f%% Paid", progressFraction * 100))
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.caption.bold())
                     .foregroundColor(AppTheme.Colors.primary)
             }
 
@@ -215,22 +232,130 @@ struct IndividualLoanDetailedView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("EMIs PAID")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text("\(loan.totalEMIsPaid) EMIs")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("EMIs REMAINING")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
                     Text("\(loan.totalEMIsPending) EMIs")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
             }
+        }
+        .padding(16)
+        .background(AppTheme.Colors.surface)
+        .cornerRadius(AppTheme.Radius.card)
+        .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+    }
+
+    // MARK: - Next EMI Paying Card
+    @ViewBuilder
+    private func nextEMIPayingCard(loan: ActiveLoan) -> some View {
+        if let emi = loan.nextDueEMI {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(emi.isOverdue ? "OVERDUE EMI" : "NEXT UPCOMING EMI")
+                            .font(.caption2.bold())
+                            .foregroundColor(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                            .kerning(1)
+                        
+                        Text("₹\(Int(emi.totalAmountDue).formatted())")
+                            .font(.title2.bold())
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                    }
+                    Spacer()
+                    
+                    // Pay button
+                    Button {
+                        payEMI(emi)
+                    } label: {
+                        if payingEmiNumber == emi.emiNumber {
+                            ProgressView()
+                                .tint(.white)
+                                .frame(width: 100, height: 40)
+                                .background(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                                .cornerRadius(20)
+                        } else {
+                            Text("Pay Now")
+                                .font(.footnote.bold())
+                                .foregroundColor(.white)
+                                .frame(width: 100, height: 40)
+                                .background(emi.isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                                .cornerRadius(20)
+                        }
+                    }
+                    .disabled(payingEmiNumber != nil)
+                    .buttonStyle(.plain)
+                }
+                
+                Divider()
+                
+                HStack {
+                    Image(systemName: "calendar")
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .font(.footnote)
+                    
+                    let daysLeft = max(0, Calendar.current.dateComponents([.day], from: Date(), to: emi.dueDate).day ?? 0)
+                    Text(emi.isOverdue
+                         ? "Was due on \(formatDate(emi.dueDate, format: "MMMM d, yyyy"))"
+                         : "Due on \(formatDate(emi.dueDate, format: "MMMM d, yyyy")) · \(daysLeft) days left")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    
+                    Spacer()
+                }
+            }
+            .padding(16)
+            .background(AppTheme.Colors.surface)
+            .cornerRadius(AppTheme.Radius.card)
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    // MARK: - Chat Section Card
+    @ViewBuilder
+    private func chatSectionCard(loan: ActiveLoan) -> some View {
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(AppTheme.Colors.primaryLight)
+                    .frame(width: 44, height: 44)
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .font(.system(size: 18))
+                    .foregroundColor(AppTheme.Colors.primary)
+            }
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Need help with this loan?")
+                    .font(.subheadline.bold())
+                    .foregroundColor(AppTheme.Colors.textPrimary)
+                Text("Chat directly with Loan Officer Rahul Sharma")
+                    .font(.caption)
+                    .foregroundColor(AppTheme.Colors.textSecondary)
+            }
+            
+            Spacer()
+            
+            NavigationLink {
+                ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
+            } label: {
+                Text("Chat")
+                    .font(.caption.bold())
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(AppTheme.Colors.primary)
+                    .cornerRadius(16)
+            }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .background(AppTheme.Colors.surface)
@@ -243,7 +368,7 @@ struct IndividualLoanDetailedView: View {
     private func timelineSection(loan: ActiveLoan) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Repayment Timeline")
-                .font(.system(size: 15, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
                 .padding(.horizontal, 4)
 
@@ -288,7 +413,7 @@ struct IndividualLoanDetailedView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("EMI #\(emi.emiNumber)")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         
                         Group {
@@ -305,7 +430,7 @@ struct IndividualLoanDetailedView: View {
                                 Text("Due on \(formatDate(emi.dueDate))")
                             }
                         }
-                        .font(.system(size: 11))
+                        .font(.caption2)
                         .foregroundColor(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.textSecondary)
                     }
 
@@ -313,12 +438,12 @@ struct IndividualLoanDetailedView: View {
 
                     VStack(alignment: .trailing, spacing: 4) {
                         Text("₹\(Int(emi.amount).formatted())")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                         
                         if emi.lateFee > 0 {
                             Text("+₹\(Int(emi.lateFee)) Late Fee")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.caption2.bold())
                                 .foregroundColor(AppTheme.Colors.danger)
                         }
                     }
@@ -334,7 +459,7 @@ struct IndividualLoanDetailedView: View {
                                     .frame(width: 64, height: 28)
                             } else {
                                 Text("Pay")
-                                    .font(.system(size: 12, weight: .bold))
+                                    .font(.caption.bold())
                                     .foregroundColor(.white)
                                     .frame(width: 64, height: 28)
                                     .background(emi.status == .overdue ? AppTheme.Colors.danger : AppTheme.Colors.primary)
@@ -348,7 +473,7 @@ struct IndividualLoanDetailedView: View {
                 }
 
                 Text("Principal: ₹\(Int(emi.principalAmount).formatted()) · Interest: ₹\(Int(emi.interestAmount).formatted())")
-                    .font(.system(size: 10))
+                    .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.85))
                     .padding(.bottom, 12)
             }
@@ -367,11 +492,11 @@ struct IndividualLoanDetailedView: View {
     private func metricGridCell(label: String, value: String, valueColor: Color = AppTheme.Colors.textPrimary) -> some View {
         VStack(spacing: 3) {
             Text(label)
-                .font(.system(size: 9, weight: .bold))
+                .font(.caption2.bold())
                 .foregroundColor(AppTheme.Colors.textSecondary)
                 .kerning(0.5)
             Text(value)
-                .font(.system(size: 14, weight: .bold))
+                .font(.subheadline.bold())
                 .foregroundColor(valueColor)
                 .minimumScaleFactor(0.8)
                 .lineLimit(1)
@@ -398,7 +523,7 @@ struct IndividualLoanDetailedView: View {
         }
 
         return Text(label)
-            .font(.system(size: 11, weight: .bold))
+            .font(.caption2.bold())
             .foregroundColor(color)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

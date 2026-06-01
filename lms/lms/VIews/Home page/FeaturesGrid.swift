@@ -28,7 +28,7 @@ struct FeaturesGrid: View {
                             .font(.system(size: 20)).foregroundColor(Color(hex: item.iconFg))
                     }
                     Text(item.label)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

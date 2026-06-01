@@ -12,6 +12,7 @@ struct AdminSignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var rememberMe = false
+    @State private var showPassword = false
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -25,7 +26,7 @@ struct AdminSignInView: View {
                 VStack(spacing: 32) {
                     // Header Section
                     VStack(spacing: 12) {
-                        Image(systemName: "shield.share.fill")
+                        Image(systemName: "nairasign.bank.building")
                             .font(.system(size: 64))
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 40)
@@ -34,22 +35,20 @@ struct AdminSignInView: View {
                             .font(.title)
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
-                        
-                        Text("Sign in with your credentials to access the console")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
                     }
                     
                     // Form Fields
                     VStack(spacing: 20) {
                         // Email Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Email Address")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Email Address")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "envelope.fill")
@@ -75,21 +74,39 @@ struct AdminSignInView: View {
                         
                         // Password Field
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Password")
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                            HStack(spacing: 2) {
+                                Text("Password")
+                                Text("*")
+                                    .foregroundStyle(.red)
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack(spacing: 12) {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 
-                                SecureField("••••••••", text: $password)
-                                    .focused($focusedField, equals: .password)
-                                    .submitLabel(.done)
-                                    .onSubmit {
-                                        performSignIn()
-                                    }
+                                if showPassword {
+                                    TextField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                } else {
+                                    SecureField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                }
+                                
+                                Button(action: { showPassword.toggle() }) {
+                                    Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                                }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -101,7 +118,7 @@ struct AdminSignInView: View {
                         }
                     }
                     
-                    // Remember Me Toggle
+                    // Remember Me Toggle & Forgot Password
                     HStack {
                         Toggle(isOn: $rememberMe) {
                             Text("Remember device")
@@ -111,6 +128,15 @@ struct AdminSignInView: View {
                         .toggleStyle(AdminCheckboxToggleStyle())
                         
                         Spacer()
+                        
+                        Button(action: {
+                            path.append(.forgotPassword)
+                        }) {
+                            Text("Forgot Password?")
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(AppTheme.Colors.primary)
+                        }
                     }
                     
                     // Error Display
@@ -146,7 +172,7 @@ struct AdminSignInView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
-                    .disabled(viewModel.isLoading)
+                    .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || viewModel.isLoading)
                     Spacer(minLength: 32)
                 }
                 .padding()

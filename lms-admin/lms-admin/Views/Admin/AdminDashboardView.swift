@@ -41,6 +41,10 @@ struct AdminDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .background(AppTheme.Colors.background.ignoresSafeArea())
+            .task {
+                await viewModel.loadEmployees()
+                await viewModel.loadBranches()
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Profile navigation button
@@ -97,7 +101,7 @@ struct AdminProfileView: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: "7E58F4"), Color(hex: "9B78FF")],
+                                    colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -128,7 +132,7 @@ struct AdminProfileView: View {
             // MARK: Credentials
             Section(header: Label("Credentials", systemImage: "key.fill")) {
                 LabeledContent("Email") {
-                    Text(AdminAuthViewModel.dummyAdminEmail)
+                    Text(dataStore.currentSession?.employee.email ?? "admin@lms.demo")
                         .foregroundStyle(AppTheme.Colors.textSecondary)
                         .font(.subheadline)
                 }
@@ -203,7 +207,7 @@ struct BankOverviewHeroCard: View {
         .padding(20)
         .background(
             LinearGradient(
-                colors: [Color(hex: "7E58F4"), Color(hex: "9B78FF")],
+                colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -246,7 +250,14 @@ struct AdminStatsGrid: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 ForEach(stats, id: \.label) { stat in
-                    statCard(stat: stat)
+                    if stat.label == "Branches" {
+                        NavigationLink(destination: AdminBranchManagementView(viewModel: viewModel)) {
+                            statCard(stat: stat)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        statCard(stat: stat)
+                    }
                 }
             }
         }

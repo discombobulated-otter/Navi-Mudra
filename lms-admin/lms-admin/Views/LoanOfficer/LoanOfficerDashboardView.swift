@@ -11,9 +11,18 @@ struct LoanOfficerDashboardView: View {
     var viewModel: LoanOfficerViewModel
     var officer: BankEmployee { viewModel.officer }
 
+    @State private var apiViewModel = LOApplicationAPIViewModel()
+
+    var applications: [LOLoanApplication] {
+        apiViewModel.applications.map { $0.toDisplayModel() }
+    }
+
     var overdueAlerts: [(LOLoanApplication, LOEMIRecord)] {
         viewModel.overdueAlerts
     }
+    
+    @State private var showingNotifications = false
+    @State private var showingProfile = false
 
     var body: some View {
         NavigationStack {
@@ -33,7 +42,6 @@ struct LoanOfficerDashboardView: View {
                     .padding(.top, -12)
 
                     pipelineSection
-                    analyticsOverviewSection
                     recentActivitySection
 
                     Spacer(minLength: 40)
@@ -43,7 +51,47 @@ struct LoanOfficerDashboardView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .withTopBarActions()
+            .task {
+                await apiViewModel.loadApplications()
+            }
+            .withTopBarActions(officer: officer)
+            
+//            .toolbar {
+//                ToolbarItemGroup(placement: .topBarTrailing) {
+//                    // Notification bell with badge
+//                    Button(action: {
+//                        showingNotifications = true
+//                    }) {
+//                        ZStack(alignment: .topTrailing) {
+//                            Image(systemName: "bell.fill")
+//                                .font(.body)
+//                                .foregroundStyle(.primary)
+//                            
+//                            if viewModel.unreadNotificationCount > 0 {
+//                                Circle()
+//                                    .fill(.red)
+//                                    .frame(width: 8, height: 8)
+//                                    .offset(x: 2, y: -2)
+//                            }
+//                        }
+//                    }
+//                    
+//                    // Profile avatar circle
+//                    Button(action: {
+//                        showingProfile = true
+//                    }) {
+//                        ZStack {
+//                            Circle()
+//                                .stroke(.primary, lineWidth: 1.5)
+//                                .frame(width: 32, height: 32)
+//                            
+//                            Image(systemName: "person.fill")
+//                                .font(.caption)
+//                                .foregroundStyle(.primary)
+//                        }
+//                    }
+//                }
+//            }
         }
     }
 }
@@ -64,7 +112,7 @@ extension LoanOfficerDashboardView {
 extension LoanOfficerDashboardView {
 
     var dailyCompletedCount: Int {
-        viewModel.applications.filter {
+        applications.filter {
             $0.stage == .approved || $0.stage == .sanctioned || $0.stage == .disbursed
         }.count
     }
@@ -74,7 +122,7 @@ extension LoanOfficerDashboardView {
 
             // LEFT: Circular progress ring
             let done       = dailyCompletedCount
-            let total      = viewModel.applications.count
+            let total      = applications.count
             let percent    = Double(done) / Double(max(total, 1))
             let percentInt = Int(percent * 100)
 
@@ -119,8 +167,8 @@ extension LoanOfficerDashboardView {
 
             // RIGHT: Pipeline rows
             VStack(alignment: .leading, spacing: 14) {
-                let kycPending = viewModel.applications.filter { $0.stage == .kycPending }.count
-                let riskReview = viewModel.applications.filter { $0.stage == .riskReview }.count
+                let kycPending = applications.filter { $0.stage == .kycPending }.count
+                let riskReview = applications.filter { $0.stage == .riskReview }.count
 
                 Text("Today's Pipeline")
                     .font(.system(size: 15, weight: .bold))
@@ -144,14 +192,14 @@ extension LoanOfficerDashboardView {
                     colors: [Color.clear, Color.black.opacity(0.12)],
                     startPoint: .top, endPoint: .bottom
                 )
-                Circle()
-                    .fill(Color.white.opacity(0.08))
-                    .frame(width: 120, height: 120)
-                    .offset(x: 130, y: -50)
-                Circle()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(width: 90, height: 90)
-                    .offset(x: -120, y: 55)
+//                Circle()
+//                    .fill(Color.white.opacity(0.08))
+//                    .frame(width: 120, height: 120)
+//                    .offset(x: 130, y: -50)
+//                Circle()
+//                    .fill(Color.white.opacity(0.06))
+//                    .frame(width: 90, height: 90)
+//                    .offset(x: -120, y: 55)
             }
         )
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
@@ -258,7 +306,7 @@ extension LoanOfficerDashboardView {
 
                         Rectangle()
                             .fill(Color.gray.opacity(0.15))
-                            .frame(width: 1, height: 40)
+                            .frame(width: 1, height: 50)
 
                         VStack(alignment: .leading, spacing: 8) {
                             miniProgressRow(label: "Overdue Recovery", value: "86.4%",
@@ -306,11 +354,11 @@ extension LoanOfficerDashboardView {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundColor(AppTheme.Colors.textSecondary)
                 Spacer()
                 Text(value)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(AppTheme.Colors.textPrimary)
             }
             GeometryReader { geo in
@@ -328,31 +376,57 @@ extension LoanOfficerDashboardView {
 
 extension LoanOfficerDashboardView {
 
+    var recentActivities: [LOLoanApplication] {
+        Array(applications.sorted(by: { $0.submissionDate > $1.submissionDate }).prefix(5))
+    }
+
+    func activityTitle(for app: LOLoanApplication) -> String {
+        switch app.stage {
+        case .kycPending: return "KYC Pending"
+        case .riskReview: return "Risk Review"
+        case .approved: return "Application Approved"
+        case .rejected: return "Application Rejected"
+        case .missingDocs: return "Missing Documents"
+        case .reVerification: return "Re-Verification"
+        case .sanctioned: return "Loan Sanctioned"
+        case .disbursed: return "Loan Disbursed"
+        }
+    }
+
+    func relativeTime(_ date: Date) -> String {
+        let s = Date().timeIntervalSince(date)
+        if s < 60     { return "Just now" }
+        if s < 3600   { return "\(Int(s / 60))m ago" }
+        if s < 86400  { return "\(Int(s / 3600))h ago" }
+        let days = Int(s / 86400)
+        if days == 1  { return "Yesterday" }
+        return "\(days) days ago"
+    }
+
     var recentActivitySection: some View {
         VStack(alignment: .leading, spacing: 18) {
             SectionLabel(text: "Recent Activity")
 
             VStack(spacing: 22) {
-                ActivityRow(title: "KYC Approved",
-                            subtitle: "Rahul Sharma — 2 mins ago",
-                            icon: "checkmark.circle.fill",
-                            color: AppTheme.Colors.success)
-                ActivityRow(title: "Risk Review Completed",
-                            subtitle: "Ananya Singh — 10 mins ago",
-                            icon: "chart.bar.fill",
-                            color: AppTheme.Colors.warning)
-                ActivityRow(title: "Documents Uploaded",
-                            subtitle: "Rohit Verma — 1 hour ago",
-                            icon: "doc.fill",
-                            color: AppTheme.Colors.primary)
-                ActivityRow(title: "EMI Payment Received",
-                            subtitle: "Meera Nair — 3 hours ago",
-                            icon: "indianrupeesign.circle.fill",
-                            color: AppTheme.Colors.success)
-                ActivityRow(title: "Application Submitted",
-                            subtitle: "Karan Patel — Yesterday",
-                            icon: "plus.circle.fill",
-                            color: AppTheme.Colors.primary)
+                if recentActivities.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "clock.badge.exclamationmark")
+                            .font(.title3)
+                            .foregroundColor(.secondary)
+                        Text("No recent activity")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+                } else {
+                    ForEach(recentActivities) { app in
+                        ActivityRow(title: activityTitle(for: app),
+                                    subtitle: "\(app.borrower.name) — \(relativeTime(app.submissionDate))",
+                                    icon: app.stage.icon,
+                                    color: app.stage.color)
+                    }
+                }
             }
             .padding()
             .background(AppTheme.Colors.surface)
@@ -361,17 +435,17 @@ extension LoanOfficerDashboardView {
     }
 }
 
-#Preview {
-    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
-        userId: UUID(),
-        employeeCode: "LO-001",
-        firstName: "Neha",
-        lastName: "Sharma",
-        email: "neha.sharma@bank.com",
-        phoneNumber: "+91 98765 43210",
-        branchName: "Mumbai HQ",
-        branchId: "BR001",
-        region: "West",
-        role: .officer
-    ), dataStore: BankDataStore()))
-}
+//#Preview {
+//    LoanOfficerDashboardView(viewModel: LoanOfficerViewModel(officer: BankEmployee(
+//        userId: UUID(),
+//        employeeCode: "LO-001",
+//        firstName: "Neha",
+//        lastName: "Sharma",
+//        email: "neha.sharma@bank.com",
+//        phoneNumber: "+91 98765 43210",
+//        branchName: "Mumbai HQ",
+//        branchId: "BR001",
+//        region: "West",
+//        role: .officer
+//    ), dataStore: BankDataStore()))
+//}

@@ -12,12 +12,12 @@ struct EMIPill: View {
             Image(systemName: "indianrupeesign.circle.fill")
                 .foregroundColor(AppTheme.Colors.primary)
             Text("\(totalEMIsPaid) of \(totalEMIs) EMIs Paid")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.footnote.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)
             Spacer()
             Text(String(format: "%.0f%%",
                         Double(totalEMIsPaid) / Double(max(1, totalEMIs)) * 100))
-                .font(.system(size: 12, weight: .bold))
+                .font(.caption.bold())
                 .foregroundColor(AppTheme.Colors.primary)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)

@@ -106,10 +106,31 @@ export class AuthService {
   // BORROWER AUTH FLOWS
   // ==========================================
 
-  async initiateBorrowerRegister(data: { email: string; passwordHash: string; name?: string; firstName: string; lastName: string }) {
+  async initiateBorrowerRegister(data: {
+    email: string;
+    passwordHash: string;
+    name?: string;
+    firstName: string;
+    middleName?: string;
+    lastName: string;
+    dateOfBirth?: string | Date;
+    gender?: string;
+    educationQualification?: string;
+    nationality?: string;
+    phone?: string;
+  }) {
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
+    }
+
+    if (data.phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone: data.phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
     }
 
     const otp = this.generateNumericOtp();
@@ -139,7 +160,16 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'OTP has expired');
     }
 
-    const { passwordHash, name, firstName, lastName } = cache.data;
+    const { passwordHash, name, firstName, middleName, lastName, dateOfBirth, gender, educationQualification, nationality, phone } = cache.data;
+
+    if (phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
+    }
 
     // Transaction to create User and BorrowerProfile
     const result = await prisma.$transaction(async (tx:any) => {
@@ -155,7 +185,13 @@ export class AuthService {
         data: {
           userId: user.id,
           firstName,
+          middleName,
           lastName,
+          dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
+          gender,
+          educationQualification,
+          nationality,
+          phone,
         },
       });
 
@@ -236,6 +272,10 @@ export class AuthService {
     if (!employee) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Access denied. Not a bank employee.');
     }
+    
+    if (employee.status !== 'active') {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, `Account is ${employee.status}. Contact administrator.`);
+    }
 
     const isPasswordValid = await bcrypt.compare(data.passwordHash, user.password);
     if (!isPasswordValid) {
@@ -264,7 +304,25 @@ export class AuthService {
         image,
       },
       tokens: { accessToken, refreshToken },
+      mustChangePassword: employee.mustChangePassword,
     };
+  }
+
+  async changeEmployeePassword(userId: string, email: string, currentPasswordRaw: string, newPasswordRaw: string) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'User not found');
+    }
+
+    const isPasswordValid = await bcrypt.compare(currentPasswordRaw, user.password);
+    if (!isPasswordValid) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid current password');
+    }
+
+    const newPasswordHash = await bcrypt.hash(newPasswordRaw, 10);
+    await authRepository.updateBankEmployeePassword(email, newPasswordHash);
+
+    return { message: 'Password changed successfully' };
   }
 
   // ==========================================
