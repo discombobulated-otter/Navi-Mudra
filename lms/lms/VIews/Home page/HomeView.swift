@@ -191,14 +191,28 @@ struct HomeView: View {
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
             .fullScreenCover(isPresented: $showCorrectApplication) {
-                if let app = selectedAppToCorrect ?? session.currentApplication,
-                   let product = viewModel.dataStore.products.first(where: { $0.id == app.loanProductId }) {
-                    NavigationStack {
-                        LoanApplicationFlowView(product: product, existingApplication: app)
+                if let app = selectedAppToCorrect ?? session.currentApplication {
+                    // Look in both the network-fetched list and the datastore
+                    let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
+                        ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
+                    if let product = product {
+                        NavigationStack {
+                            LoanApplicationFlowView(product: product, existingApplication: app)
+                        }
+                        .environment(viewModel)
+                    } else {
+                        // Product not loaded yet — show a loading state and fetch
+                        VStack(spacing: 16) {
+                            ProgressView()
+                            Text("Loading application…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .task {
+                            await viewModel.fetchLoanProducts()
+                        }
                     }
-                    .environment(viewModel)
-                } else {
-                    Text("Error loading application").padding()
                 }
             }
             .navigationTitle("Dashboard")
@@ -207,6 +221,7 @@ struct HomeView: View {
                 await viewModel.refreshProfile()
                 await viewModel.fetchApplications()
                 await viewModel.fetchActiveLoans()
+                await viewModel.fetchLoanProducts()
             }
         }
     }

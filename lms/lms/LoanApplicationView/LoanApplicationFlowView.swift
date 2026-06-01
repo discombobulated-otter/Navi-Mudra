@@ -753,7 +753,8 @@ private struct UploadDocumentsStepView: View {
                         requiredType: req,
                         fileName: fileName,
                         fileURL: tempURL,
-                        fileType: .image
+                        fileType: .image,
+                        fileData: data
                     )
                     await MainActor.run {
                         flowVM.attachDocument(item)
@@ -789,7 +790,8 @@ private struct UploadDocumentsStepView: View {
                                 requiredType: req,
                                 fileName: fileName,
                                 fileURL: tempURL,
-                                fileType: isPDF ? .pdf : .image
+                                fileType: isPDF ? .pdf : .image,
+                                fileData: data
                             )
                             flowVM.attachDocument(item)
                         }
