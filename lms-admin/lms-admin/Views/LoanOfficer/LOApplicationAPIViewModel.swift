@@ -110,6 +110,8 @@ struct LOServerApplication: Codable, Identifiable {
     let borrower: LOServerBorrower?
     let loanProduct: LOServerLoanProduct?
     let documents: [LOServerDocument]?
+    let assignedOfficer: LOServerOfficerBasic?
+    let assignedManager: LOServerOfficerBasic?
     
     // Map to display-friendly LOLoanApplication
     func toDisplayModel() -> LOLoanApplication {
@@ -261,7 +263,9 @@ struct LOServerApplication: Codable, Identifiable {
             applicationCode: "LMS-\(String(id.prefix(8)).uppercased())",
             loanType: loanType.uppercased() + " LOAN",
             requestedAmount: requestedAmount,
-            officerName: "Officer", // Ideally fetched from an assigned officer field
+            officerName: (status == "disbursed" || status == "approved") 
+                ? (assignedManager?.name ?? "Manager")
+                : (assignedOfficer?.name ?? "N/A"),
             isRecommended: status == "escalated", // Manager only sees escalated (recommended) apps
             requestedDate: applicationDate ?? createdAt ?? Date(),
             riskLevel: riskLabel,
@@ -340,6 +344,11 @@ struct LOServerKYCProfile: Codable {
 
 struct LOServerUser: Codable {
     let email: String?
+}
+
+struct LOServerOfficerBasic: Codable {
+    let name: String?
+    let employeeCode: String?
 }
 
 struct LOServerLoanProduct: Codable {

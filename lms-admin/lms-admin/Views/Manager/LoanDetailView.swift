@@ -11,6 +11,9 @@ struct LoanDetailView: View {
     // Full server application for documents + risk data
     var serverApplication: LOServerApplication? = nil
 
+    // Status of this application — controls which action buttons are shown
+    var applicationStatus: String = "escalated"
+
     // Callbacks for local datastore fallback
     var onApprove: () -> Void = {}
     var onReject:  () -> Void = {}
@@ -350,54 +353,71 @@ struct LoanDetailView: View {
 
     private var bottomActions: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 14) {
-                // Reject
-                Button {
-                    if let api = apiViewModel, let sid = serverApplicationId {
-                        Task {
-                            isSubmitting = true
-                            let ok = await api.rejectApplication(
-                                applicationId: sid,
-                                remarks: remarks.isEmpty ? "Rejected by manager" : remarks
-                            )
-                            isSubmitting = false
-                            if ok { successMessage = "Application rejected."; showSuccess = true }
-                        }
-                    } else { onReject(); dismiss() }
-                } label: {
-                    Text("Reject")
-                        .font(.headline)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(RoundedRectangle(cornerRadius: 25).stroke(Color.red, lineWidth: 1.5))
+            if applicationStatus == "escalated" {
+                // Escalated: show full Reject + Disburse actions
+                HStack(spacing: 14) {
+                    // Reject
+                    Button {
+                        if let api = apiViewModel, let sid = serverApplicationId {
+                            Task {
+                                isSubmitting = true
+                                let ok = await api.rejectApplication(
+                                    applicationId: sid,
+                                    remarks: remarks.isEmpty ? "Rejected by manager" : remarks
+                                )
+                                isSubmitting = false
+                                if ok { successMessage = "Application rejected."; showSuccess = true }
+                            }
+                        } else { onReject(); dismiss() }
+                    } label: {
+                        Text("Reject")
+                            .font(.headline)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(RoundedRectangle(cornerRadius: 25).stroke(Color.red, lineWidth: 1.5))
+                    }
+                    .disabled(isSubmitting)
+
+                    // Disburse
+                    Button {
+                        disburseAmount = "\(Int(detail.amount))"
+                        disburseRate   = String(format: "%.1f", detail.interestRate)
+                        showDisburse   = true
+                    } label: {
+                        Text("Disburse")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .cornerRadius(25)
+                    }
+                    .disabled(isSubmitting)
+                }
+
+                // Send Back
+                Button { showSendBack = true } label: {
+                    Text("Send Back with Remarks")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
                 }
                 .disabled(isSubmitting)
-
-                // Disburse
-                Button {
-                    disburseAmount = "\(Int(detail.amount))"
-                    disburseRate   = String(format: "%.1f", detail.interestRate)
-                    showDisburse   = true
-                } label: {
-                    Text("Disburse")
+            } else {
+                // Disbursed / Rejected / Under Review: only Send Back
+                Button { showSendBack = true } label: {
+                    Text("Send Back with Remarks")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(Color(red: 0.48, green: 0.18, blue: 0.95))
-                        .cornerRadius(25)
+                        .background(
+                            RoundedRectangle(cornerRadius: 25)
+                                .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
+                        )
                 }
                 .disabled(isSubmitting)
             }
-
-            // Send Back
-            Button { showSendBack = true } label: {
-                Text("Send Back with Remarks")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-            }
-            .disabled(isSubmitting)
         }
         .padding(20)
         .background(
@@ -413,8 +433,6 @@ struct LoanDetailView: View {
 
     private var sendBackSheet: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("Send Back with Remarks")
-                .font(.title3.bold())
             Text("Enter your remarks for the officer.")
                 .font(.subheadline).foregroundStyle(.secondary)
             TextField("Add remark...", text: $remarks, axis: .vertical)
