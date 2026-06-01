@@ -20,10 +20,15 @@ struct ManagerHomeScreen: View {
         let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         var counts = [String: Int]()
         for day in days { counts[day] = 0 }
-        
+
+        // Use allApplications for accurate disbursed data; fall back to escalated list
+        let source = apiViewModel.allApplications.isEmpty
+            ? apiViewModel.escalatedApplications
+            : apiViewModel.allApplications
+
         let cal = Calendar.current
-        for app in apiViewModel.escalatedApplications {
-            if app.status.lowercased() == "disbursed" || app.status.lowercased() == "approved", let date = app.createdAt {
+        for app in source {
+            if app.status.lowercased() == "disbursed", let date = app.updatedAt ?? app.createdAt {
                 let weekday = cal.component(.weekday, from: date)
                 let dayStr: String
                 switch weekday {
@@ -59,11 +64,15 @@ struct ManagerHomeScreen: View {
                     headerSection
                     
                     // MARK: - Portfolio Overview Card
-                    // Purple gradient card with branch stats
+                    // Purple gradient card with branch stats — live data when available
                     PortfolioOverviewCard(
                         branchName: viewModel.branchName,
-                        disbursedAmount: viewModel.disbursedAmountText,
-                        activeLoans: viewModel.activeLoansCount,
+                        disbursedAmount: apiViewModel.totalDisbursedAmount > 0
+                            ? apiViewModel.disbursedAmountText
+                            : viewModel.disbursedAmountText,
+                        activeLoans: apiViewModel.activeLoansCount > 0
+                            ? apiViewModel.activeLoansCount
+                            : viewModel.activeLoansCount,
                         collectionPercentage: viewModel.collectionText
                     )
                     
@@ -152,6 +161,7 @@ struct ManagerHomeScreen: View {
             }
             .task {
                 await apiViewModel.loadEscalatedApplications()
+                await apiViewModel.loadAllApplications()
                 await viewModel.fetchOfficersFromAPI()
             }
             .background(

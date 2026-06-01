@@ -49,7 +49,7 @@ class LOApplicationAPIViewModel {
                 let officerRemarks: String
             }
             let body = EscalateBody(officerRemarks: remarks)
-            let _: LOServerApplication = try await NetworkService.shared.request(
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
                 path: "officer/applications/\(applicationId)/escalate",
                 method: "PATCH",
                 body: body
@@ -71,7 +71,7 @@ class LOApplicationAPIViewModel {
                 let officerRemarks: String
             }
             let body = SendBackBody(officerRemarks: remarks)
-            let _: LOServerApplication = try await NetworkService.shared.request(
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
                 path: "officer/applications/\(applicationId)/send-back",
                 method: "PATCH",
                 body: body

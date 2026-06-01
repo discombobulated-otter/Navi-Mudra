@@ -185,7 +185,12 @@ export class ApplicationOfficerController {
         officerRemarks: officerRemarks || null,
       },
       include: {
-        borrower: true,
+        borrower: {
+          include: {
+            user: { select: { email: true } },
+            kycProfile: true,
+          },
+        },
         loanProduct: true,
         documents: true,
       },
