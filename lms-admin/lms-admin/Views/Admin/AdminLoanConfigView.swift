@@ -38,19 +38,28 @@ struct AdminLoanConfigView: View {
                     .padding(.bottom, 12)
 
                     // Config rows
-                    VStack(spacing: 10) {
-                        ForEach(viewModel.loanConfigs) { config in
-                            AdminLoanConfigRow(config: config) {
-                                selectedConfig = config
+                    if viewModel.isLoadingLoanProducts {
+                        ProgressView("Loading loan products…")
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 60)
+                    } else {
+                        VStack(spacing: 10) {
+                            ForEach(viewModel.loanConfigs) { config in
+                                AdminLoanConfigRow(config: config) {
+                                    selectedConfig = config
+                                }
                             }
                         }
+                        .padding(.bottom, 30)
                     }
-                    .padding(.bottom, 30)
                 }
             }
         }
         .navigationTitle("Loan Configuration")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .task {
+            await viewModel.loadLoanProducts()
+        }
         .sheet(item: $selectedConfig) { config in
             AdminLoanConfigEditView(config: config) { updated in
                 viewModel.updateLoanConfig(updated)
@@ -115,8 +124,8 @@ struct AdminLoanConfigRow: View {
                             text: "\(String(format: "%.1f", config.interestRate))% p.a."
                         )
                         metricChip(
-                            icon: "doc.text",
-                            text: "\(String(format: "%.1f", config.processingFee))% fee"
+                            icon: "indianrupeesign",
+                            text: "₹\(Int(config.processingFee)) fee"
                         )
                     }
                 }
@@ -186,7 +195,7 @@ struct AdminLoanConfigEditView: View {
                 // Interest & Fees
                 Section(header: Label("Interest & Fees", systemImage: "percent")) {
                     doubleRow(label: "Base Interest Rate (%)", value: $config.interestRate)
-                    doubleRow(label: "Processing Fee (%)",     value: $config.processingFee)
+                    doubleRow(label: "Processing Fee (₹ flat)", value: $config.processingFee)
                     doubleRow(label: "Penalty Rate (%)",       value: $config.penaltyRate)
                 }
 

@@ -21,5 +21,9 @@ router.get('/branches', adminController.listBranches);
 router.put('/branches/:id', validate(adminController.updateBranchSchema), adminController.updateBranch);
 router.delete('/branches/:id', adminController.deleteBranch);
 
+// Stats & loan product configuration
+router.get('/stats', adminController.getStats);
+router.get('/loan-products', adminController.listLoanProducts);
+router.patch('/loan-products/:id', adminController.updateLoanProduct);
 
 export default router;
