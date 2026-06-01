@@ -118,7 +118,7 @@ struct LOBorrower: Identifiable {
 
 // MARK: - KYC Document
 
-struct LOKYCDocument: Identifiable {
+struct LOKYCDocument: Identifiable, Equatable {
     var id   = UUID()
     let name: String
     let type: String
