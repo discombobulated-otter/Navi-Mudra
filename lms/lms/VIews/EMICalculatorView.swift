@@ -64,6 +64,7 @@ struct EMICalculatorView: View {
     @State private var showLoanTypePicker = false
     @State private var loanAmountText: String = "500000"
     @FocusState private var amountFocused: Bool
+    @State private var showingScheduleSheet = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,6 +83,25 @@ struct EMICalculatorView: View {
                 marginSection
                 sectionDivider
                 interestTypeSection
+                
+                sectionDivider
+                
+                Button {
+                    showingScheduleSheet = true
+                } label: {
+                    Text("View Repayment Schedule")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(cPurple)
+                        .cornerRadius(12)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .sheet(isPresented: $showingScheduleSheet) {
+                    EMIScheduleView(calcVM: calcVM)
+                }
             }
             .background(Color.white)
         }
@@ -218,9 +238,11 @@ struct EMICalculatorView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("Done") { showLoanTypePicker = false }
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(cPurple)
+							Button { showLoanTypePicker = false
+							} label: {
+								Image(systemName: "checkmark")
+							}
+								.buttonStyle(.glassProminent)
                         }
                     }
                 }
