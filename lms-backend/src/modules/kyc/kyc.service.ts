@@ -54,11 +54,19 @@ export class KycService {
       }
     }
 
-    const { user, ...rest } = profile;
+    const { user, kycProfile, ...rest } = profile;
+
+    let flatKycData = {};
+    if (kycProfile) {
+      const { id, borrowerId, createdAt, updatedAt, documents, overallStatus, verifiedAt, officerAssignedId, ...otherKycProps } = kycProfile;
+      flatKycData = otherKycProps;
+    }
 
     return {
       ...rest,
+      ...flatKycData,
       email,
+      kycProfile,
     };
   }
 
@@ -102,9 +110,37 @@ export class KycService {
     // Bucket incoming fields — silently drop unknown ones (id, userId, createdAt, etc.)
     const borrowerData: Record<string, any> = {};
     const kycData: Record<string, any> = {};
+    const userData: Record<string, any> = {};
+
     for (const key of Object.keys(data)) {
       if (borrowerFields.includes(key)) borrowerData[key] = data[key];
       else if (kycFields.includes(key)) kycData[key] = data[key];
+    }
+
+    if (data.email) userData.email = data.email;
+    
+    if (data.name) {
+      userData.name = data.name;
+    } else if (borrowerData.firstName || borrowerData.lastName) {
+      const fn = borrowerData.firstName || profile.firstName;
+      const ln = borrowerData.lastName || profile.lastName;
+      userData.name = `${fn} ${ln}`.trim();
+    }
+
+    // Update User table if email or name changed
+    if (Object.keys(userData).length > 0) {
+      if (userData.email) {
+        const existingUser = await prisma.user.findFirst({
+          where: { email: userData.email, id: { not: userId } }
+        });
+        if (existingUser) {
+          throw new ApiError(HTTP_CODES.CONFLICT, 'Email is already in use by another account');
+        }
+      }
+      await prisma.user.update({
+        where: { id: userId },
+        data: userData
+      });
     }
 
     // Update BorrowerProfile only when relevant fields are present
@@ -184,14 +220,32 @@ export class KycService {
       kycProfileId = newKyc.id;
     }
 
-    const document = await prisma.kYCDocument.create({
-      data: {
-        kycProfileId,
-        documentType,
-        documentUrl,
-        filename,
-      },
+    const existingDocument = await prisma.kYCDocument.findFirst({
+      where: { kycProfileId, documentType },
     });
+
+    let document;
+    if (existingDocument) {
+      document = await prisma.kYCDocument.update({
+        where: { id: existingDocument.id },
+        data: {
+          documentUrl,
+          filename,
+          verificationStatus: 'pending',
+          reuploadRequired: false,
+          officerNotes: null,
+        },
+      });
+    } else {
+      document = await prisma.kYCDocument.create({
+        data: {
+          kycProfileId,
+          documentType,
+          documentUrl,
+          filename,
+        },
+      });
+    }
 
     // Update KYC Profile status to submitted
     await prisma.kYCProfile.update({

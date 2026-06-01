@@ -230,6 +230,7 @@ final class LoanApplicationFlowViewModel {
     // Derived
     let product: LoanProduct
     var draftApplication: LoanApplication?
+    var existingApplicationId: UUID?
 
     var requiredDocuments: [LoanDocumentRequirement] {
         LoanDocumentRequirement.requirements(for: product.loanType)
@@ -256,10 +257,29 @@ final class LoanApplicationFlowViewModel {
         return requestedAmount * r * pow(1 + r, n) / (pow(1 + r, n) - 1)
     }
 
-    init(product: LoanProduct) {
+    init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
         self.product = product
-        self.requestedAmount = (product.minimumAmount + product.maximumAmount) / 2
-        self.tenureMonths = (product.minimumTenure + product.maximumTenure) / 2
+        self.existingApplicationId = existingApplication?.id
+        self.requestedAmount = existingApplication?.requestedAmount ?? (product.minimumAmount + product.maximumAmount) / 2
+        self.tenureMonths = existingApplication?.tenureMonths ?? (product.minimumTenure + product.maximumTenure) / 2
+        if let existing = existingApplication {
+            self.draftApplication = existing
+            
+            // Map existing documents so the user doesn't have to re-upload them.
+            let requirements = LoanDocumentRequirement.requirements(for: product.loanType)
+            self.uploadedDocuments = existing.documents.compactMap { doc in
+                guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
+                // Use a dummy local URL for the sake of the UI model; when submitted, we can skip re-uploading these
+                // if they are remote URLs. The UI can display remote URLs if we adjust it, but for now just map it.
+                let fileType: AttachedFileType = doc.documentUrl.absoluteString.lowercased().hasSuffix(".pdf") ? .pdf : .image
+                return UploadedDocumentItem(
+                    requiredType: req,
+                    fileName: doc.name,
+                    fileURL: doc.documentUrl,
+                    fileType: fileType
+                )
+            }
+        }
     }
 
     // MARK: - Auto-fill from KYC profile + BorrowerProfile

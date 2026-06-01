@@ -15,8 +15,8 @@ struct LoanApplicationFlowView: View {
 
     @State private var showExitAlert = false
 
-    init(product: LoanProduct) {
-        _flowVM = State(initialValue: LoanApplicationFlowViewModel(product: product))
+    init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
+        _flowVM = State(initialValue: LoanApplicationFlowViewModel(product: product, existingApplication: existingApplication))
     }
 
     var body: some View {
@@ -438,7 +438,7 @@ private struct PersonalDetailsStepView: View {
                 // ── KYC identity (locked) ─────────────────────────────────
                 GroupBox("Identity (from KYC — locked)") {
                     VStack(spacing: 0) {
-                        LockedFormRow(label: "PAN number",     icon: "creditcard.fill",  value: flowVM.panNumber)
+                        LockedFormRow(label: "PAN number",     icon: "creditcard.fill",  value: maskedPAN(flowVM.panNumber))
                         Divider().padding(.leading, 44)
                         LockedFormRow(label: "Aadhaar number", icon: "doc.fill",         value: maskedAadhaar(flowVM.aadharNumber))
                     }
@@ -497,8 +497,14 @@ private struct PersonalDetailsStepView: View {
     }
 
     private func maskedAadhaar(_ num: String) -> String {
+        let digits = num.filter { $0.isNumber }
+        guard digits.count >= 4 else { return num.isEmpty ? "—" : num }
+        return "XXXX XXXX " + digits.suffix(4)
+    }
+
+    private func maskedPAN(_ num: String) -> String {
         guard num.count >= 4 else { return num.isEmpty ? "—" : num }
-        return "XXXX XXXX " + num.suffix(4)
+        return "XXXXXX" + num.suffix(4)
     }
 }
 
@@ -736,16 +742,31 @@ private struct UploadDocumentsStepView: View {
             matching: .any(of: [.images])
         )
         .onChange(of: photosItem) { _, newItem in
-            guard let req = pickingFor, newItem != nil else { return }
-            let item = UploadedDocumentItem(
-                requiredType: req,
-                fileName: "\(req.documentType.replacingOccurrences(of: " ", with: "_")).jpg",
-                fileURL: URL(string: "file://uploaded/\(req.documentType.replacingOccurrences(of: " ", with: "_")).jpg")!,
-                fileType: .image
-            )
-            flowVM.attachDocument(item)
-            photosItem = nil
-            pickingFor = nil
+            guard let req = pickingFor, let newItem = newItem else { return }
+            Task {
+                if let data = try? await newItem.loadTransferable(type: Data.self) {
+                    let fileName = "\(req.documentType.replacingOccurrences(of: " ", with: "_")).jpg"
+                    let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+                    try? data.write(to: tempURL)
+                    
+                    let item = UploadedDocumentItem(
+                        requiredType: req,
+                        fileName: fileName,
+                        fileURL: tempURL,
+                        fileType: .image
+                    )
+                    await MainActor.run {
+                        flowVM.attachDocument(item)
+                        photosItem = nil
+                        pickingFor = nil
+                    }
+                } else {
+                    await MainActor.run {
+                        photosItem = nil
+                        pickingFor = nil
+                    }
+                }
+            }
         }
         .fileImporter(
             isPresented: $showFilePicker,
@@ -757,13 +778,22 @@ private struct UploadDocumentsStepView: View {
             case .success(let urls):
                 if let url = urls.first {
                     let isPDF = url.pathExtension.lowercased() == "pdf"
-                    let item = UploadedDocumentItem(
-                        requiredType: req,
-                        fileName: url.lastPathComponent,
-                        fileURL: url,
-                        fileType: isPDF ? .pdf : .image
-                    )
-                    flowVM.attachDocument(item)
+                    
+                    if url.startAccessingSecurityScopedResource() {
+                        defer { url.stopAccessingSecurityScopedResource() }
+                        let fileName = url.lastPathComponent
+                        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+                        if let data = try? Data(contentsOf: url) {
+                            try? data.write(to: tempURL)
+                            let item = UploadedDocumentItem(
+                                requiredType: req,
+                                fileName: fileName,
+                                fileURL: tempURL,
+                                fileType: isPDF ? .pdf : .image
+                            )
+                            flowVM.attachDocument(item)
+                        }
+                    }
                 }
             case .failure:
                 break

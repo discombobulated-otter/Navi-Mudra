@@ -109,6 +109,13 @@ struct LORemarksApprovalScreen: View {
                         }
                         .font(.caption)
                         .foregroundColor(.orange)
+                    } else if recommendation == .escalate && !kycComplete {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.circle")
+                            Text("All documents must be verified before escalating to a manager")
+                        }
+                        .font(.caption)
+                        .foregroundColor(.orange)
                     }
                 }
                 .cardStyle()
@@ -136,8 +143,8 @@ struct LORemarksApprovalScreen: View {
                         )
                     }
                 }
-                .disabled(!isFormValid || isSubmitting)
-                .opacity(isFormValid && !isSubmitting ? 1 : 0.5)
+                .disabled(!isFormValid || isSubmitting || (recommendation == .escalate && !kycComplete))
+                .opacity(isFormValid && !isSubmitting && (recommendation != .escalate || kycComplete) ? 1 : 0.5)
             }
             .padding()
         }

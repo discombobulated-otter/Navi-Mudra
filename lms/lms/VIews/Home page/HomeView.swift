@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
+    @State private var showCorrectApplication = false
+    @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
     private var profile:    BorrowerProfile? { session.profile }
@@ -131,9 +133,21 @@ struct HomeView: View {
                         EmptyView()
                     }
 
-                    // ── In-progress application status card
-                    if let app = session.currentApplication {
-                        ApplicationStatusCard(application: app)
+                    // ── In-progress application status cards
+                    VStack(spacing: 12) {
+                        ForEach(session.currentApplications) { app in
+                            if app.status == .draft {
+                                Button {
+                                    selectedAppToCorrect = app
+                                    showCorrectApplication = true
+                                } label: {
+                                    ApplicationStatusCard(application: app)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                ApplicationStatusCard(application: app)
+                            }
+                        }
                     }
 
                     // NOTE: FeaturesGrid removed as requested.
@@ -175,6 +189,17 @@ struct HomeView: View {
             }
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
+            }
+            .fullScreenCover(isPresented: $showCorrectApplication) {
+                if let app = selectedAppToCorrect ?? session.currentApplication,
+                   let product = viewModel.dataStore.products.first(where: { $0.id == app.loanProductId }) {
+                    NavigationStack {
+                        LoanApplicationFlowView(product: product, existingApplication: app)
+                    }
+                    .environment(viewModel)
+                } else {
+                    Text("Error loading application").padding()
+                }
             }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)

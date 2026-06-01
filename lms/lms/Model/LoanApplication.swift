@@ -33,8 +33,10 @@ public struct LoanApplication: Codable, Identifiable {
     public var totalRepayment: Double?
     public var outstandingBalance: Double?
 
-    public var rejectionReason: String?  // Read-only for borrower
-    public var remarks: String?          // Read-only for borrower
+    public var rejectionReason: String?
+    public var remarks: String?
+    public var officerRemarks: String?
+    public var managerRemarks: String?
 
     public var documents: [LoanDocument] = []
     public var trackingSteps: [ApplicationTrackStep]?

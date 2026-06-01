@@ -210,6 +210,9 @@ struct LoanView: View {
                 if sliderAmount < p.minimumAmount { sliderAmount = p.minimumAmount }
                 loanAmountText = String(format: "%.0f", sliderAmount)
             }
+            .task {
+                await viewModel.fetchProducts()
+            }
         }
     }
 }

@@ -17,6 +17,10 @@ struct ProfileView: View {
     @State private var email = ""
     @State private var phone = ""
 
+    @State private var showCorrectApplication = false
+    @State private var showCorrectApplicationApp: LoanApplication?
+    @State private var showCorrectApplicationProduct: LoanProduct?
+
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
     private var kycProfile: KYCProfile?     { session.kycProfile }
@@ -197,6 +201,14 @@ struct ProfileView: View {
         .navigationDestination(isPresented: $showKYCForm) {
             KYCFormView(viewModel: viewModel)
         }
+        .fullScreenCover(isPresented: $showCorrectApplication) {
+            if let app = showCorrectApplicationApp, let product = showCorrectApplicationProduct {
+                NavigationStack {
+                    LoanApplicationFlowView(product: product, existingApplication: app)
+                }
+                .environment(viewModel)
+            }
+        }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
         }
@@ -241,7 +253,17 @@ struct ProfileView: View {
             case .kycDetails:
                 KYCTrackingDetailsSheet(kycProfile: kycProfile)
             case .application(let application):
-                ApplicationDetailsSheet(application: application)
+                ApplicationDetailsSheet(application: application) {
+                    activeSheet = nil
+                    // Wait for sheet dismissal
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        if let product = viewModel.dataStore.products.first(where: { $0.id == application.loanProductId }) {
+                            showCorrectApplicationApp = application
+                            showCorrectApplicationProduct = product
+                            showCorrectApplication = true
+                        }
+                    }
+                }
             case .contact(let kind):
                 ContactDetailsSheet(kind: kind, email: $email, phone: $phone) {
                     if var updatedProfile = profile {
@@ -274,8 +296,8 @@ struct ProfileView: View {
     }
 
     private func maskedPAN(_ pan: String?) -> String? {
-        guard let pan = pan, pan.count == 10 else { return pan }
-        return String(pan.prefix(5)) + "XXXXX"
+        guard let pan = pan, pan.count >= 4 else { return pan }
+        return "XXXXXX" + String(pan.suffix(4))
     }
 
     private func maskedAadhaar(_ aadhar: String?) -> String? {
@@ -762,7 +784,12 @@ private struct ProfileApplicationTrackerCard: View {
         ]
     }
 
+    private var isReturned: Bool {
+        application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil)
+    }
+
     private var statusBadge: String {
+        if isReturned { return "Returned for Changes" }
         switch application.status {
         case .submitted:   return "Submitted"
         case .underReview: return "Under Review"
@@ -770,6 +797,16 @@ private struct ProfileApplicationTrackerCard: View {
         case .disbursed:   return "Disbursed"
         default:           return application.status.rawValue.capitalized
         }
+    }
+
+    private var statusBadgeColor: Color {
+        if isReturned { return AppTheme.Colors.danger }
+        return Color(hex: "B45E00")
+    }
+
+    private var statusBadgeBackground: Color {
+        if isReturned { return Color(hex: "FFEBEB") }
+        return Color(hex: "FFF8E6")
     }
 
     private var submittedDate: String {
@@ -794,10 +831,10 @@ private struct ProfileApplicationTrackerCard: View {
                 Spacer()
                 Text(statusBadge)
                     .font(.caption2.bold())
-                    .foregroundColor(Color(hex: "B45E00"))
+                    .foregroundColor(statusBadgeColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color(hex: "FFF8E6"))
+                    .background(statusBadgeBackground)
                     .cornerRadius(20)
             }
 
@@ -1231,8 +1268,9 @@ private struct KYCTrackingDetailsSheet: View {
 }
 
 
-private struct ApplicationDetailsSheet: View {
+struct ApplicationDetailsSheet: View {
     let application: LoanApplication
+    let onCorrect: () -> Void
 
     var body: some View {
         List {
@@ -1252,10 +1290,34 @@ private struct ApplicationDetailsSheet: View {
                 if let rejectionReason = application.rejectionReason {
                     detail("Rejection reason", rejectionReason)
                 }
+                if let officerRemarks = application.officerRemarks {
+                    detail("Officer remarks", officerRemarks)
+                }
+                if let managerRemarks = application.managerRemarks {
+                    detail("Manager remarks", managerRemarks)
+                }
             }
         }
         .navigationTitle("Application Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil) {
+                ToolbarItem(placement: .bottomBar) {
+                    Button {
+                        onCorrect()
+                    } label: {
+                        Text("Correct Application")
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(AppTheme.Colors.primary)
+                            .cornerRadius(12)
+                    }
+                    .padding()
+                }
+            }
+        }
     }
 
     private func detail(_ title: String, _ value: String) -> some View {
