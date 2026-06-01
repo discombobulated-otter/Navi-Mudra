@@ -15,7 +15,7 @@ class ManagerApplicationAPIViewModel {
     var totalDisbursedAmount: Double {
         allApplications
             .filter { $0.status == "disbursed" }
-            .reduce(0) { $0 + ($1.disbursedAmount ?? $1.approvedAmount ?? $1.requestedAmount) }
+            .reduce(0.0) { $0 + ($1.approvedAmount ?? $1.requestedAmount) }
     }
 
     var disbursedAmountText: String {
