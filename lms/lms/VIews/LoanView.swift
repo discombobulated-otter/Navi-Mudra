@@ -129,34 +129,7 @@ struct LoanView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: "EMI Calculator")
 
-                        if let product = product {
-                            EMICalculatorCard(
-                                selectedProduct:    Binding(
-                                    get:  { self.selectedProduct ?? product },
-                                    set:  { self.selectedProduct = $0 }
-                                ),
-                                allProducts:       viewModel.loanProducts,
-                                loanAmountText:    $loanAmountText,
-                                sliderAmount:      $sliderAmount,
-                                selectedTenure:    $selectedTenure,
-                                selectedRateType:  $selectedRateType,
-                                amountFieldFocused: $amountFieldFocused,
-                                minAmount:         minAmount,
-                                maxAmount:         maxAmount,
-                                tenureOptions:     tenures,
-                                calculatedEMI:     calculatedEMI,
-                                interestRate:      interestRate,
-                                totalPayable:      totalPayable,
-                                totalInterest:     totalInterest,
-                                parsedAmount:      parsedAmount,
-                                amountExceedsMax:  amountExceedsMax
-                            )
-                        } else {
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(AppTheme.Colors.surface)
-                                .frame(height: 380)
-                                .overlay(ProgressView("Loading products…"))
-                        }
+                        EMICalculatorView()
                     }
                 }
                 .padding(.horizontal, 16)
