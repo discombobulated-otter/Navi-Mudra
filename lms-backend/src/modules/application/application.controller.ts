@@ -107,34 +107,27 @@ export class ApplicationController {
 
     if (status === 'submitted' && application.status !== 'submitted') {
       const appIfsc = application.ifscCode || borrower.ifscCode;
-      
-      let officer;
-      if (appIfsc) {
-        officer = await prisma.bankEmployee.findFirst({
-          where: { role: 'officer', ifscCode: appIfsc },
-          orderBy: { officerApplications: { _count: 'asc' } },
-        });
-      } else {
-        officer = await prisma.bankEmployee.findFirst({
-          where: { role: 'officer' },
-          orderBy: { officerApplications: { _count: 'asc' } },
-        });
-      }
-      if (officer) assignedOfficerId = officer.id;
 
-      let manager;
-      if (appIfsc) {
-        manager = await prisma.bankEmployee.findFirst({
-          where: { role: 'manager', ifscCode: appIfsc },
-          orderBy: { managerApplications: { _count: 'asc' } },
+      // ── Officer: prefer the officer who completed this borrower's KYC
+      if (borrower.assignedLoanOfficerId) {
+        assignedOfficerId = borrower.assignedLoanOfficerId;
+      } else if (appIfsc) {
+        // Fallback: branch load-balancing only when no KYC officer is set
+        const officer = await prisma.bankEmployee.findFirst({
+          where: { role: 'officer', ifscCode: appIfsc, status: 'active' },
+          orderBy: { officerApplications: { _count: 'asc' } },
         });
-      } else {
-        manager = await prisma.bankEmployee.findFirst({
-          where: { role: 'manager' },
-          orderBy: { managerApplications: { _count: 'asc' } },
-        });
+        if (officer) assignedOfficerId = officer.id;
       }
-      if (manager) assignedManagerId = manager.id;
+
+      // ── Manager: always branch load-balanced
+      if (appIfsc) {
+        const manager = await prisma.bankEmployee.findFirst({
+          where: { role: 'manager', ifscCode: appIfsc, status: 'active' },
+          orderBy: { managerApplications: { _count: 'asc' } },
+        });
+        if (manager) assignedManagerId = manager.id;
+      }
     }
 
     const updated = await prisma.loanApplication.update({

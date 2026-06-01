@@ -19,6 +19,8 @@ public final class BorrowerViewModel {
     public var availableBranches: [Branch] = []
     
     public let dataStore: BorrowerDataStore
+    public var loanProducts: [LoanProduct] = []
+    public var isLoadingProducts: Bool = false
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
         self.dataStore = dataStore
@@ -38,6 +40,22 @@ public final class BorrowerViewModel {
             self.availableBranches = fetchedBranches
         } catch {
             print("Failed to fetch branches: \(error)")
+        }
+    }
+
+    /// Fetches active loan products from the backend, replacing MockData in LoanView.
+    public func fetchLoanProducts() async {
+        await MainActor.run { isLoadingProducts = true }
+        defer { Task { @MainActor in isLoadingProducts = false } }
+        do {
+            let products: [LoanProduct] = try await NetworkService.shared.request(
+                path: "products",
+                method: "GET",
+                requiresAuth: true
+            )
+            await MainActor.run { self.loanProducts = products }
+        } catch {
+            print("Failed to fetch loan products: \(error)")
         }
     }
     
@@ -171,7 +189,7 @@ public final class BorrowerViewModel {
     // MARK: - Loan Application Flow
     
     public func createNewLoanApplication(
-        productId: UUID,
+        productId: String,
         requestedAmount: Double,
         tenureMonths: Int
     ) throws -> LoanApplication {
@@ -258,7 +276,7 @@ public final class BorrowerViewModel {
     // MARK: - Loan Application (Network-backed)
     
     public func createLoanApplicationOnServer(
-        productId: UUID,
+        productId: String,
         requestedAmount: Double,
         tenureMonths: Int
     ) async throws -> LoanApplication {
@@ -272,7 +290,7 @@ public final class BorrowerViewModel {
             let ifscCode: String?
         }
         let body = CreateBody(
-            productId: productId.uuidString,
+            productId: productId,
             requestedAmount: requestedAmount,
             tenureMonths: tenureMonths,
             ifscCode: session.profile?.ifscCode

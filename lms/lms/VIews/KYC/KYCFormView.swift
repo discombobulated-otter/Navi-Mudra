@@ -16,6 +16,7 @@ struct KYCFormView: View {
     @State private var occupation: String = ""
     @State private var companyName: String = ""
     @State private var ifscCode: String = ""
+    @State private var creditScore: String = ""   // optional; 300–900
     
     // Branch auto-suggestions
     @State private var suggestedBranches: [BorrowerViewModel.BranchResponse] = []
@@ -170,6 +171,33 @@ struct KYCFormView: View {
                         
                         TextField("Company Name (Optional)", text: $companyName)
                             .textInputAutocapitalization(.words)
+                    }
+
+                    // ── Financial Information
+                    Section(header: Text("Financial Information")) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                TextField("Credit Score (300–900, Optional)", text: $creditScore)
+                                    .keyboardType(.numberPad)
+                                    .onChange(of: creditScore) { _, val in
+                                        // Allow only up to 3 digits
+                                        let filtered = val.filter { $0.isNumber }
+                                        creditScore = String(filtered.prefix(3))
+                                    }
+                            }
+                            if !creditScore.isEmpty {
+                                let score = Int(creditScore) ?? 0
+                                if score < 300 || score > 900 {
+                                    Text("Credit score must be between 300 and 900")
+                                        .font(.caption2.bold())
+                                        .foregroundColor(AppTheme.Colors.danger)
+                                } else {
+                                    Text(score >= 750 ? "Excellent ✓" : score >= 650 ? "Good" : "Fair — may affect eligibility")
+                                        .font(.caption2.bold())
+                                        .foregroundColor(score >= 750 ? AppTheme.Colors.success : score >= 650 ? AppTheme.Colors.primary : AppTheme.Colors.warning)
+                                }
+                            }
+                        }
                     }
                     
                     // ── Bank Branch Details
@@ -766,6 +794,7 @@ struct KYCFormView: View {
             occupation   = profile.occupation   ?? ""
             companyName  = profile.companyName  ?? ""
             ifscCode     = profile.ifscCode     ?? ""
+            creditScore  = profile.creditScore.map { String($0) } ?? ""
             
             if !ifscCode.isEmpty {
                 Task {
@@ -854,6 +883,7 @@ struct KYCFormView: View {
                     profile.occupation            = occupation
                     profile.companyName           = companyName.isEmpty ? nil : companyName
                     profile.ifscCode              = ifscCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : ifscCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                    profile.creditScore           = Int(creditScore.trimmingCharacters(in: .whitespacesAndNewlines))
                     
                     profile.permanentAddressLine1 = permanentAddressLine1
                     profile.permanentAddressLine2 = permanentAddressLine2.isEmpty ? nil : permanentAddressLine2

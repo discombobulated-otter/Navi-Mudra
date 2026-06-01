@@ -153,6 +153,15 @@ export class KycService {
       kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(kycProfile.digitalSignatureUrl)) || kycProfile.digitalSignatureUrl;
     }
 
+    // Ensure KYC profile's ifscCode is synced so officer assignment can use it
+    if (data.ifscCode && kycProfile) {
+      await prisma.kYCProfile.update({
+        where: { id: kycProfile.id },
+        data: { ifscCode: data.ifscCode },
+      });
+      kycProfile.ifscCode = data.ifscCode;
+    }
+
     return { ...profile, kycProfile };
   }
 
@@ -276,30 +285,17 @@ export class KycService {
     const kyc = await prisma.kYCProfile.findUnique({ where: { id: kycProfileId } });
     if (!kyc || kyc.officerAssignedId) return;
 
-    let officer;
+    // Only assign from the borrower's own branch — never cross-branch
+    if (!kyc.ifscCode) return;
 
-    if (kyc.ifscCode) {
-      officer = await prisma.bankEmployee.findFirst({
-        where: { role: 'officer', ifscCode: kyc.ifscCode },
-        orderBy: {
-          kycProfiles: {
-            _count: 'asc',
-          },
+    const officer = await prisma.bankEmployee.findFirst({
+      where: { role: 'officer', ifscCode: kyc.ifscCode, status: 'active' },
+      orderBy: {
+        kycProfiles: {
+          _count: 'asc',
         },
-      });
-    }
-
-    // Fallback: Find any loan officer if no IFSC match
-    if (!officer) {
-      officer = await prisma.bankEmployee.findFirst({
-        where: { role: 'officer' },
-        orderBy: {
-          kycProfiles: {
-            _count: 'asc',
-          },
-        },
-      });
-    }
+      },
+    });
 
     if (officer) {
       await prisma.kYCProfile.update({

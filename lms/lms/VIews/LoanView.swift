@@ -1,61 +1,101 @@
 // LoanView.swift
 // lms
 //
+// Loan tab — displays real loan products fetched from the backend.
+// No MockData used in production paths.
 
 import SwiftUI
+
+// MARK: - Icon / colour metadata for each loan type
+
+private struct LoanTypeUI {
+    let systemImage: String
+    let iconBg:      String   // hex
+    let iconFg:      String   // hex
+    let subtitle:    String
+
+    static func from(_ type: LoanType) -> LoanTypeUI {
+        switch type {
+        case .home:       return LoanTypeUI(systemImage: "house.fill",            iconBg: "EDE8FD", iconFg: "7E58F4", subtitle: "Secure your dream home")
+        case .personal:   return LoanTypeUI(systemImage: "person.fill",           iconBg: "FFF8DC", iconFg: "B8860B", subtitle: "For personal expenses")
+        case .vehicle:    return LoanTypeUI(systemImage: "car.fill",              iconBg: "E3F9ED", iconFg: "1A9A52", subtitle: "Drive your dream vehicle")
+        case .business:   return LoanTypeUI(systemImage: "briefcase.fill",        iconBg: "E8F4FF", iconFg: "1565C0", subtitle: "Grow your business")
+        case .education:  return LoanTypeUI(systemImage: "graduationcap.fill",    iconBg: "FFE8D6", iconFg: "C05010", subtitle: "Invest in your future")
+        case .gold:       return LoanTypeUI(systemImage: "crown.fill",            iconBg: "FFE8FD", iconFg: "C05090", subtitle: "Against gold assets")
+        case .insurance:  return LoanTypeUI(systemImage: "shield.fill",           iconBg: "E3F9ED", iconFg: "1A9A52", subtitle: "Backed by insurance")
+        case .taxation:   return LoanTypeUI(systemImage: "percent",               iconBg: "EDE8FD", iconFg: "7E58F4", subtitle: "Tax obligation support")
+        case .quick:      return LoanTypeUI(systemImage: "bolt.fill",             iconBg: "FFF8DC", iconFg: "B8860B", subtitle: "Instant disbursement")
+        case .government: return LoanTypeUI(systemImage: "building.columns.fill", iconBg: "E8F4FF", iconFg: "1565C0", subtitle: "Government scheme loan")
+        }
+    }
+}
+
+// MARK: - Tenure options derived from product limits
+
+private func tenureOptions(for product: LoanProduct) -> [Int] {
+    let minT = max(product.minimumTenure, 6)
+    let maxT = product.maximumTenure
+    guard minT <= maxT else { return [minT] }
+    return Array(stride(from: minT, through: maxT, by: 6))
+}
+
+// MARK: - LoanView
 
 struct LoanView: View {
 
     var viewModel: BorrowerViewModel
 
-    @State private var selectedTypeItem: MockData.LoanTypeItem = MockData.loanTypes[0]
-    @State private var loanAmountText: String                   = "50000"
-    @State private var selectedTenure: Int                      = 24
-    @State private var selectedRateType: String                 = "Flat Interest"
-    @State private var sliderAmount: Double                     = 50_000
-    @FocusState private var amountFieldFocused: Bool
-    @State private var showAllCategoriesSheet: Bool             = false
-    @State private var showAllCategories: Bool                   = false
-    @State private var selectedLoanProduct: LoanProduct? = nil
-    @State private var showLoanFlow: Bool = false
+    // Selection state
+    @State private var selectedProduct: LoanProduct? = nil
 
-    private var interestRate: Double { selectedTypeItem.defaultInterestRate }
+    // EMI calculator state
+    @State private var loanAmountText:   String = "50000"
+    @State private var sliderAmount:     Double = 50_000
+    @State private var selectedTenure:   Int    = 24
+    @State private var selectedRateType: String = "Flat Interest"
+    @FocusState private var amountFieldFocused: Bool
+
+    // Navigation
+    @State private var showAllCategories: Bool   = false
+    @State private var showLoanFlow:      Bool   = false
+    @State private var targetFlowProduct: LoanProduct? = nil
+
+    // Computed from selected product
+    private var product: LoanProduct? { selectedProduct ?? viewModel.loanProducts.first }
+    private var interestRate: Double   { product?.interestRate ?? 8.5 }
+    private var maxAmount:    Double   { product?.maximumAmount ?? 1_000_000 }
+    private var minAmount:    Double   { product?.minimumAmount ?? 10_000 }
+    private var tenures:      [Int]    { product.map(tenureOptions) ?? [6, 12, 24, 36, 48, 60] }
 
     private var parsedAmount: Double {
         Double(loanAmountText.replacingOccurrences(of: ",", with: "")) ?? 0
     }
 
     private var calculatedEMI: Double {
-        guard parsedAmount >= 10_000, selectedTenure > 0 else { return 0 }
+        guard parsedAmount >= minAmount, selectedTenure > 0 else { return 0 }
         let P = parsedAmount
         let R = interestRate
         let T = Double(selectedTenure)
-
         if selectedRateType == "Flat Interest" {
-            // Flat: Total Interest = P × R × (T/12) / 100
             let totalInterest = P * R * (T / 12.0) / 100.0
             return (P + totalInterest) / T
         } else {
-            // Reducing Balance: standard amortization
             let r = R / 12.0 / 100.0
             guard r > 0 else { return P / T }
             return P * r * pow(1 + r, T) / (pow(1 + r, T) - 1)
         }
     }
 
-    private var totalPayable: Double  { calculatedEMI * Double(selectedTenure) }
+    private var totalPayable:  Double { calculatedEMI * Double(selectedTenure) }
     private var totalInterest: Double { max(0, totalPayable - parsedAmount) }
-
-    private var amountExceedsMax: Bool {
-        parsedAmount > selectedTypeItem.maxAmount && parsedAmount > 0
-    }
+    private var amountExceedsMax: Bool { parsedAmount > maxAmount && parsedAmount > 0 }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
 
-                    // ── Loan Type Grid Header + View All Button
+                    // ── Loan Type Grid Header
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             SectionLabel(text: "Loan Category")
@@ -63,21 +103,25 @@ struct LoanView: View {
                             Button {
                                 showAllCategories = true
                             } label: {
-                                HStack(spacing: 4) {
-//                                    Text("View All")
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 10, weight: .bold))
-                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 10, weight: .bold))
                             }
                             .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.primary)
                         }
 
-                        LoanTypeGrid(
-                            items: Array(MockData.loanTypes.prefix(4))
-                        ) { item in
-                            selectedLoanProduct = loanProduct(from: item)
-                            showLoanFlow = true
+                        if viewModel.isLoadingProducts {
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.card)
+                                .fill(AppTheme.Colors.surface)
+                                .frame(height: 160)
+                                .overlay(ProgressView())
+                        } else {
+                            LoanTypeGrid(
+                                products: Array(viewModel.loanProducts.prefix(4))
+                            ) { product in
+                                targetFlowProduct = product
+                                showLoanFlow = true
+                            }
                         }
                     }
 
@@ -85,22 +129,34 @@ struct LoanView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: "EMI Calculator")
 
-                        EMICalculatorCard(
-                            selectedTypeItem:  $selectedTypeItem,
-                            loanAmountText:    $loanAmountText,
-                            sliderAmount:      $sliderAmount,
-                            selectedTenure:    $selectedTenure,
-                            selectedRateType:  $selectedRateType,
-                            amountFieldFocused: $amountFieldFocused,
-                            maxAmount:         selectedTypeItem.maxAmount,
-                            tenureOptions:     selectedTypeItem.tenureOptions,
-                            calculatedEMI:     calculatedEMI,
-                            interestRate:      interestRate,
-                            totalPayable:      totalPayable,
-                            totalInterest:     totalInterest,
-                            parsedAmount:      parsedAmount,
-                            amountExceedsMax:  amountExceedsMax
-                        )
+                        if let product = product {
+                            EMICalculatorCard(
+                                selectedProduct:    Binding(
+                                    get:  { self.selectedProduct ?? product },
+                                    set:  { self.selectedProduct = $0 }
+                                ),
+                                allProducts:       viewModel.loanProducts,
+                                loanAmountText:    $loanAmountText,
+                                sliderAmount:      $sliderAmount,
+                                selectedTenure:    $selectedTenure,
+                                selectedRateType:  $selectedRateType,
+                                amountFieldFocused: $amountFieldFocused,
+                                minAmount:         minAmount,
+                                maxAmount:         maxAmount,
+                                tenureOptions:     tenures,
+                                calculatedEMI:     calculatedEMI,
+                                interestRate:      interestRate,
+                                totalPayable:      totalPayable,
+                                totalInterest:     totalInterest,
+                                parsedAmount:      parsedAmount,
+                                amountExceedsMax:  amountExceedsMax
+                            )
+                        } else {
+                            RoundedRectangle(cornerRadius: 20)
+                                .fill(AppTheme.Colors.surface)
+                                .frame(height: 380)
+                                .overlay(ProgressView("Loading products…"))
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -111,67 +167,64 @@ struct LoanView: View {
             .navigationTitle("Loan")
             .toolbarTitleDisplayMode(.inlineLarge)
             .onTapGesture { amountFieldFocused = false }
+            .task {
+                await viewModel.fetchLoanProducts()
+                // Default selection once loaded
+                if selectedProduct == nil, let first = viewModel.loanProducts.first {
+                    selectedProduct = first
+                    let opts = tenureOptions(for: first)
+                    selectedTenure = opts.contains(24) ? 24 : (opts.first ?? 24)
+                    sliderAmount   = min(50_000, first.maximumAmount)
+                    loanAmountText = String(format: "%.0f", sliderAmount)
+                }
+            }
             .navigationDestination(isPresented: $showAllCategories) {
-                AllLoanCategoriesPage(selectedTypeItem: $selectedTypeItem) { item in
+                AllLoanCategoriesPage(
+                    products: viewModel.loanProducts,
+                    selectedProduct: Binding(
+                        get:  { selectedProduct ?? viewModel.loanProducts.first },
+                        set:  { selectedProduct = $0 }
+                    )
+                ) { product in
                     showAllCategories = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        selectedLoanProduct = loanProduct(from: item)
+                        targetFlowProduct = product
                         showLoanFlow = true
                     }
                 }
             }
             .navigationDestination(isPresented: $showLoanFlow) {
-                if let product = selectedLoanProduct {
+                if let product = targetFlowProduct {
                     LoanApplicationFlowView(product: product)
                         .environment(viewModel)
                         .navigationBarBackButtonHidden()
                 }
             }
-            .onChange(of: selectedTypeItem) { _, newItem in
-                selectedTenure = newItem.tenureOptions.contains(selectedTenure)
+            .onChange(of: selectedProduct) { _, newProduct in
+                guard let p = newProduct else { return }
+                let opts = tenureOptions(for: p)
+                selectedTenure = opts.contains(selectedTenure)
                     ? selectedTenure
-                    : (newItem.tenureOptions.first ?? 12)
-                sliderAmount = min(sliderAmount, newItem.maxAmount)
-                if sliderAmount < 10_000 { sliderAmount = 10_000 }
+                    : (opts.first ?? 12)
+                sliderAmount = min(sliderAmount, p.maximumAmount)
+                if sliderAmount < p.minimumAmount { sliderAmount = p.minimumAmount }
                 loanAmountText = String(format: "%.0f", sliderAmount)
             }
         }
-    }
-
-    private func loanProduct(from item: MockData.LoanTypeItem) -> LoanProduct {
-        LoanProduct(
-            id: UUID(),
-            name: item.name,
-            loanType: item.type,
-            description: "\(item.name) - \(item.subtitle)",
-            minimumAmount: 10_000,
-            maximumAmount: item.maxAmount,
-            minimumTenure: item.tenureOptions.first ?? 6,
-            maximumTenure: item.tenureOptions.last ?? 60,
-            interestRate: item.defaultInterestRate,
-            processingFee: 999,
-            penaltyRate: 2.0,
-            minimumSalary: 15_000,
-            minimumCreditScore: 650,
-            featuresJson: nil,
-            isActive: true,
-            createdAt: Date(),
-            updatedAt: Date(),
-            closureDate: nil,
-            isClosed: false
-        )
     }
 }
 
 // MARK: - EMI Calculator Card
 private struct EMICalculatorCard: View {
-    @Binding var selectedTypeItem:  MockData.LoanTypeItem
+    @Binding var selectedProduct: LoanProduct
+    let allProducts:        [LoanProduct]
     @Binding var loanAmountText:    String
     @Binding var sliderAmount:      Double
     @Binding var selectedTenure:    Int
     @Binding var selectedRateType:  String
     var amountFieldFocused: FocusState<Bool>.Binding
 
+    let minAmount:        Double
     let maxAmount:        Double
     let tenureOptions:    [Int]
     let calculatedEMI:    Double
@@ -189,7 +242,6 @@ private struct EMICalculatorCard: View {
             // ── PURPLE TOP: Result
             VStack(spacing: 20) {
 
-                // Monthly EMI label + big number
                 VStack(spacing: 6) {
                     Text("Monthly EMI")
                         .font(.subheadline.bold())
@@ -204,7 +256,6 @@ private struct EMICalculatorCard: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 6)
 
-                // Rate badge
                 HStack(spacing: 5) {
                     Image(systemName: "percent")
                         .font(.system(size: 12, weight: .bold))
@@ -217,19 +268,12 @@ private struct EMICalculatorCard: View {
                 .background(Color.white)
                 .cornerRadius(100)
 
-                // 3-column breakdown
                 HStack(spacing: 0) {
-                    ResultBreakdownItem(label: "Principal",
-                                        value: "₹\(Int(parsedAmount).formatted())",
-                                        dot: .white)
+                    ResultBreakdownItem(label: "Principal",    value: "₹\(Int(parsedAmount).formatted())",  dot: .white)
                     Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 44)
-                    ResultBreakdownItem(label: "Interest",
-                                        value: "₹\(Int(totalInterest).formatted())",
-                                        dot: Color(hex: "C4B0F7"))
+                    ResultBreakdownItem(label: "Interest",     value: "₹\(Int(totalInterest).formatted())", dot: Color(hex: "C4B0F7"))
                     Rectangle().fill(.white.opacity(0.25)).frame(width: 1, height: 44)
-                    ResultBreakdownItem(label: "Total Payable",
-                                        value: "₹\(Int(totalPayable).formatted())",
-                                        dot: Color(hex: "F0EDFF"))
+                    ResultBreakdownItem(label: "Total Payable",value: "₹\(Int(totalPayable).formatted())",  dot: Color(hex: "F0EDFF"))
                 }
                 .background(Color.white.opacity(0.12))
                 .cornerRadius(16)
@@ -238,42 +282,39 @@ private struct EMICalculatorCard: View {
             .padding(.vertical, 22)
             .background(AppTheme.Colors.primary)
 
-            // ── WHITE BOTTOM: Amount + Slider + Tenure + Interest Type
+            // ── WHITE BOTTOM: Controls
             VStack(spacing: 0) {
 
-                // Category Selection Dropdown Menu
+                // Category dropdown from real products
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Loan Category")
                         .font(.footnote.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
 
                     Menu {
-                        ForEach(MockData.loanTypes) { item in
+                        ForEach(allProducts) { product in
                             Button {
-                                withAnimation {
-                                    selectedTypeItem = item
-                                }
+                                withAnimation { selectedProduct = product }
                             } label: {
-                                Label(item.name, systemImage: item.systemImage)
+                                let ui = LoanTypeUI.from(product.loanType)
+                                Label(product.name, systemImage: ui.systemImage)
                             }
                         }
                     } label: {
+                        let ui = LoanTypeUI.from(selectedProduct.loanType)
                         HStack {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 8)
-                                    .fill(Color(hex: selectedTypeItem.iconBg))
+                                    .fill(Color(hex: ui.iconBg))
                                     .frame(width: 32, height: 32)
-                                Image(systemName: selectedTypeItem.systemImage)
+                                Image(systemName: ui.systemImage)
                                     .font(.system(size: 14))
-                                    .foregroundColor(Color(hex: selectedTypeItem.iconFg))
+                                    .foregroundColor(Color(hex: ui.iconFg))
                             }
-
-                            Text(selectedTypeItem.name)
+                            Text(selectedProduct.name)
                                 .font(.subheadline.bold())
                                 .foregroundColor(AppTheme.Colors.textPrimary)
-
                             Spacer()
-
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(AppTheme.Colors.textSecondary)
@@ -290,14 +331,13 @@ private struct EMICalculatorCard: View {
 
                 divider
 
-                // Amount row
+                // Amount
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center) {
                         Text("Loan Amount")
                             .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         Spacer()
-                        // Tappable amount — shows text field when focused
                         HStack(spacing: 2) {
                             Text("₹")
                                 .font(.title2.bold())
@@ -320,8 +360,7 @@ private struct EMICalculatorCard: View {
                         }
                     }
 
-                    // Slider
-                    Slider(value: $sliderAmount, in: 10_000...maxAmount, step: 5_000)
+                    Slider(value: $sliderAmount, in: minAmount...max(maxAmount, minAmount + 1), step: 5_000)
                         .tint(AppTheme.Colors.primary)
                         .onChange(of: sliderAmount) { _, val in
                             let s = String(format: "%.0f", val)
@@ -331,7 +370,7 @@ private struct EMICalculatorCard: View {
                         }
 
                     HStack {
-                        Text("₹10,000")
+                        Text("₹\(Int(minAmount).formatted())")
                         Spacer()
                         Text("₹\(Int(maxAmount).formatted())")
                     }
@@ -395,7 +434,6 @@ private struct EMICalculatorCard: View {
                         .padding(.vertical, 4)
                     }
 
-                    // Tenure slider
                     if tenureOptions.count > 1,
                        let minT = tenureOptions.first,
                        let maxT = tenureOptions.last {
@@ -403,7 +441,6 @@ private struct EMICalculatorCard: View {
                             value: Binding(
                                 get: { Double(selectedTenure) },
                                 set: { newVal in
-                                    // Snap to nearest available tenure option
                                     let nearest = tenureOptions.min(by: {
                                         abs(Double($0) - newVal) < abs(Double($1) - newVal)
                                     }) ?? selectedTenure
@@ -464,8 +501,7 @@ private struct EMICalculatorCard: View {
                         }
                     }
                     .padding(4)
-//                    .background(AppTheme.Colors.primaryLight)
-					.glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 14))
+                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 14))
                     .cornerRadius(14)
                 }
                 .padding(.horizontal, 20)
@@ -504,38 +540,39 @@ private struct ResultBreakdownItem: View {
     }
 }
 
-// MARK: - Loan Type Grid
+// MARK: - Loan Type Grid (real products)
 private struct LoanTypeGrid: View {
-    let items: [MockData.LoanTypeItem]
-    var onSelect: ((MockData.LoanTypeItem) -> Void)? = nil
+    let products: [LoanProduct]
+    var onSelect: ((LoanProduct) -> Void)? = nil
 
     var body: some View {
         LazyVGrid(
             columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
             spacing: 12
         ) {
-            ForEach(items) { item in
+            ForEach(products) { product in
+                let ui = LoanTypeUI.from(product.loanType)
                 Button {
-                    onSelect?(item)
+                    onSelect?(product)
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 12)
-                                .fill(Color(hex: item.iconBg))
+                                .fill(Color(hex: ui.iconBg))
                                 .frame(width: 44, height: 44)
-                            Image(systemName: item.systemImage)
+                            Image(systemName: ui.systemImage)
                                 .font(.system(size: 20))
-                                .foregroundColor(Color(hex: item.iconFg))
+                                .foregroundColor(Color(hex: ui.iconFg))
                         }
-                        Text(item.name)
+                        Text(product.name)
                             .font(.footnote.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
-                        Text(item.subtitle)
+                        Text(ui.subtitle)
                             .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
-                        Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
+                        Text(String(format: "%.1f%% p.a.", product.interestRate))
                             .font(.caption2.bold())
-                            .foregroundColor(Color(hex: item.iconFg))
+                            .foregroundColor(Color(hex: ui.iconFg))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
@@ -549,10 +586,10 @@ private struct LoanTypeGrid: View {
 }
 
 // MARK: - All Loan Categories Page (push navigation)
-
 private struct AllLoanCategoriesPage: View {
-    @Binding var selectedTypeItem: MockData.LoanTypeItem
-    let onSelect: (MockData.LoanTypeItem) -> Void
+    let products: [LoanProduct]
+    @Binding var selectedProduct: LoanProduct?
+    let onSelect: (LoanProduct) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -567,28 +604,29 @@ private struct AllLoanCategoriesPage: View {
                     columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
                     spacing: 12
                 ) {
-                    ForEach(MockData.loanTypes) { item in
+                    ForEach(products) { product in
+                        let ui = LoanTypeUI.from(product.loanType)
                         Button {
-                            onSelect(item)
+                            onSelect(product)
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 12)
-                                        .fill(Color(hex: item.iconBg))
+                                        .fill(Color(hex: ui.iconBg))
                                         .frame(width: 44, height: 44)
-                                    Image(systemName: item.systemImage)
+                                    Image(systemName: ui.systemImage)
                                         .font(.system(size: 20))
-                                        .foregroundColor(Color(hex: item.iconFg))
+                                        .foregroundColor(Color(hex: ui.iconFg))
                                 }
-                                Text(item.name)
+                                Text(product.name)
                                     .font(.footnote.bold())
                                     .foregroundColor(AppTheme.Colors.textPrimary)
-                                Text(item.subtitle)
+                                Text(ui.subtitle)
                                     .font(.caption2)
                                     .foregroundColor(AppTheme.Colors.textSecondary)
-                                Text(String(format: "%.1f%% p.a.", item.defaultInterestRate))
+                                Text(String(format: "%.1f%% p.a.", product.interestRate))
                                     .font(.caption2.bold())
-                                    .foregroundColor(Color(hex: item.iconFg))
+                                    .foregroundColor(Color(hex: ui.iconFg))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)

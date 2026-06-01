@@ -11,7 +11,7 @@ import Foundation
 public struct LoanApplication: Codable, Identifiable {
     public let id: UUID
     public let borrowerId: UUID      // FK → borrower_profiles.id
-    public let loanProductId: UUID   // FK → loan_products.id
+    public let loanProductId: String   // FK → loan_products.id
     public let loanType: LoanType
 
     public var status: ApplicationStatus = .draft
@@ -48,7 +48,7 @@ public struct LoanApplication: Codable, Identifiable {
 
     public init(
         borrowerId: UUID,
-        loanProductId: UUID,
+        loanProductId: String,
         loanType: LoanType,
         requestedAmount: Double,
         tenureMonths: Int
@@ -96,11 +96,11 @@ public struct ApplicationTrackStep: Identifiable, Codable {
 public struct LoanPageValue: Codable, Identifiable {
     public let id: UUID
     public let applicationId: UUID   // FK → loan_applications.id
-    public let pageId: UUID          // FK → loan_form_pages.id
+    public let pageId: String          // FK → loan_form_pages.id
     public var fieldValues: [LoanFieldValue] = []
     public let createdAt: Date
 
-    public init(applicationId: UUID, pageId: UUID) {
+    public init(applicationId: UUID, pageId: String) {
         self.id = UUID()
         self.applicationId = applicationId
         self.pageId = pageId
@@ -114,12 +114,12 @@ public struct LoanPageValue: Codable, Identifiable {
 public struct LoanFieldValue: Codable, Identifiable {
     public let id: UUID
     public let loanPageValueId: UUID // FK → loan_page_values.id
-    public let fieldId: UUID         // FK → loan_form_fields.id
+    public let fieldId: String         // FK → loan_form_fields.id
     public var value: String
     public var isDocument: Bool = false
     public let createdAt: Date
 
-    public init(loanPageValueId: UUID, fieldId: UUID, value: String, isDocument: Bool = false) {
+    public init(loanPageValueId: UUID, fieldId: String, value: String, isDocument: Bool = false) {
         self.id = UUID()
         self.loanPageValueId = loanPageValueId
         self.fieldId = fieldId
