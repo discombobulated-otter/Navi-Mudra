@@ -19,7 +19,7 @@ export class ApplicationManagerController {
     }
   }
 
-  // GET /api/v1/manager/applications/all — all statuses for portfolio metrics
+  // GET /api/v1/manager/applications/all — all statuses for portfolio metrics + applications list
   listAllApplications = asyncHandler(async (req: Request, res: Response) => {
     const managerId = req.user!.userId;
 
@@ -31,26 +31,43 @@ export class ApplicationManagerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
+    // Build the where clause — match by branch IFSC or assigned manager
+    const whereClause: any = {
+      NOT: { status: 'draft' as ApplicationStatus },
+    };
+
+    if (manager.ifscCode) {
+      whereClause.OR = [
+        { assignedManagerId: manager.id },
+        { ifscCode: manager.ifscCode },
+      ];
+    } else {
+      whereClause.assignedManagerId = manager.id;
+    }
+
     const applications = await prisma.loanApplication.findMany({
-      where: {
-        OR: [
-          { assignedManagerId: manager.id },
-          { ifscCode: manager.ifscCode },
-        ],
-      },
-      select: {
-        id: true,
-        status: true,
-        requestedAmount: true,
-        approvedAmount: true,
-        disbursedAmount: true,
-        loanType: true,
-        applicationDate: true,
-        createdAt: true,
-        updatedAt: true,
+      where: whereClause,
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true } },
+            kycProfile: true,
+          },
+        },
+        loanProduct: true,
+        documents: true,
       },
       orderBy: { updatedAt: 'desc' },
     });
+
+    // Resolve document URLs
+    for (const app of applications) {
+      for (const doc of app.documents) {
+        if (doc.documentUrl) {
+          doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+        }
+      }
+    }
 
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'All applications retrieved', applications)

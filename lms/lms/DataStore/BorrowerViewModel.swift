@@ -285,7 +285,6 @@ public final class BorrowerViewModel {
         
         struct CreateBody: Codable {
             let productId: String
-            let loanType: String
             let requestedAmount: Double
             let tenureMonths: Int
             let ifscCode: String?
@@ -363,19 +362,6 @@ public final class BorrowerViewModel {
         }
     }
 
-    public func fetchActiveLoans() async {
-        do {
-            let loans: [ActiveLoan] = try await NetworkService.shared.request(
-                path: "loans",
-                method: "GET",
-                requiresAuth: true
-            )
-            session.activeLoans = loans
-        } catch {
-            print("Failed to fetch active loans: \(error)")
-        }
-    }
-    
     public func fetchProducts() async {
         do {
             let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(

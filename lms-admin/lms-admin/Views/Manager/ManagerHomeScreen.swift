@@ -48,7 +48,7 @@ struct ManagerHomeScreen: View {
     }
     
     var livePendingStatus: MetricStatus {
-        let count = apiViewModel.escalatedApplications.count
+        let count = apiViewModel.pendingEscalatedCount
         if count < 5 { return .stable }
         if count < 15 { return .warning }
         return .urgent
@@ -86,7 +86,7 @@ struct ManagerHomeScreen: View {
                         ),
                         KPIMetric(
                             label: "Pending",
-                            value: "\(apiViewModel.escalatedApplications.count)",
+                            value: "\(apiViewModel.pendingEscalatedCount)",
                             status: livePendingStatus
                         ),
                         KPIMetric(
@@ -160,8 +160,8 @@ struct ManagerHomeScreen: View {
                 .padding(.bottom, 30)
             }
             .task {
-                await apiViewModel.loadEscalatedApplications()
                 await apiViewModel.loadAllApplications()
+                await apiViewModel.loadEscalatedApplications()
                 await viewModel.fetchOfficersFromAPI()
             }
             .background(
