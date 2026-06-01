@@ -21,6 +21,7 @@ struct UploadedDocumentItem: Identifiable {
     var fileName: String
     var fileURL: URL
     var fileType: AttachedFileType
+    var fileData: Data?  // Raw bytes for S3 upload; nil when item is a pre-existing remote URL
 }
 
 enum AttachedFileType {
@@ -365,14 +366,27 @@ final class LoanApplicationFlowViewModel {
                 try? await vm.updateProfile(updatedProfile)
             }
 
-            // 3. Attach uploaded documents to application
-            let userId = vm.session.profile?.userId ?? UUID()
+            // 3. Upload documents to S3 then attach to application
             for item in uploadedDocuments {
+                // If the file is a local URL (not already on S3), upload it first
+                var remoteUrl = item.fileURL
+                if !item.fileURL.absoluteString.hasPrefix("http") {
+                    // Try fileData first, then fall back to reading from the local URL
+                    let dataToUpload = item.fileData ?? (try? Data(contentsOf: item.fileURL))
+                    if let fileData = dataToUpload {
+                        let mimeType = item.fileType == .pdf ? "application/pdf" : "image/jpeg"
+                        remoteUrl = try await vm.uploadMediaToS3(
+                            fileData: fileData,
+                            filename: item.fileName,
+                            mimeType: mimeType
+                        )
+                    }
+                }
                 try await vm.addDocumentToApplicationOnServer(
                     applicationId: app.id,
                     documentType: item.requiredType.documentType,
                     name: item.fileName,
-                    documentUrl: item.fileURL
+                    documentUrl: remoteUrl
                 )
                 // Refresh local app reference after each mutation
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app

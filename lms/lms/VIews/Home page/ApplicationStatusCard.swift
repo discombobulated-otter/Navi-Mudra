@@ -43,6 +43,11 @@ struct ApplicationStatusCard: View {
                         .foregroundColor(AppTheme.Colors.danger)
                         .padding(.top, 2)
                         .fixedSize(horizontal: false, vertical: true)
+                    
+                    Text("Tap to review and resubmit →")
+                        .font(.caption2.bold())
+                        .foregroundColor(AppTheme.Colors.primary)
+                        .padding(.top, 4)
                 }
             }
             Spacer()

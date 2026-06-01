@@ -30,6 +30,7 @@ struct LoanDetailView: View {
     @State private var showSuccess    = false
     @State private var successMessage = ""
     @State private var selectedDocument: LOKYCDocument? = nil
+    @State private var mutableSelectedDoc: LOKYCDocument? = nil
 
     @Environment(\.dismiss) private var dismiss
 
@@ -120,8 +121,16 @@ struct LoanDetailView: View {
         .navigationBarHidden(true)
         .sheet(item: $selectedDocument) { doc in
             NavigationStack {
-                LODocumentViewerScreen(document: .constant(doc))
+                // Use a mutable binding so the viewer can update status locally
+                let binding = Binding<LOKYCDocument>(
+                    get: { mutableSelectedDoc ?? doc },
+                    set: { mutableSelectedDoc = $0 }
+                )
+                LODocumentViewerScreen(document: binding)
             }
+        }
+        .onChange(of: selectedDocument) { _, newDoc in
+            mutableSelectedDoc = newDoc
         }
         .alert("Success", isPresented: $showSuccess) {
             Button("OK") { dismiss() }
@@ -231,7 +240,9 @@ struct LoanDetailView: View {
                 .padding(.vertical, 40)
             } else {
                 ForEach(documents) { doc in
-                    Button { selectedDocument = doc } label: {
+                    Button {
+                        selectedDocument = doc
+                    } label: {
                         HStack(spacing: 14) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 8)
