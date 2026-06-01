@@ -7,6 +7,20 @@
 	objects = {
 
 /* Begin PBXContainerItemProxy section */
+		53AA907D2FCD5CC50039F66B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 53EF869B2FBC27C6008B8B65 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53EF86A22FBC27C6008B8B65;
+			remoteInfo = lms;
+		};
+		53AA908C2FCD5D260039F66B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 53EF869B2FBC27C6008B8B65 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 53EF86A22FBC27C6008B8B65;
+			remoteInfo = lms;
+		};
 		53B9E2A22FCD49F3006EE372 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 53EF869B2FBC27C6008B8B65 /* Project object */;
@@ -17,11 +31,18 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		53AA90772FCD5CC40039F66B /* lms-adminUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "lms-adminUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
+		53AA90862FCD5D260039F66B /* lms-UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "lms-UITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		53B9E29E2FCD49F3006EE372 /* lmsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = lmsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		53EF86A32FBC27C6008B8B65 /* lms.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = lms.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		53AA90872FCD5D260039F66B /* lms-UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "lms-UITests";
+			sourceTree = "<group>";
+		};
 		53B9E29F2FCD49F3006EE372 /* lmsTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = lmsTests;
@@ -35,6 +56,20 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		53AA90742FCD5CC40039F66B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53AA90832FCD5D260039F66B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		53B9E29B2FCD49F3006EE372 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -57,6 +92,7 @@
 			children = (
 				53EF86A52FBC27C6008B8B65 /* lms */,
 				53B9E29F2FCD49F3006EE372 /* lmsTests */,
+				53AA90872FCD5D260039F66B /* lms-UITests */,
 				53EF86A42FBC27C6008B8B65 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -66,6 +102,8 @@
 			children = (
 				53EF86A32FBC27C6008B8B65 /* lms.app */,
 				53B9E29E2FCD49F3006EE372 /* lmsTests.xctest */,
+				53AA90772FCD5CC40039F66B /* lms-adminUITests.xctest */,
+				53AA90862FCD5D260039F66B /* lms-UITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -73,6 +111,49 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		53AA90762FCD5CC40039F66B /* lms-adminUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 53AA90812FCD5CC50039F66B /* Build configuration list for PBXNativeTarget "lms-adminUITests" */;
+			buildPhases = (
+				53AA90732FCD5CC40039F66B /* Sources */,
+				53AA90742FCD5CC40039F66B /* Frameworks */,
+				53AA90752FCD5CC40039F66B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				53AA907E2FCD5CC50039F66B /* PBXTargetDependency */,
+			);
+			name = "lms-adminUITests";
+			packageProductDependencies = (
+			);
+			productName = "lms-adminUITests";
+			productReference = 53AA90772FCD5CC40039F66B /* lms-adminUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		53AA90852FCD5D260039F66B /* lms-UITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 53AA908E2FCD5D260039F66B /* Build configuration list for PBXNativeTarget "lms-UITests" */;
+			buildPhases = (
+				53AA90822FCD5D260039F66B /* Sources */,
+				53AA90832FCD5D260039F66B /* Frameworks */,
+				53AA90842FCD5D260039F66B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				53AA908D2FCD5D260039F66B /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				53AA90872FCD5D260039F66B /* lms-UITests */,
+			);
+			name = "lms-UITests";
+			packageProductDependencies = (
+			);
+			productName = "lms-UITests";
+			productReference = 53AA90862FCD5D260039F66B /* lms-UITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		53B9E29D2FCD49F3006EE372 /* lmsTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 53B9E2A62FCD49F3006EE372 /* Build configuration list for PBXNativeTarget "lmsTests" */;
@@ -128,6 +209,14 @@
 				LastSwiftUpdateCheck = 2640;
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
+					53AA90762FCD5CC40039F66B = {
+						CreatedOnToolsVersion = 26.4;
+						TestTargetID = 53EF86A22FBC27C6008B8B65;
+					};
+					53AA90852FCD5D260039F66B = {
+						CreatedOnToolsVersion = 26.4;
+						TestTargetID = 53EF86A22FBC27C6008B8B65;
+					};
 					53B9E29D2FCD49F3006EE372 = {
 						CreatedOnToolsVersion = 26.4;
 						TestTargetID = 53EF86A22FBC27C6008B8B65;
@@ -153,11 +242,27 @@
 			targets = (
 				53EF86A22FBC27C6008B8B65 /* lms */,
 				53B9E29D2FCD49F3006EE372 /* lmsTests */,
+				53AA90762FCD5CC40039F66B /* lms-adminUITests */,
+				53AA90852FCD5D260039F66B /* lms-UITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		53AA90752FCD5CC40039F66B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53AA90842FCD5D260039F66B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		53B9E29C2FCD49F3006EE372 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -175,6 +280,20 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		53AA90732FCD5CC40039F66B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		53AA90822FCD5D260039F66B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		53B9E29A2FCD49F3006EE372 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -192,6 +311,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		53AA907E2FCD5CC50039F66B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 53EF86A22FBC27C6008B8B65 /* lms */;
+			targetProxy = 53AA907D2FCD5CC50039F66B /* PBXContainerItemProxy */;
+		};
+		53AA908D2FCD5D260039F66B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 53EF86A22FBC27C6008B8B65 /* lms */;
+			targetProxy = 53AA908C2FCD5D260039F66B /* PBXContainerItemProxy */;
+		};
 		53B9E2A32FCD49F3006EE372 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 53EF86A22FBC27C6008B8B65 /* lms */;
@@ -200,6 +329,86 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		53AA907F2FCD5CC50039F66B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9R3ZJH5343;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vamp.lms-adminUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = lms;
+			};
+			name = Debug;
+		};
+		53AA90802FCD5CC50039F66B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9R3ZJH5343;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vamp.lms-adminUITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = lms;
+			};
+			name = Release;
+		};
+		53AA908F2FCD5D260039F66B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9R3ZJH5343;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vamp.lms-UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = lms;
+			};
+			name = Debug;
+		};
+		53AA90902FCD5D260039F66B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 9R3ZJH5343;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.vamp.lms-UITests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = lms;
+			};
+			name = Release;
+		};
 		53B9E2A42FCD49F3006EE372 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -434,6 +643,24 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		53AA90812FCD5CC50039F66B /* Build configuration list for PBXNativeTarget "lms-adminUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				53AA907F2FCD5CC50039F66B /* Debug */,
+				53AA90802FCD5CC50039F66B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		53AA908E2FCD5D260039F66B /* Build configuration list for PBXNativeTarget "lms-UITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				53AA908F2FCD5D260039F66B /* Debug */,
+				53AA90902FCD5D260039F66B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		53B9E2A62FCD49F3006EE372 /* Build configuration list for PBXNativeTarget "lmsTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
