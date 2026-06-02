@@ -68,7 +68,6 @@ enum AppTheme {
         static let large:  CGFloat = 20
         static let card:   CGFloat = 18
         static let pill:   CGFloat = 28
-        static let button: CGFloat = 50
     }
 
     // MARK: Font Sizes (using system fonts to stay Apple-native)

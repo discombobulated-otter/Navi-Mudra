@@ -236,7 +236,7 @@ public final class AdminViewModel {
 
     // MARK: - Init
 
-    public init(adminName: String = "Raj Kumar", seedMockData: Bool = false) {
+    public init(adminName: String = "Raj Kumar") {
         self.adminName = adminName
         self.loanTypeCounts = [
             ("Home",     0, "house.fill"),
@@ -704,7 +704,7 @@ public final class AdminViewModel {
     // MARK: - Preview Helper
 
     public static func preview() -> AdminViewModel {
-        AdminViewModel(adminName: "Raj Kumar", seedMockData: true)
+        AdminViewModel(adminName: "Raj Kumar")
     }
 
 

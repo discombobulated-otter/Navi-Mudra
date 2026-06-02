@@ -454,7 +454,7 @@ struct LOPrimaryActionButton: View {
         .frame(maxWidth: .infinity)
         .padding()
         .background(color)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button))
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
     }
 }
 
@@ -545,7 +545,6 @@ struct LOTopBarActionsModifier: ViewModifier {
     let officer: BankEmployee?
     @State private var showNotifications = false
     @State private var showProfile = false
-    @State private var hasUnreadNotifications = true
 
     func body(content: Content) -> some View {
         content
@@ -553,17 +552,14 @@ struct LOTopBarActionsModifier: ViewModifier {
                 if enabled {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         LONavigationTopBarActions(
-                            unreadCount: hasUnreadNotifications ? 1 : 0,
+                            unreadCount: 3,
                             onBell: { showNotifications = true },
                             onProfile: { showProfile = true }
                         )
                     }
                 }
             }
-            .sheet(isPresented: $showNotifications, onDismiss: {
-                // Mark notifications as read when the sheet is dismissed
-                hasUnreadNotifications = false
-            }) {
+            .sheet(isPresented: $showNotifications) {
                 LONotificationsScreen()
                     .presentationDragIndicator(.visible)
             }
