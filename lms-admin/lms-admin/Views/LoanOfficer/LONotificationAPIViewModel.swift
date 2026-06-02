@@ -37,7 +37,7 @@ class LONotificationAPIViewModel {
         isLoading = false
     }
     
-    private func setupWebSocket() {
+    func setupWebSocket() {
         WebSocketManager.shared.onNewNotification = { [weak self] payload in
             if let data = try? JSONSerialization.data(withJSONObject: payload),
                let newNotif = try? JSONDecoder().decode(LOServerNotification.self, from: data) {

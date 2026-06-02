@@ -6,14 +6,16 @@ import SwiftUI
 
 struct ManagerTabView: View {
     @State var viewModel: ManagerViewModel
+    @State private var notificationViewModel = LONotificationAPIViewModel()
     
     var body: some View {
         TabView {
             // Tab 1: Dashboard
-            ManagerHomeScreen(viewModel: viewModel)
+            ManagerHomeScreen(viewModel: viewModel, notificationViewModel: notificationViewModel)
                 .tabItem {
                     Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
+                .badge(notificationViewModel.unreadCount > 0 ? notificationViewModel.unreadCount : 0)
             // Tab 2: Applications (Pending Approvals)
             NavigationStack {
                 PendingApprovalsView(viewModel: viewModel, isPresentedAsTab: true)
@@ -39,6 +41,10 @@ struct ManagerTabView: View {
             }
         }
         .tint(Color(red: 0.48, green: 0.18, blue: 0.95)) // Purple tint for active tab
+        .task {
+            await notificationViewModel.refreshUnreadCount()
+            notificationViewModel.setupWebSocket()
+        }
     }
 }
 

@@ -10,6 +10,7 @@ struct ManagerHomeScreen: View {
     
     // The view model that provides all dashboard data
     @State var viewModel: ManagerViewModel
+    var notificationViewModel: LONotificationAPIViewModel
     
     @State private var showingNotifications = false
     @State private var showingProfile = false
@@ -163,6 +164,7 @@ struct ManagerHomeScreen: View {
                 await apiViewModel.loadAllApplications()
                 await apiViewModel.loadEscalatedApplications()
                 await viewModel.fetchOfficersFromAPI()
+                await notificationViewModel.refreshUnreadCount()
             }
             .background(
                 // Light lavender background to match the design
@@ -177,9 +179,18 @@ struct ManagerHomeScreen: View {
                     Button(action: {
                         showingNotifications = true
                     }) {
-                        Image(systemName: "bell.fill")
-                            .font(.body)
-                            .foregroundStyle(.black)
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: "bell.fill")
+                                .font(.body)
+                                .foregroundStyle(.black)
+                                
+                            if notificationViewModel.hasUnread {
+                                Circle()
+                                    .fill(Color.red)
+                                    .frame(width: 8, height: 8)
+                                    .offset(x: 2, y: -2)
+                            }
+                        }
                     }
                     
                     // Profile avatar circle
@@ -197,24 +208,8 @@ struct ManagerHomeScreen: View {
                 }
             }
             .sheet(isPresented: $showingNotifications) {
-                NavigationStack {
-                    VStack(spacing: 16) {
-                        Image(systemName: "bell.slash.fill")
-                            .font(.system(size: 40))
-                            .foregroundColor(.secondary)
-                            .padding(.top, 40)
-                        Text("No new notifications")
-                            .font(.headline)
-                            .foregroundColor(.secondary)
-                        Text("You are all caught up!")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        Spacer()
-                    }
-                    .navigationTitle("Notifications")
-                    .navigationBarTitleDisplayMode(.inline)
-                }
-                .presentationDetents([.medium, .large])
+                LONotificationsScreen(notificationViewModel: notificationViewModel)
+                    .presentationDetents([.medium, .large])
             }
         }
     }
@@ -341,5 +336,5 @@ struct ManagerHomeScreen: View {
 // MARK: - Preview
 
 #Preview {
-    ManagerHomeScreen(viewModel: ManagerViewModel.preview())
+    ManagerHomeScreen(viewModel: ManagerViewModel.preview(), notificationViewModel: LONotificationAPIViewModel())
 }
