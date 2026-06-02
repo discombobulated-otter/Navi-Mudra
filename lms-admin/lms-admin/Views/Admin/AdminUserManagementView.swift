@@ -572,8 +572,8 @@ struct AdminUserDetailView: View {
             }
         }
         .navigationTitle(currentUser.name)
-        .navigationBarTitleDisplayMode(.large)
-        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .toolbarTitleDisplayMode(.inlineLarge)
+//        .background(AppTheme.Colors.background.ignoresSafeArea())
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

@@ -9,6 +9,9 @@ router.get('/officers', applicationManagerController.listOfficers);
 // GET /api/v1/manager/applications/all — must be before /:id
 router.get('/all', applicationManagerController.listAllApplications);
 
+// GET /api/v1/manager/applications/reports
+router.get('/reports', applicationManagerController.getReports);
+
 // GET /api/v1/manager/applications
 router.get('/', applicationManagerController.listEscalatedApplications);
 

@@ -151,8 +151,6 @@ router.use('/products', productRouter);
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);
 router.use('/loans', loanRouter);
-router.use('/products', productRouter);
-
 // Protected officer routes
 router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
 router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
