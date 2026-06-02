@@ -119,6 +119,33 @@ struct KYCFormView: View {
             .officerNotes
     }
     
+    // MARK: - Verification flags
+    private var aadhaarFrontIsVerified: Bool {
+        viewModel.session.kycProfile?.documents
+            .first { $0.documentType == "Aadhaar Card Front" }?
+            .verificationStatus == .approved
+    }
+    private var aadhaarBackIsVerified: Bool {
+        viewModel.session.kycProfile?.documents
+            .first { $0.documentType == "Aadhaar Card Back" }?
+            .verificationStatus == .approved
+    }
+    private var panIsVerified: Bool {
+        viewModel.session.kycProfile?.documents
+            .first { $0.documentType == "PAN Card" }?
+            .verificationStatus == .approved
+    }
+    private var selfieIsVerified: Bool {
+        viewModel.session.kycProfile?.documents
+            .first { $0.documentType == "Live Photograph" }?
+            .verificationStatus == .approved
+    }
+    private var signatureIsVerified: Bool {
+        viewModel.session.kycProfile?.documents
+            .first { $0.documentType == "Digital Signature" }?
+            .verificationStatus == .approved
+    }
+    
     // MARK: - Validation
     private var isFormValid: Bool {
         let validOccupation = !occupation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -324,7 +351,8 @@ struct KYCFormView: View {
                             ocrError:       $aadhaarFrontOCRError,
                             documentType:   .aadhaarFront,
                             needsReupload:  aadhaarNeedsReupload,
-                            rejectionNotes: aadhaarRejectionNotes
+                            rejectionNotes: aadhaarRejectionNotes,
+                            isVerified:     aadhaarFrontIsVerified
                         )
                         uploadRow(
                             title:         "Aadhaar Card (Back)",
@@ -333,7 +361,8 @@ struct KYCFormView: View {
                             isVerifying:   $isAadhaarBackVerifying,
                             ocrError:      $aadhaarBackOCRError,
                             documentType:  .aadhaarBack,
-                            needsReupload: aadhaarNeedsReupload
+                            needsReupload: aadhaarNeedsReupload,
+                            isVerified:    aadhaarBackIsVerified
                         )
                     }
                     
@@ -347,7 +376,8 @@ struct KYCFormView: View {
                             ocrError:       $panOCRError,
                             documentType:   .panCard,
                             needsReupload:  panNeedsReupload,
-                            rejectionNotes: panRejectionNotes
+                            rejectionNotes: panRejectionNotes,
+                            isVerified:     panIsVerified
                         )
                     }
                     
@@ -359,7 +389,8 @@ struct KYCFormView: View {
                             capturedImage:   $capturedSelfieImage,
                             showCameraSheet: $showCameraSheet,
                             needsReupload:   selfieNeedsReupload,
-                            rejectionNotes:  selfieRejectionNotes
+                            rejectionNotes:  selfieRejectionNotes,
+                            isVerified:      selfieIsVerified
                         )
                         
                         uploadRow(
@@ -367,7 +398,8 @@ struct KYCFormView: View {
                             isUploaded: $isSignatureUploaded,
                             pickerItem: $signatureItem,
                             needsReupload: signatureNeedsReupload,
-                            rejectionNotes: signatureRejectionNotes
+                            rejectionNotes: signatureRejectionNotes,
+                            isVerified: signatureIsVerified
                         )
                     }
                     
@@ -504,7 +536,8 @@ struct KYCFormView: View {
         capturedImage:   Binding<UIImage?>,
         showCameraSheet: Binding<Bool>,
         needsReupload:   Bool = false,
-        rejectionNotes:  String? = nil
+        rejectionNotes:  String? = nil,
+        isVerified:      Bool = false
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
@@ -527,7 +560,7 @@ struct KYCFormView: View {
                                         .clipShape(Circle())
                                 }
                                 HStack(spacing: 4) {
-                                    Text("Captured ✓")
+                                    Text(isVerified ? "Verified ✓" : "Captured ✓")
                                         .font(.system(size: 13, weight: .medium))
                                         .foregroundColor(AppTheme.Colors.success)
                                 }
@@ -602,7 +635,8 @@ struct KYCFormView: View {
         ocrError:       Binding<String?>? = nil,
         documentType:   DocumentType? = nil,
         needsReupload:  Bool    = false,
-        rejectionNotes: String? = nil
+        rejectionNotes: String? = nil,
+        isVerified:     Bool    = false
     ) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 0) {
@@ -630,7 +664,7 @@ struct KYCFormView: View {
                         } else if isUploaded.wrappedValue {
                             // Uploaded state
                             HStack(spacing: 4) {
-                                Text("Verified ✓")
+                                Text(isVerified ? "Verified ✓" : "Uploaded ✓")
                                     .font(.system(size: 13, weight: .medium))
                                     .foregroundColor(AppTheme.Colors.success)
                             }

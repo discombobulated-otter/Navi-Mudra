@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { uploadService } from '../upload/upload.service';
+import { encrypt, decrypt } from '../../utils/crypto';
 
 export class KycService {
   private async getSignedUrlSafe(key: string | null): Promise<string | null> {
@@ -38,6 +39,9 @@ export class KycService {
     const email = profile.user.email;
     
     if (profile.kycProfile) {
+      if (profile.kycProfile.panNumber) profile.kycProfile.panNumber = decrypt(profile.kycProfile.panNumber) as string;
+      if (profile.kycProfile.aadharNumber) profile.kycProfile.aadharNumber = decrypt(profile.kycProfile.aadharNumber) as string;
+
       if (profile.kycProfile.userPhotoUrl) {
         profile.kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(profile.kycProfile.userPhotoUrl)) || profile.kycProfile.userPhotoUrl;
       }
@@ -127,6 +131,9 @@ export class KycService {
       userData.name = `${fn} ${ln}`.trim();
     }
 
+    if (kycData.panNumber) kycData.panNumber = encrypt(kycData.panNumber);
+    if (kycData.aadharNumber) kycData.aadharNumber = encrypt(kycData.aadharNumber);
+
     // Update User table if email or name changed
     if (Object.keys(userData).length > 0) {
       if (userData.email) {
@@ -160,10 +167,12 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Live Photograph' }
       });
       if (existing) {
-        await prisma.kYCDocument.update({
-          where: { id: existing.id },
-          data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
-        });
+        if (existing.documentUrl !== kycProfile.userPhotoUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
       } else {
         await prisma.kYCDocument.create({
           data: { kycProfileId: kycProfile.id, documentType: 'Live Photograph', documentUrl: kycProfile.userPhotoUrl, filename: 'photo.jpg' }
@@ -177,10 +186,12 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Digital Signature' }
       });
       if (existing) {
-        await prisma.kYCDocument.update({
-          where: { id: existing.id },
-          data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
-        });
+        if (existing.documentUrl !== kycProfile.digitalSignatureUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
       } else {
         await prisma.kYCDocument.create({
           data: { kycProfileId: kycProfile.id, documentType: 'Digital Signature', documentUrl: kycProfile.digitalSignatureUrl, filename: 'signature.png' }
