@@ -9,6 +9,7 @@ import SwiftUI
 
 struct LoanOfficerDashboardView: View {
     var viewModel: LoanOfficerViewModel
+    var notificationViewModel: LONotificationAPIViewModel
     var officer: BankEmployee { viewModel.officer }
 
     @State private var apiViewModel = LOApplicationAPIViewModel()
@@ -53,8 +54,9 @@ struct LoanOfficerDashboardView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
                 await apiViewModel.loadApplications()
+                await notificationViewModel.refreshUnreadCount()
             }
-            .withTopBarActions(officer: officer)
+            .withTopBarActions(officer: officer, notificationViewModel: notificationViewModel)
             
 //            .toolbar {
 //                ToolbarItemGroup(placement: .topBarTrailing) {
