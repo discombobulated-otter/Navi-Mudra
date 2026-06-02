@@ -9,7 +9,7 @@ public final class NetworkService {
     public static let shared = NetworkService()
     private init() {}
     
-    public let baseURL = URL(string: "http://localhost:3000/api/v1")!
+    public let baseURL = URL(string: "http://localhost:3000/api/v1/")!
 
 
     // Custom Error Types
@@ -55,7 +55,9 @@ public final class NetworkService {
         headers: [String: String]? = nil,
         requiresAuth: Bool = true
     ) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
+        guard let url = URL(string: path, relativeTo: baseURL) else {
+            throw NetworkError.invalidURL
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
+import { auditService } from '../audit/audit.service';
 
 export class ApplicationOfficerController {
 
@@ -226,6 +227,19 @@ export class ApplicationOfficerController {
       });
     }
 
+    // Audit
+    auditService.log({
+      action: 'loan_escalated_to_manager',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application escalated to manager${officerRemarks ? `. Remarks: ${officerRemarks}` : ''}`,
+      req,
+    });
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Application escalated to manager', updated)
     );
@@ -284,6 +298,19 @@ export class ApplicationOfficerController {
         },
       });
     }
+
+    // Audit
+    auditService.log({
+      action: 'loan_sent_back_to_borrower',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application returned to borrower${officerRemarks ? `. Remarks: ${officerRemarks}` : ''}`,
+      req,
+    });
 
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Application sent back to borrower', updated)

@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus, ActiveLoanStatus, EMIStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
+import { auditService } from '../audit/audit.service';
 
 export class ApplicationManagerController {
 
@@ -371,6 +372,19 @@ export class ApplicationManagerController {
       include: { emiSchedule: true, application: true },
     });
 
+    // Audit
+    auditService.log({
+      action: 'loan_approved',
+      actorId: req.user!.userId,
+      actorName: manager.name,
+      actorRole: 'manager',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Loan approved and disbursed. Amount: ₹${amount}, Rate: ${rate}%, EMI: ₹${Math.round(emiAmount)}${managerRemarks ? `. Remarks: ${managerRemarks}` : ''}`,
+      req,
+    });
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Loan disbursed successfully', result)
     );
@@ -431,6 +445,19 @@ export class ApplicationManagerController {
       },
     });
 
+    // Audit
+    auditService.log({
+      action: 'loan_rejected',
+      actorId: req.user!.userId,
+      actorName: manager.name,
+      actorRole: 'manager',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application rejected by manager${managerRemarks ? `. Reason: ${managerRemarks}` : ''}`,
+      req,
+    });
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Application rejected', updated)
     );
@@ -477,6 +504,19 @@ export class ApplicationManagerController {
         borrower: true,
         loanProduct: true,
       },
+    });
+
+    // Audit
+    auditService.log({
+      action: 'loan_sent_back_to_officer',
+      actorId: req.user!.userId,
+      actorName: manager.name,
+      actorRole: 'manager',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application returned to officer for revision${managerRemarks ? `. Remarks: ${managerRemarks}` : ''}`,
+      req,
     });
 
     res.status(HTTP_CODES.OK).json(

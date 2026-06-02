@@ -7,6 +7,7 @@ import { prisma } from '../../config/prisma';
 import { logger } from '../../config/logger';
 import { sendOtp } from '../../services/email.service';
 import { otpCache as redisOtpCache } from '../../config/redis';
+import { auditService } from '../audit/audit.service';
 
 // OTP persistence using Prisma Otp model with TTL
 interface OtpCache {
@@ -210,6 +211,18 @@ export class AuthService {
 
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
+
+    // Audit: borrower registered
+    auditService.log({
+      action: 'user_registered',
+      actorId: result.user.id,
+      actorName: result.user.name ?? email,
+      actorRole: 'borrower',
+      entityType: 'user',
+      entityId: result.user.id,
+      entityRef: email,
+      details: `New borrower account created: ${result.user.name ?? email}`,
+    });
 
     return {
       user: {

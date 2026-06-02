@@ -106,10 +106,23 @@ public struct AdminLoanConfig: Identifiable {
 }
 
 public enum AuditEntityType: String, CaseIterable {
-    case application = "Application"
-    case kyc         = "KYC"
-    case user        = "User"
-    case loanConfig  = "Loan Config"
+    case application = "application"
+    case kyc         = "kyc"
+    case user        = "user"
+    case loanConfig  = "loan_config"
+    case branch      = "branch"
+    case loan        = "loan"
+
+    var displayName: String {
+        switch self {
+        case .application: return "Application"
+        case .kyc:         return "KYC"
+        case .user:        return "User"
+        case .loanConfig:  return "Loan Config"
+        case .branch:      return "Branch"
+        case .loan:        return "Loan"
+        }
+    }
 
     var icon: String {
         switch self {
@@ -117,6 +130,8 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return "checkmark.shield.fill"
         case .user:        return "person.fill"
         case .loanConfig:  return "slider.horizontal.3"
+        case .branch:      return "building.2.fill"
+        case .loan:        return "banknote.fill"
         }
     }
 
@@ -126,15 +141,28 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return AppTheme.Colors.success
         case .user:        return AppTheme.Colors.warning
         case .loanConfig:  return Color(hex: "E05050")
+        case .branch:      return Color(hex: "0891B2")
+        case .loan:        return Color(hex: "7C3AED")
         }
     }
 }
 
 public enum AuditActorRole: String, CaseIterable {
-    case admin    = "Admin"
-    case manager  = "Manager"
-    case officer  = "Officer"
-    case borrower = "Borrower"
+    case admin    = "admin"
+    case manager  = "manager"
+    case officer  = "officer"
+    case borrower = "borrower"
+    case system   = "system"
+
+    var displayName: String {
+        switch self {
+        case .admin:    return "Admin"
+        case .manager:  return "Manager"
+        case .officer:  return "Officer"
+        case .borrower: return "Borrower"
+        case .system:   return "System"
+        }
+    }
 
     var color: Color {
         switch self {
@@ -142,19 +170,81 @@ public enum AuditActorRole: String, CaseIterable {
         case .manager:  return Color(hex: "0891B2")
         case .officer:  return AppTheme.Colors.success
         case .borrower: return AppTheme.Colors.textSecondary
+        case .system:   return Color(hex: "6B7280")
         }
     }
 }
 
-public struct AdminAuditEntry: Identifiable {
-    public let id: UUID
+/// Matches the action enum values from the backend AuditLog model
+public enum AuditActionFilter: String, CaseIterable {
+    case all                     = "all"
+    case userRegistered          = "user_registered"
+    case kycSubmitted            = "kyc_submitted"
+    case kycDocumentVerified     = "kyc_document_verified"
+    case kycDocumentRejected     = "kyc_document_rejected"
+    case kycApproved             = "kyc_approved"
+    case kycRejected             = "kyc_rejected"
+    case loanApplicationCreated  = "loan_application_created"
+    case loanDocumentUploaded    = "loan_document_uploaded"
+    case loanEscalated           = "loan_escalated_to_manager"
+    case loanSentBackToBorrower  = "loan_sent_back_to_borrower"
+    case loanSentBackToOfficer   = "loan_sent_back_to_officer"
+    case loanApproved            = "loan_approved"
+    case loanRejected            = "loan_rejected"
+    case emiPaid                 = "emi_paid"
+    case employeeInvited         = "employee_invited"
+    case employeeStatusChanged   = "employee_status_changed"
+    case branchCreated           = "branch_created"
+    case branchUpdated           = "branch_updated"
+    case branchDeleted           = "branch_deleted"
+    case loanConfigUpdated       = "loan_config_updated"
+
+    var displayName: String {
+        switch self {
+        case .all:                    return "All Actions"
+        case .userRegistered:         return "User Registered"
+        case .kycSubmitted:           return "KYC Submitted"
+        case .kycDocumentVerified:    return "KYC Doc Verified"
+        case .kycDocumentRejected:    return "KYC Doc Rejected"
+        case .kycApproved:            return "KYC Approved"
+        case .kycRejected:            return "KYC Rejected"
+        case .loanApplicationCreated: return "Loan Created"
+        case .loanDocumentUploaded:   return "Document Uploaded"
+        case .loanEscalated:          return "Escalated to Manager"
+        case .loanSentBackToBorrower: return "Returned to Borrower"
+        case .loanSentBackToOfficer:  return "Returned to Officer"
+        case .loanApproved:           return "Loan Approved"
+        case .loanRejected:           return "Loan Rejected"
+        case .emiPaid:                return "EMI Paid"
+        case .employeeInvited:        return "Employee Invited"
+        case .employeeStatusChanged:  return "Status Changed"
+        case .branchCreated:          return "Branch Created"
+        case .branchUpdated:          return "Branch Updated"
+        case .branchDeleted:          return "Branch Deleted"
+        case .loanConfigUpdated:      return "Config Updated"
+        }
+    }
+}
+
+public struct AdminAuditEntry: Identifiable, Codable {
+    public let id: String
     public let actorName: String
-    public let actorRole: AuditActorRole
-    public let action: String
-    public let entityType: AuditEntityType
-    public let entityRef: String
-    public let timestamp: Date
+    public let actorRole: String          // raw string from server
+    public let action: String             // raw string from server
+    public let entityType: String         // raw string from server
+    public let entityId: String?
+    public let entityRef: String?
     public let details: String?
+    public let ipAddress: String?
+    public let createdAt: Date
+
+    // Computed helpers for the UI
+    public var actorRoleEnum: AuditActorRole { AuditActorRole(rawValue: actorRole) ?? .system }
+    public var entityTypeEnum: AuditEntityType { AuditEntityType(rawValue: entityType) ?? .application }
+    public var actionEnum: AuditActionFilter { AuditActionFilter(rawValue: action) ?? .all }
+
+    /// Used by the filter sheet / chips
+    public var actionDisplayName: String { actionEnum.displayName }
 }
 
 public enum AuditDateFilter: String, CaseIterable {
@@ -209,6 +299,11 @@ public final class AdminViewModel {
 
     // MARK: - Audit Logs
     public var auditLogs: [AdminAuditEntry] = []
+    public var isLoadingAuditLogs: Bool = false
+    public var auditLogsTotal: Int = 0
+    private var auditLogsOffset: Int = 0
+    private let auditPageSize: Int = 50
+    public var hasMoreAuditLogs: Bool = false
 
     // MARK: - Toast
     public var showToast: Bool    = false
@@ -690,6 +785,81 @@ public final class AdminViewModel {
                     self.showToastMessage("❌ Failed to save — changes reverted")
                 }
             }
+        }
+    }
+
+    // MARK: - Audit Log Loading
+
+    /// Struct of active filter state — passed in from the view
+    public struct AuditFilters {
+        public var entityType: AuditEntityType? = nil
+        public var actorRole: AuditActorRole?   = nil
+        public var action: AuditActionFilter?   = nil
+        public var dateFilter: AuditDateFilter  = .allTime
+        public var search: String               = ""
+
+        public init() {}
+
+        /// Build query-string path component
+        func queryString(limit: Int, offset: Int) -> String {
+            var parts = ["limit=\(limit)", "offset=\(offset)"]
+            if let et = entityType { parts.append("entityType=\(et.rawValue)") }
+            if let r  = actorRole  { parts.append("actorRole=\(r.rawValue)") }
+            if let a  = action, a != .all { parts.append("action=\(a.rawValue)") }
+            if let startDate = dateFilter.startDate() {
+                let iso = ISO8601DateFormatter()
+                parts.append("from=\(iso.string(from: startDate))")
+            }
+            if !search.isEmpty, let encoded = search.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                parts.append("search=\(encoded)")
+            }
+            return parts.joined(separator: "&")
+        }
+    }
+
+    struct AuditLogsResponse: Codable {
+        let logs: [AdminAuditEntry]
+        let total: Int
+        let hasMore: Bool
+    }
+
+    /// Resets and loads first page. Call when filters change or on initial load.
+    public func loadAuditLogs(filters: AuditFilters) async {
+        isLoadingAuditLogs = true
+        auditLogsOffset = 0
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: 0))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs = response.logs
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset = self.auditPageSize
+            }
+        } catch {
+            print("Failed to load audit logs: \(error)")
+        }
+    }
+
+    /// Appends the next page. Call from the Load More button.
+    public func loadMoreAuditLogs(filters: AuditFilters) async {
+        guard !isLoadingAuditLogs, hasMoreAuditLogs else { return }
+        isLoadingAuditLogs = true
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: auditLogsOffset))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs.append(contentsOf: response.logs)
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset += self.auditPageSize
+            }
+        } catch {
+            print("Failed to load more audit logs: \(error)")
         }
     }
 
