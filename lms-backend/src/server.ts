@@ -4,11 +4,16 @@ import { logger } from './config/logger';
 import { prisma } from './config/prisma';
 import { initEmiReminderJob } from './jobs/emiReminder.job';
 
+import { socketService } from './services/socket.service';
+
 const PORT = env.PORT;
 
 const server = app.listen(PORT, () => {
   logger.info(`🚀 Server running in ${env.NODE_ENV} mode on port ${PORT}`);
   
+  // Initialize WebSockets
+  socketService.init(server);
+
   // Initialize Cron Jobs
   initEmiReminderJob();
 });

@@ -116,6 +116,7 @@ export class ApplicationController {
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
+      include: { user: true },
     });
 
     if (!borrower) {
@@ -187,6 +188,35 @@ export class ApplicationController {
         details: `${updated.loanProduct.loanType} loan application submitted`,
         req,
       });
+
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: userId,
+        type: 'general',
+        title: 'Application Submitted',
+        message: `Your ${updated.loanProduct.loanType} loan application (APP-${application.id.slice(0, 8).toUpperCase()}) has been successfully submitted and is under review.`,
+        metadata: { applicationId: application.id },
+        recipientEmail: borrower.user.email,
+        recipientName: borrower.user.name || borrower.firstName,
+      });
+
+      if (assignedOfficerId) {
+        const officer = await prisma.bankEmployee.findUnique({
+          where: { id: assignedOfficerId },
+          include: { user: true },
+        });
+        if (officer && officer.user) {
+          await createNotification({
+            recipientId: officer.userId,
+            type: 'loan_update',
+            title: 'New Application Assigned',
+            message: `A new ${updated.loanProduct.loanType} loan application (APP-${application.id.slice(0, 8).toUpperCase()}) has been assigned to you.`,
+            metadata: { applicationId: application.id },
+            recipientEmail: officer.user.email,
+            recipientName: officer.name,
+          });
+        }
+      }
     }
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application updated successfully', {

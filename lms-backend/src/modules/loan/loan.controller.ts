@@ -36,6 +36,7 @@ export class LoanController {
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
+      include: { user: true },
     });
 
     if (!borrower) {
@@ -92,14 +93,15 @@ export class LoanController {
     });
 
     // Create notification for successful EMI payment
-    await prisma.notification.create({
-      data: {
-        recipientId: userId,
-        type: 'emi_reminder',
-        title: 'EMI Payment Successful',
-        message: `Your EMI #${emiNumber} of ₹${Intl.NumberFormat('en-IN').format(amount)} has been paid successfully.`,
-        metadata: { loanId, emiNumber: String(emiNumber) } as any,
-      },
+    const { createNotification } = require('../../services/notification.service');
+    await createNotification({
+      recipientId: userId,
+      type: 'emi_reminder',
+      title: 'EMI Payment Successful',
+      message: `Your EMI #${emiNumber} of ₹${Intl.NumberFormat('en-IN').format(amount)} has been paid successfully.`,
+      metadata: { loanId, emiNumber: String(emiNumber) } as any,
+      recipientEmail: (borrower as any).user.email,
+      recipientName: (borrower as any).user.name || borrower.firstName,
     });
 
     // Audit

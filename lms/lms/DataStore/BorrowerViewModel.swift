@@ -474,12 +474,31 @@ public final class BorrowerViewModel {
                     requiresAuth: true
                 )
                 session.notifications = fetched
+                
+                // Initialize WebSocket after fetching notifications
+                setupWebSocket()
             } catch {
                 print("Failed to fetch notifications: \(error)")
             }
         } else {
             session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
         }
+    }
+    
+    private func setupWebSocket() {
+        WebSocketManager.shared.onNewNotification = { [weak self] payload in
+            // Parse payload into BorrowerNotification
+            if let data = try? JSONSerialization.data(withJSONObject: payload),
+               let newNotif = try? JSONDecoder().decode(BorrowerNotification.self, from: data) {
+                
+                // Avoid duplicates
+                if !(self?.session.notifications.contains(where: { $0.id == newNotif.id }) ?? false) {
+                    // Prepend new notification
+                    self?.session.notifications.insert(newNotif, at: 0)
+                }
+            }
+        }
+        WebSocketManager.shared.connect()
     }
     
     public func markNotificationAsRead(_ notificationId: UUID) async throws {
@@ -601,6 +620,7 @@ public final class BorrowerViewModel {
         session.isLoggedIn = false
         let token = TokenManager.shared.accessToken
         TokenManager.shared.clearTokens()
+        WebSocketManager.shared.disconnect()
         
         if token != nil {
             Task {

@@ -185,12 +185,14 @@ export class ApplicationOfficerController {
       manager = await prisma.bankEmployee.findFirst({
         where: { role: 'manager', ifscCode: appIfsc },
         orderBy: { managerApplications: { _count: 'asc' } },
+        include: { user: true },
       });
     }
     if (!manager) {
       manager = await prisma.bankEmployee.findFirst({
         where: { role: 'manager' },
         orderBy: { managerApplications: { _count: 'asc' } },
+        include: { user: true },
       });
     }
 
@@ -205,7 +207,7 @@ export class ApplicationOfficerController {
       include: {
         borrower: {
           include: {
-            user: { select: { email: true } },
+            user: { select: { email: true, name: true } },
             kycProfile: true,
           },
         },
@@ -216,14 +218,28 @@ export class ApplicationOfficerController {
 
     // Notify the borrower
     if (updated.borrower) {
-      await prisma.notification.create({
-        data: {
-          recipientId: updated.borrower.userId,
-          type: 'loan_update',
-          title: 'Application Under Review',
-          message: `Your loan application has been escalated for final approval.`,
-          metadata: { applicationId: id } as any,
-        },
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: updated.borrower.userId,
+        type: 'loan_update',
+        title: 'Application Under Review',
+        message: `Your loan application has been escalated for final approval.`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: (updated.borrower.user as any).email,
+        recipientName: (updated.borrower.user as any).name || updated.borrower.firstName,
+      });
+    }
+
+    if (manager && (manager as any).user) {
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: manager.userId,
+        type: 'loan_update',
+        title: 'Application Escalated',
+        message: `Application (APP-${id.slice(0, 8).toUpperCase()}) has been escalated to you for final approval.`,
+        metadata: { applicationId: id },
+        recipientEmail: (manager as any).user.email,
+        recipientName: manager.name,
       });
     }
 
@@ -281,21 +297,22 @@ export class ApplicationOfficerController {
         officerRemarks: officerRemarks || null,
       },
       include: {
-        borrower: true,
+        borrower: { include: { user: true } },
         loanProduct: true,
       },
     });
 
     // Notify the borrower
     if (updated.borrower) {
-      await prisma.notification.create({
-        data: {
-          recipientId: updated.borrower.userId,
-          type: 'loan_update',
-          title: 'Application Returned',
-          message: `Your loan application has been sent back for corrections. Remarks: ${officerRemarks || 'Please review and resubmit.'}`,
-          metadata: { applicationId: id } as any,
-        },
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: updated.borrower.userId,
+        type: 'loan_update',
+        title: 'Application Returned',
+        message: `Your loan application has been sent back for corrections. Remarks: ${officerRemarks || 'Please review and resubmit.'}`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: updated.borrower.user.email,
+        recipientName: updated.borrower.user.name || updated.borrower.firstName,
       });
     }
 
