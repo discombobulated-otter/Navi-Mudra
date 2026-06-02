@@ -5,6 +5,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { EMIStatus, ActiveLoanStatus } from '@prisma/client';
+import { auditService } from '../audit/audit.service';
 
 export class LoanController {
   getActiveLoans = asyncHandler(async (req: Request, res: Response) => {
@@ -99,6 +100,19 @@ export class LoanController {
         message: `Your EMI #${emiNumber} of ₹${Intl.NumberFormat('en-IN').format(amount)} has been paid successfully.`,
         metadata: { loanId, emiNumber: String(emiNumber) } as any,
       },
+    });
+
+    // Audit
+    auditService.log({
+      action: 'emi_paid',
+      actorId: userId,
+      actorName: borrower.firstName + ' ' + borrower.lastName,
+      actorRole: 'borrower',
+      entityType: 'loan',
+      entityId: loanId,
+      entityRef: `LOAN-${loanId.slice(0, 8).toUpperCase()}`,
+      details: `EMI #${emiNumber} paid. Amount: ₹${Intl.NumberFormat('en-IN').format(amount)}`,
+      req,
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'EMI paid successfully', updatedLoan));

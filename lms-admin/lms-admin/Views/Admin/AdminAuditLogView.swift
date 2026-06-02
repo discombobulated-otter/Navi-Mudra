@@ -1,8 +1,9 @@
 //  AdminAuditLogView.swift
 //  lms-admin
 //
-//  Searchable, filterable audit log for the System Administrator.
-//  Filters: search text, entity type, actor role, and date range.
+//  Searchable, filterable, paginated audit log for the System Administrator.
+//  Filters: search text, entity type, actor role, action type, and date range.
+//  Data is fetched live from GET /admin/audit-logs.
 //
 
 import SwiftUI
@@ -12,41 +13,19 @@ import SwiftUI
 struct AdminAuditLogView: View {
     @State var viewModel: AdminViewModel
 
-    @State private var searchText: String        = ""
-    @State private var selectedEntityType: AuditEntityType? = nil
-    @State private var selectedRole: AuditActorRole?        = nil
-    @State private var selectedDate: AuditDateFilter        = .allTime
-    @State private var showFilterSheet: Bool                = false
+    // Filter state
+    @State private var filters        = AdminViewModel.AuditFilters()
+    @State private var searchText     = ""
+    @State private var showFilterSheet = false
 
-    // MARK: Computed filtered logs
-
-    var filteredLogs: [AdminAuditEntry] {
-        var logs = viewModel.auditLogs
-
-        if !searchText.isEmpty {
-            logs = logs.filter {
-                $0.actorName.localizedCaseInsensitiveContains(searchText)  ||
-                $0.action.localizedCaseInsensitiveContains(searchText)     ||
-                $0.entityRef.localizedCaseInsensitiveContains(searchText)  ||
-                ($0.details?.localizedCaseInsensitiveContains(searchText) ?? false)
-            }
-        }
-        if let et = selectedEntityType {
-            logs = logs.filter { $0.entityType == et }
-        }
-        if let r = selectedRole {
-            logs = logs.filter { $0.actorRole == r }
-        }
-        if let startDate = selectedDate.startDate() {
-            logs = logs.filter { $0.timestamp >= startDate }
-        }
-        return logs.sorted { $0.timestamp > $1.timestamp }
-    }
+    // Debounce search so we don't fire on every keystroke
+    @State private var searchTask: Task<Void, Never>?
 
     var activeFilterCount: Int {
-        (selectedEntityType != nil ? 1 : 0) +
-        (selectedRole != nil ? 1 : 0) +
-        (selectedDate != .allTime ? 1 : 0)
+        (filters.entityType != nil ? 1 : 0) +
+        (filters.actorRole  != nil ? 1 : 0) +
+        (filters.action != nil && filters.action != .all ? 1 : 0) +
+        (filters.dateFilter != .allTime ? 1 : 0)
     }
 
     // MARK: Body
@@ -56,7 +35,8 @@ struct AdminAuditLogView: View {
             AppTheme.Colors.background.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Search + Filter button
+
+                // ── Search + Filter button ──────────────────────────────
                 HStack(spacing: 10) {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
@@ -64,6 +44,15 @@ struct AdminAuditLogView: View {
                         TextField("Search logs…", text: $searchText)
                             .autocorrectionDisabled()
                             .autocapitalization(.none)
+                            .onChange(of: searchText) { _, newValue in
+                                searchTask?.cancel()
+                                searchTask = Task {
+                                    try? await Task.sleep(for: .milliseconds(500))
+                                    guard !Task.isCancelled else { return }
+                                    filters.search = newValue
+                                    await viewModel.loadAuditLogs(filters: filters)
+                                }
+                            }
                     }
                     .padding(12)
                     .background(AppTheme.Colors.surface)
@@ -97,23 +86,32 @@ struct AdminAuditLogView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 8)
 
-                // Active filter chips
+                // ── Active filter chips ─────────────────────────────────
                 if activeFilterCount > 0 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
-                            if let et = selectedEntityType {
-                                filterChip(label: et.rawValue, color: et.color) {
-                                    selectedEntityType = nil
+                            if let et = filters.entityType {
+                                filterChip(label: et.displayName, color: et.color) {
+                                    filters.entityType = nil
+                                    reload()
                                 }
                             }
-                            if let r = selectedRole {
-                                filterChip(label: r.rawValue, color: r.color) {
-                                    selectedRole = nil
+                            if let r = filters.actorRole {
+                                filterChip(label: r.displayName, color: r.color) {
+                                    filters.actorRole = nil
+                                    reload()
                                 }
                             }
-                            if selectedDate != .allTime {
-                                filterChip(label: selectedDate.rawValue, color: AppTheme.Colors.primary) {
-                                    selectedDate = .allTime
+                            if let a = filters.action, a != .all {
+                                filterChip(label: a.displayName, color: AppTheme.Colors.primary) {
+                                    filters.action = nil
+                                    reload()
+                                }
+                            }
+                            if filters.dateFilter != .allTime {
+                                filterChip(label: filters.dateFilter.rawValue, color: AppTheme.Colors.primary) {
+                                    filters.dateFilter = .allTime
+                                    reload()
                                 }
                             }
                             Button(action: clearFilters) {
@@ -128,9 +126,14 @@ struct AdminAuditLogView: View {
                     }
                 }
 
-                // Log count + summary
+                // ── Log count ───────────────────────────────────────────
                 HStack {
-                    Text("\(filteredLogs.count) of \(viewModel.auditLogs.count) logs")
+                    if viewModel.isLoadingAuditLogs && viewModel.auditLogs.isEmpty {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                            .padding(.trailing, 4)
+                    }
+                    Text("\(viewModel.auditLogs.count) of \(viewModel.auditLogsTotal) logs")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -138,10 +141,10 @@ struct AdminAuditLogView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 6)
 
-                // Log entries
+                // ── Log entries ─────────────────────────────────────────
                 ScrollView {
                     LazyVStack(spacing: 10) {
-                        if filteredLogs.isEmpty {
+                        if viewModel.auditLogs.isEmpty && !viewModel.isLoadingAuditLogs {
                             ContentUnavailableView(
                                 "No Logs Found",
                                 systemImage: "doc.text.magnifyingglass",
@@ -149,28 +152,66 @@ struct AdminAuditLogView: View {
                             )
                             .padding(.top, 60)
                         } else {
-                            ForEach(filteredLogs) { entry in
+                            ForEach(viewModel.auditLogs) { entry in
                                 AuditLogRow(entry: entry)
+                            }
+
+                            // Load More
+                            if viewModel.hasMoreAuditLogs {
+                                Button {
+                                    Task { await viewModel.loadMoreAuditLogs(filters: filters) }
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        if viewModel.isLoadingAuditLogs {
+                                            ProgressView().scaleEffect(0.8)
+                                        }
+                                        Text(viewModel.isLoadingAuditLogs ? "Loading…" : "Load More")
+                                            .font(.subheadline)
+                                            .fontWeight(.medium)
+                                    }
+                                    .foregroundStyle(AppTheme.Colors.primary)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 14)
+                                    .background(AppTheme.Colors.surface)
+                                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+                                    .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+                                }
+                                .disabled(viewModel.isLoadingAuditLogs)
                             }
                         }
                     }
                     .padding(.horizontal, 18)
                     .padding(.bottom, 30)
                 }
+                .refreshable {
+                    await viewModel.loadAuditLogs(filters: filters)
+                }
             }
         }
         .navigationTitle("Audit Logs")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .task {
+            await viewModel.loadAuditLogs(filters: filters)
+        }
         .sheet(isPresented: $showFilterSheet) {
             AuditFilterSheet(
-                selectedEntityType: $selectedEntityType,
-                selectedRole:       $selectedRole,
-                selectedDate:       $selectedDate
+                filters: $filters,
+                onApply: { reload() }
             )
         }
     }
 
     // MARK: Helpers
+
+    private func reload() {
+        Task { await viewModel.loadAuditLogs(filters: filters) }
+    }
+
+    private func clearFilters() {
+        filters = AdminViewModel.AuditFilters()
+        searchText = ""
+        reload()
+    }
 
     private func filterChip(label: String, color: Color, onRemove: @escaping () -> Void) -> some View {
         HStack(spacing: 5) {
@@ -189,12 +230,6 @@ struct AdminAuditLogView: View {
         .background(color.opacity(0.12))
         .clipShape(Capsule())
     }
-
-    private func clearFilters() {
-        selectedEntityType = nil
-        selectedRole       = nil
-        selectedDate       = .allTime
-    }
 }
 
 // MARK: - Audit Log Row
@@ -212,15 +247,15 @@ struct AuditLogRow: View {
                     // Entity icon
                     ZStack {
                         Circle()
-                            .fill(entry.entityType.color.opacity(0.12))
+                            .fill(entry.entityTypeEnum.color.opacity(0.12))
                             .frame(width: 42, height: 42)
-                        Image(systemName: entry.entityType.icon)
+                        Image(systemName: entry.entityTypeEnum.icon)
                             .font(.system(size: 16))
-                            .foregroundStyle(entry.entityType.color)
+                            .foregroundStyle(entry.entityTypeEnum.color)
                     }
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.action)
+                        Text(entry.actionDisplayName)
                             .font(.subheadline)
                             .fontWeight(.semibold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
@@ -232,13 +267,13 @@ struct AuditLogRow: View {
                                 .foregroundStyle(AppTheme.Colors.textSecondary)
 
                             // Role badge
-                            Text(entry.actorRole.rawValue)
+                            Text(entry.actorRoleEnum.displayName)
                                 .font(.caption2)
                                 .fontWeight(.bold)
-                                .foregroundStyle(entry.actorRole.color)
+                                .foregroundStyle(entry.actorRoleEnum.color)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(entry.actorRole.color.opacity(0.12))
+                                .background(entry.actorRoleEnum.color.opacity(0.12))
                                 .clipShape(Capsule())
                         }
                     }
@@ -246,7 +281,7 @@ struct AuditLogRow: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(relativeTime(entry.timestamp))
+                        Text(relativeTime(entry.createdAt))
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -260,14 +295,16 @@ struct AuditLogRow: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            Image(systemName: entry.entityType.icon)
-                                .font(.caption2)
-                                .foregroundStyle(entry.entityType.color)
-                            Text(entry.entityRef)
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(AppTheme.Colors.textPrimary)
+                        if let ref = entry.entityRef {
+                            HStack(spacing: 6) {
+                                Image(systemName: entry.entityTypeEnum.icon)
+                                    .font(.caption2)
+                                    .foregroundStyle(entry.entityTypeEnum.color)
+                                Text(ref)
+                                    .font(.caption)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                            }
                         }
 
                         if let detail = entry.details {
@@ -277,7 +314,13 @@ struct AuditLogRow: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        Text(fullDateTime(entry.timestamp))
+                        if let ip = entry.ipAddress {
+                            Label(ip, systemImage: "network")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+
+                        Text(fullDateTime(entry.createdAt))
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                     }
@@ -293,6 +336,7 @@ struct AuditLogRow: View {
 
     private func relativeTime(_ date: Date) -> String {
         let s = Date().timeIntervalSince(date)
+        if s < 60     { return "Just now" }
         if s < 3600   { return "\(Int(s / 60))m ago" }
         if s < 86400  { return "\(Int(s / 3600))h ago" }
         return "\(Int(s / 86400))d ago"
@@ -311,17 +355,16 @@ struct AuditLogRow: View {
 struct AuditFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    @Binding var selectedEntityType: AuditEntityType?
-    @Binding var selectedRole: AuditActorRole?
-    @Binding var selectedDate: AuditDateFilter
+    @Binding var filters: AdminViewModel.AuditFilters
+    var onApply: () -> Void
 
     var body: some View {
         NavigationStack {
             Form {
                 // Entity Type
                 Section(header: Label("Entity Type", systemImage: "square.grid.2x2")) {
-                    filterRow(label: "All Types", isSelected: selectedEntityType == nil) {
-                        selectedEntityType = nil
+                    filterRow(label: "All Types", isSelected: filters.entityType == nil) {
+                        filters.entityType = nil
                     }
                     ForEach(AuditEntityType.allCases, id: \.self) { type in
                         entityTypeRow(type: type)
@@ -330,19 +373,29 @@ struct AuditFilterSheet: View {
 
                 // Actor Role
                 Section(header: Label("Actor Role", systemImage: "person.badge.shield.checkmark")) {
-                    filterRow(label: "All Roles", isSelected: selectedRole == nil) {
-                        selectedRole = nil
+                    filterRow(label: "All Roles", isSelected: filters.actorRole == nil) {
+                        filters.actorRole = nil
                     }
                     ForEach(AuditActorRole.allCases, id: \.self) { role in
                         roleRow(role: role)
                     }
                 }
 
+                // Action Type
+                Section(header: Label("Action", systemImage: "bolt.circle")) {
+                    filterRow(label: "All Actions", isSelected: filters.action == nil || filters.action == .all) {
+                        filters.action = nil
+                    }
+                    ForEach(AuditActionFilter.allCases.filter { $0 != .all }, id: \.self) { action in
+                        actionRow(action: action)
+                    }
+                }
+
                 // Date Range
                 Section(header: Label("Date Range", systemImage: "calendar")) {
                     ForEach(AuditDateFilter.allCases, id: \.self) { filter in
-                        filterRow(label: filter.rawValue, isSelected: selectedDate == filter) {
-                            selectedDate = filter
+                        filterRow(label: filter.rawValue, isSelected: filters.dateFilter == filter) {
+                            filters.dateFilter = filter
                         }
                     }
                 }
@@ -350,9 +403,7 @@ struct AuditFilterSheet: View {
                 // Clear All
                 Section {
                     Button(action: {
-                        selectedEntityType = nil
-                        selectedRole       = nil
-                        selectedDate       = .allTime
+                        filters = AdminViewModel.AuditFilters()
                     }) {
                         HStack {
                             Spacer()
@@ -367,10 +418,19 @@ struct AuditFilterSheet: View {
             .navigationTitle("Filter Logs")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Reset") {
+                        filters = AdminViewModel.AuditFilters()
+                    }
+                    .foregroundStyle(AppTheme.Colors.danger)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(AppTheme.Colors.primary)
+                    Button("Apply") {
+                        onApply()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(AppTheme.Colors.primary)
                 }
             }
         }
@@ -395,7 +455,7 @@ struct AuditFilterSheet: View {
     }
 
     private func entityTypeRow(type: AuditEntityType) -> some View {
-        Button(action: { selectedEntityType = type }) {
+        Button(action: { filters.entityType = type }) {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
@@ -405,10 +465,10 @@ struct AuditFilterSheet: View {
                         .font(.caption)
                         .foregroundStyle(type.color)
                 }
-                Text(type.rawValue)
+                Text(type.displayName)
                     .foregroundStyle(AppTheme.Colors.textPrimary)
                 Spacer()
-                if selectedEntityType == type {
+                if filters.entityType == type {
                     Image(systemName: "checkmark")
                         .foregroundStyle(AppTheme.Colors.primary)
                         .fontWeight(.semibold)
@@ -418,13 +478,28 @@ struct AuditFilterSheet: View {
     }
 
     private func roleRow(role: AuditActorRole) -> some View {
-        Button(action: { selectedRole = role }) {
+        Button(action: { filters.actorRole = role }) {
             HStack {
-                Text(role.rawValue)
+                Text(role.displayName)
                     .foregroundStyle(role.color)
                     .fontWeight(.medium)
                 Spacer()
-                if selectedRole == role {
+                if filters.actorRole == role {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(AppTheme.Colors.primary)
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+
+    private func actionRow(action: AuditActionFilter) -> some View {
+        Button(action: { filters.action = action }) {
+            HStack {
+                Text(action.displayName)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                Spacer()
+                if filters.action == action {
                     Image(systemName: "checkmark")
                         .foregroundStyle(AppTheme.Colors.primary)
                         .fontWeight(.semibold)

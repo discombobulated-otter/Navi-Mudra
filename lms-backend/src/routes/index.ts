@@ -125,7 +125,7 @@ import loanRouter from '../modules/loan/loan.routes';
 import productRouter from '../modules/product/product.routes';
 import officerApplicationRouter from '../modules/application/application.officer.routes';
 import managerApplicationRouter from '../modules/application/application.manager.routes';
-import productRouter from '../modules/product/product.routes';
+import auditRouter from '../modules/audit/audit.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
 // Employee authenticated routes (e.g., change password)
@@ -136,7 +136,7 @@ employeeRouter.post(
   authController.employeeChangePassword
 );
 
-// Mount Sub-routers
+// Admin, audit-logs
 router.use('/admin', adminRouter);
 router.use('/borrower', borrowerRouter);
 router.use('/employee', employeeRouter);
@@ -149,7 +149,6 @@ router.use('/products', productRouter);
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);
 router.use('/loans', loanRouter);
-router.use('/products', productRouter);
 
 // Protected officer routes
 router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);

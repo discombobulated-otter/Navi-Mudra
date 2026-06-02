@@ -5,6 +5,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus } from '@prisma/client';
+import { auditService } from '../audit/audit.service';
 
 export class ApplicationController {
   getApplications = asyncHandler(async (req: Request, res: Response) => {
@@ -89,6 +90,19 @@ export class ApplicationController {
       },
     });
 
+    // Audit: application created
+    auditService.log({
+      action: 'loan_application_created',
+      actorId: userId,
+      actorName: borrower.firstName + ' ' + borrower.lastName,
+      actorRole: 'borrower',
+      entityType: 'application',
+      entityId: application.id,
+      entityRef: `APP-${application.id.slice(0, 8).toUpperCase()}`,
+      details: `${product.loanType} loan of ₹${requestedAmount} requested for ${tenureMonths} months`,
+      req,
+    });
+
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Application created successfully', {
       ...application,
       trackingSteps: []
@@ -160,6 +174,21 @@ export class ApplicationController {
       },
     });
 
+    if (status === 'submitted' && application.status !== 'submitted') {
+      // Audit: application submitted
+      auditService.log({
+        action: 'loan_application_created',
+        actorId: userId,
+        actorName: borrower.firstName + ' ' + borrower.lastName,
+        actorRole: 'borrower',
+        entityType: 'application',
+        entityId: application.id,
+        entityRef: `APP-${application.id.slice(0, 8).toUpperCase()}`,
+        details: `${updated.loanProduct.loanType} loan application submitted`,
+        req,
+      });
+    }
+
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application updated successfully', {
       ...updated,
       trackingSteps: []
@@ -216,6 +245,19 @@ export class ApplicationController {
         },
       });
     }
+
+    // Audit: document uploaded
+    auditService.log({
+      action: 'loan_document_uploaded',
+      actorId: userId,
+      actorName: borrower.firstName + ' ' + borrower.lastName,
+      actorRole: 'borrower',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Document uploaded: ${name} (type: ${documentType})`,
+      req,
+    });
 
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Document added to application successfully', document));
   });

@@ -3,6 +3,7 @@ import { adminController, inviteEmployeeSchema, inviteBorrowerSchema, updateStat
 import { authenticate } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { requireRole } from '../../middlewares/requireRole.middleware';
+import auditRouter from '../audit/audit.routes';
 
 const router = Router();
 
@@ -25,5 +26,8 @@ router.delete('/branches/:id', adminController.deleteBranch);
 router.get('/stats', adminController.getStats);
 router.get('/loan-products', adminController.listLoanProducts);
 router.patch('/loan-products/:id', adminController.updateLoanProduct);
+
+// Audit logs
+router.use('/audit-logs', auditRouter);
 
 export default router;

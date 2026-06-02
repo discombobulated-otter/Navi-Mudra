@@ -6,6 +6,7 @@ import { HTTP_CODES } from '../../constants/http-codes';
 import { z } from 'zod';
 import { validate } from '../../middlewares/validate.middleware';
 import { prisma } from '../../config/prisma';
+import { auditService } from '../audit/audit.service';
 
 export const inviteEmployeeSchema = z.object({
   body: z.object({
@@ -61,6 +62,17 @@ export class AdminController {
 
   createBranch = asyncHandler(async (req: Request, res: Response) => {
     const branch = await adminService.createBranch(req.body);
+    auditService.log({
+      action: 'branch_created',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'branch',
+      entityId: branch.id,
+      entityRef: branch.ifscCode,
+      details: `Branch created: ${branch.name} (${branch.ifscCode})`,
+      req,
+    });
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Branch created successfully', branch));
   });
 
@@ -72,17 +84,49 @@ export class AdminController {
   updateBranch = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
     const branch = await adminService.updateBranch(id, req.body);
+    auditService.log({
+      action: 'branch_updated',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'branch',
+      entityId: branch.id,
+      entityRef: branch.ifscCode,
+      details: `Branch updated: ${branch.name} (${branch.ifscCode})`,
+      req,
+    });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Branch updated successfully', branch));
   });
 
   deleteBranch = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
     await adminService.deleteBranch(id);
+    auditService.log({
+      action: 'branch_deleted',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'branch',
+      entityId: id,
+      entityRef: id.slice(0, 8).toUpperCase(),
+      details: `Branch deleted (ID: ${id})`,
+      req,
+    });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Branch deleted successfully', null));
   });
 
   createEmployee = asyncHandler(async (req: Request, res: Response) => {
     const data = await adminService.inviteEmployee(req.body);
+    auditService.log({
+      action: 'employee_invited',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'user',
+      entityRef: req.body.email,
+      details: `${req.body.role} invited: ${req.body.name} (${req.body.email})`,
+      req,
+    });
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, data.message, data.employee));
   });
 
@@ -106,6 +150,17 @@ export class AdminController {
     const { id } = req.params;
     const { status } = req.body;
     const employee = await adminService.setEmployeeStatus(id, status);
+    auditService.log({
+      action: 'employee_status_changed',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'user',
+      entityId: id,
+      entityRef: employee.name ?? id,
+      details: `Employee status changed to: ${status}`,
+      req,
+    });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Employee status updated', employee));
   });
 
@@ -254,6 +309,17 @@ export class AdminController {
       },
     });
 
+    auditService.log({
+      action: 'loan_config_updated',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'loan_config',
+      entityId: id,
+      entityRef: product.name,
+      details: `Loan product "${product.name}" config updated`,
+      req,
+    });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan product updated', product));
   });
 }

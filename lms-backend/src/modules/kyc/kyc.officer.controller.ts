@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { uploadService } from '../upload/upload.service';
 import { KYCProfileStatus, KYCDocumentStatus } from '@prisma/client';
+import { auditService } from '../audit/audit.service';
 
 export class KycOfficerController {
   
@@ -168,6 +169,20 @@ export class KycOfficerController {
       });
     }
 
+    // Audit
+    const auditAction = verificationStatus === 'approved' ? 'kyc_document_verified' : 'kyc_document_rejected';
+    auditService.log({
+      action: auditAction,
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'kyc',
+      entityId: document.kycProfileId,
+      entityRef: `KYC-DOC-${documentId.slice(0, 8).toUpperCase()}`,
+      details: `Document type: ${document.documentType}. Status set to: ${verificationStatus}${officerNotes ? `. Notes: ${officerNotes}` : ''}`,
+      req,
+    });
+
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument));
   });
 
@@ -202,6 +217,22 @@ export class KycOfficerController {
         overallStatus: status as KYCProfileStatus,
         verifiedAt: status === 'verified' ? new Date() : null,
       },
+    });
+
+    // Audit
+    const kycAuditAction =
+      status === 'verified' ? 'kyc_approved' :
+      status === 'rejected' ? 'kyc_rejected' : 'kyc_reupload_required';
+    auditService.log({
+      action: kycAuditAction,
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'kyc',
+      entityId: kycId,
+      entityRef: `KYC-${kycId.slice(0, 8).toUpperCase()}`,
+      details: `KYC profile status set to: ${status}`,
+      req,
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'KYC Profile status updated', updatedProfile));
