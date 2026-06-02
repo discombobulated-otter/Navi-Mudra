@@ -14,6 +14,7 @@ struct SignInView: View {
     @State private var password = ""
     @State private var rememberMe = false
     @State private var showPassword = false
+    @State private var showBiometricPrompt = false
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -197,13 +198,32 @@ struct SignInView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .onAppear {
             viewModel.clearError()
+            
+            if viewModel.isBiometricEnabled && !TokenManager.shared.hasTokens {
+                Task {
+                    _ = await viewModel.performBiometricLogin()
+                }
+            }
+        }
+        .alert("Enable Biometric Login", isPresented: $showBiometricPrompt) {
+            Button("Not Now", role: .cancel) {
+                viewModel.hasPromptedForBiometrics = true
+            }
+            Button("Enable") {
+                viewModel.saveBiometricCredentials(email: email, password: password)
+            }
+        } message: {
+            Text("Would you like to use Face ID / Touch ID for faster login next time?")
         }
     }
     
     private func performSignIn() {
         focusedField = nil
         Task {
-            _ = await viewModel.signIn(email: email, password: password)
+            let success = await viewModel.signIn(email: email, password: password)
+            if success && !viewModel.hasPromptedForBiometrics && BiometricAuthManager.shared.canEvaluatePolicy {
+                showBiometricPrompt = true
+            }
         }
     }
 }
