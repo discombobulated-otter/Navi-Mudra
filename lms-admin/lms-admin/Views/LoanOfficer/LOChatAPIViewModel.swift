@@ -79,16 +79,16 @@ class LOChatAPIViewModel {
 
 struct LOChatConversation: Codable, Identifiable {
     let id: String
-    let loanType: String
-    let status: String
-    let requestedAmount: Double
+    let loanType: String?
+    let status: String?
+    let requestedAmount: Double?
     let borrower: LOChatBorrower?
     let loanProduct: LOChatLoanProduct?
     var messages: [LOChatServerMessage]
 }
 
 struct LOChatBorrower: Codable {
-    let id: String
+    let id: String?
     let firstName: String
     let lastName: String
     let phone: String?
@@ -109,7 +109,7 @@ struct LOChatServerMessage: Codable, Identifiable {
     let applicationId: String
     let senderId: String
     let senderRole: String
-    let messageType: String
+    let messageType: String?
     let message: String
     let attachmentUrls: [String]?
     let createdAt: Date?

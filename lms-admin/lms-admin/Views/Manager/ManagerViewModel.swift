@@ -10,7 +10,7 @@ import SwiftUI
 public class ManagerViewModel {
     
     // Reference to the shared data store (read-only usage)
-    private let dataStore: BankDataStore
+    public let dataStore: BankDataStore
     
     // The currently logged-in manager employee
     public var manager: BankEmployee

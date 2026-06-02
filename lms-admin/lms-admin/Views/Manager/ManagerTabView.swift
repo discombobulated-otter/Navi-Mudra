@@ -32,7 +32,7 @@ struct ManagerTabView: View {
             
             // Tab 4: Reports
             NavigationStack {
-                ReportsView(isPresentedAsTab: true)
+                ReportsView(viewModel: viewModel, isPresentedAsTab: true)
             }
             .tabItem {
                 Label("Reports", systemImage: "chart.bar.doc.horizontal")
