@@ -171,7 +171,7 @@ struct AdminSignInView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
-                    .buttonBorderShape(.roundedRectangle(radius: 12))
+                    .buttonBorderShape(.roundedRectangle(radius: 50))
                     .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || viewModel.isLoading)
                     Spacer(minLength: 32)
                 }

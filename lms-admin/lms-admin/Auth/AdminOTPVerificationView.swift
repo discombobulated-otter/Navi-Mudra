@@ -149,7 +149,7 @@ struct AdminOTPVerificationView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(AppTheme.Colors.primary)
                         .controlSize(.large)
-                        .buttonBorderShape(.roundedRectangle(radius: 12))
+                        .buttonBorderShape(.roundedRectangle(radius: 50))
                         .disabled(otpCode.count < 6 || viewModel.isLoading)
                         
                     } else if !viewModel.resetPasswordSuccess {
@@ -263,7 +263,7 @@ struct AdminOTPVerificationView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(AppTheme.Colors.primary)
                             .controlSize(.large)
-                            .buttonBorderShape(.roundedRectangle(radius: 12))
+                            .buttonBorderShape(.roundedRectangle(radius: 50))
                             .disabled(newPassword.isEmpty || confirmNewPassword.isEmpty || viewModel.isLoading)
                         }
                         .padding()
@@ -298,7 +298,7 @@ struct AdminOTPVerificationView: View {
                             .buttonStyle(.borderedProminent)
                             .tint(AppTheme.Colors.primary)
                             .controlSize(.large)
-                            .buttonBorderShape(.roundedRectangle(radius: 12))
+                            .buttonBorderShape(.roundedRectangle(radius: 50))
                         }
                         .padding()
                         .transition(.scale.combined(with: .opacity))
