@@ -125,8 +125,8 @@ import loanRouter from '../modules/loan/loan.routes';
 import productRouter from '../modules/product/product.routes';
 import officerApplicationRouter from '../modules/application/application.officer.routes';
 import managerApplicationRouter from '../modules/application/application.manager.routes';
-import productRouter from '../modules/product/product.routes';
 import messageRouter from '../modules/message/message.routes';
+import borrowerMessageRouter from '../modules/message/borrower-message.routes';
 import notificationRouter from '../modules/notification/notification.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
@@ -162,6 +162,7 @@ router.use('/manager/applications', authenticate, authorize(['manager']), manage
 
 // Officer chat/message routes
 router.use('/officer/messages', authenticate, authorize(['officer']), messageRouter);
+router.use('/borrower/messages', authenticate, authorize(['borrower']), borrowerMessageRouter);
 
 // Notification routes (authenticated, all roles)
 router.use('/notifications', authenticate, notificationRouter);
