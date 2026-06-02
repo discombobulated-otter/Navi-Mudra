@@ -464,15 +464,64 @@ public final class BorrowerViewModel {
     
     // MARK: - Notification Management
     
-    public func markNotificationAsRead(_ notificationId: UUID) async throws {
-        session.markNotificationRead(notificationId)
-        dataStore.syncSession()
-        try await saveSession()
+    public func fetchNotifications() async {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                let fetched: [BorrowerNotification] = try await NetworkService.shared.request(
+                    path: "notifications",
+                    method: "GET",
+                    requiresAuth: true
+                )
+                session.notifications = fetched
+            } catch {
+                print("Failed to fetch notifications: \(error)")
+            }
+        } else {
+            session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
+        }
     }
     
-    public func clearAllNotifications() {
-        session.notifications.removeAll()
-        dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
+    public func markNotificationAsRead(_ notificationId: UUID) async throws {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                // The server returns the updated notification which we can ignore, we'll just update locally to be snappy
+                struct NotifResponse: Codable { }
+                let _: NotifResponse = try await NetworkService.shared.request(
+                    path: "notifications/\(notificationId.uuidString)/read",
+                    method: "PUT",
+                    requiresAuth: true
+                )
+                await MainActor.run { session.markNotificationRead(notificationId) }
+            } catch {
+                print("Failed to mark notification read: \(error)")
+                throw error
+            }
+        } else {
+            session.markNotificationRead(notificationId)
+            dataStore.syncSession()
+            try await saveSession()
+        }
+    }
+    
+    public func clearAllNotifications() async {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "notifications",
+                    method: "DELETE",
+                    requiresAuth: true
+                )
+                await MainActor.run { session.notifications.removeAll() }
+            } catch {
+                print("Failed to clear notifications: \(error)")
+            }
+        } else {
+            session.notifications.removeAll()
+            dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
+        }
     }
 
     // MARK: - Profile Management
