@@ -237,6 +237,13 @@ export class KycOfficerController {
     });
 
     if (status === 'verified') {
+      // Auto-approve any documents that were left pending when the whole profile is approved
+      await prisma.kYCDocument.updateMany({
+        where: { kycProfileId: kycId, verificationStatus: 'pending' },
+        data: { verificationStatus: 'approved', verifiedAt: new Date(), verifiedBy: officer.id },
+      });
+
+
       const { createNotification } = require('../../services/notification.service');
       await createNotification({
         recipientId: profile.borrower.userId,

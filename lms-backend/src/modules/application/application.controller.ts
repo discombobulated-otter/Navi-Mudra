@@ -116,7 +116,7 @@ export class ApplicationController {
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
-      include: { user: true },
+      include: { user: true, kycProfile: true },
     });
 
     if (!borrower) {
@@ -135,6 +135,10 @@ export class ApplicationController {
     let assignedManagerId = application.assignedManagerId;
 
     if (status === 'submitted' && application.status !== 'submitted') {
+      if (!borrower.kycProfile || borrower.kycProfile.overallStatus !== 'verified') {
+        throw new ApiError(HTTP_CODES.FORBIDDEN, 'Your KYC must be verified by a loan officer before you can submit a loan application.');
+      }
+      
       const appIfsc = application.ifscCode || borrower.ifscCode;
 
       // ── Officer: prefer the officer who completed this borrower's KYC

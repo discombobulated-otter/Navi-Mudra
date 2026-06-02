@@ -236,6 +236,12 @@ export class ApplicationManagerController {
     
     if (application.borrower?.kycProfile) {
       const kyc = application.borrower.kycProfile;
+      
+      // Decrypt secured fields for the manager to view
+      const { decrypt } = require('../../utils/crypto');
+      if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
+      if (kyc.aadharNumber) kyc.aadharNumber = decrypt(kyc.aadharNumber);
+
       if (kyc.userPhotoUrl) {
         kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
       }
@@ -247,6 +253,20 @@ export class ApplicationManagerController {
           if (doc.documentUrl) {
             doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
           }
+          
+          // Map KYCDocument to look like LoanDocument so it appears in the same UI list
+          application.documents.push({
+            id: doc.id,
+            applicationId: application.id,
+            documentType: doc.documentType,
+            name: doc.filename || doc.documentType,
+            documentUrl: doc.documentUrl,
+            uploadedBy: application.borrower.userId,
+            uploadedAt: doc.uploadedAt,
+            verified: doc.verificationStatus === 'approved',
+            verifiedBy: doc.verifiedBy,
+            remarks: doc.officerNotes
+          } as any);
         }
       }
     }

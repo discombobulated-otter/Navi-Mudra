@@ -59,6 +59,9 @@ struct LoanView: View {
     @State private var showAllCategories: Bool   = false
     @State private var showLoanFlow:      Bool   = false
     @State private var targetFlowProduct: LoanProduct? = nil
+    @State private var showKYCAlert:      Bool   = false
+
+    private var isKYCVerified: Bool { viewModel.session.kycProfile?.overallStatus == .verified }
 
     // Computed from selected product
     private var product: LoanProduct? { selectedProduct ?? viewModel.loanProducts.first }
@@ -120,7 +123,11 @@ struct LoanView: View {
                                 products: Array(viewModel.loanProducts.prefix(4))
                             ) { product in
                                 targetFlowProduct = product
-                                showLoanFlow = true
+                                if isKYCVerified {
+                                    showLoanFlow = true
+                                } else {
+                                    showKYCAlert = true
+                                }
                             }
                         }
                     }
@@ -162,7 +169,11 @@ struct LoanView: View {
                     showAllCategories = false
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                         targetFlowProduct = product
-                        showLoanFlow = true
+                        if isKYCVerified {
+                            showLoanFlow = true
+                        } else {
+                            showKYCAlert = true
+                        }
                     }
                 }
             }
@@ -185,6 +196,11 @@ struct LoanView: View {
             }
             .task {
                 await viewModel.fetchProducts()
+            }
+            .alert("KYC Verification Required", isPresented: $showKYCAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("Your KYC must be verified by a loan officer before you can apply for a loan. Please complete your KYC or wait for approval.")
             }
         }
     }
