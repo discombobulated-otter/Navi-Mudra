@@ -2,69 +2,7 @@ import SwiftUI
 import Charts
 
 struct PortfolioHealthReportView: View {
-    var viewModel: ManagerViewModel
-    
-    // Donut chart data model
-    struct RiskSegment: Identifiable {
-        let id = UUID()
-        let type: String
-        let count: Int
-        let amount: Double
-        let color: Color
-    }
-    
-    // Delinquency chart data model
-    struct DelinquencyBucket: Identifiable {
-        let id = UUID()
-        let bucket: String
-        let count: Int
-        let amount: Double
-        let color: Color
-    }
-    
-    // Migration table data model
-    struct MigrationRow: Identifiable {
-        let id = UUID()
-        let grade: String
-        let lastMonth: Double
-        let thisMonth: Double
-        let change: Double
-    }
-    
-    // Calculated values
-    var activeLoansCount: Int {
-        viewModel.activeLoansCount > 0 ? viewModel.activeLoansCount : 142
-    }
-    var totalOutstanding: Double {
-        viewModel.totalDisbursedAmount > 0 ? viewModel.totalDisbursedAmount : 48200000
-    }
-    var npaRate: Double {
-        viewModel.npaRatio > 0 ? viewModel.npaRatio : 2.4
-    }
-    var loansAtRisk: Int {
-        viewModel.overdueLoansCount > 0 ? viewModel.overdueLoansCount : 5
-    }
-    
-    let riskSegments = [
-        RiskSegment(type: "Low Risk", count: 98, amount: 32000000, color: .green),
-        RiskSegment(type: "Medium Risk", count: 34, amount: 12200000, color: .yellow),
-        RiskSegment(type: "High Risk", count: 10, amount: 4000000, color: .red)
-    ]
-    
-    let delinquencyBuckets = [
-        DelinquencyBucket(bucket: "Current", count: 132, amount: 43200000, color: .green),
-        DelinquencyBucket(bucket: "1-30 Days", count: 6, amount: 2400000, color: .yellow),
-        DelinquencyBucket(bucket: "31-60 Days", count: 2, amount: 1500000, color: .orange),
-        DelinquencyBucket(bucket: "61-90 Days", count: 1, amount: 700000, color: .red),
-        DelinquencyBucket(bucket: "90+ Days", count: 1, amount: 400000, color: Color(red: 0.5, green: 0, blue: 0))
-    ]
-    
-    let migrations = [
-        MigrationRow(grade: "A", lastMonth: 34000000, thisMonth: 32000000, change: -2000000),
-        MigrationRow(grade: "B", lastMonth: 10000000, thisMonth: 12200000, change: 2200000),
-        MigrationRow(grade: "C", lastMonth: 3000000, thisMonth: 3200000, change: 200000),
-        MigrationRow(grade: "D", lastMonth: 1200000, thisMonth: 800000, change: -400000)
-    ]
+    let data: PortfolioHealthData
     
     // Formatting helper
     private func formatCompactAmount(_ amount: Double) -> String {
@@ -83,10 +21,10 @@ struct PortfolioHealthReportView: View {
         VStack(spacing: 20) {
             // 2x2 Grid of Stat Cards
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                statCard(title: "Active Loans", value: "\(activeLoansCount)", color: .primary)
-                statCard(title: "Outstanding", value: formatCompactAmount(totalOutstanding), color: .primary)
-                statCard(title: "NPA Rate", value: String(format: "%.1f%%", npaRate), color: npaRate > 5.0 ? .red : .primary)
-                statCard(title: "Loans at Risk", value: "\(loansAtRisk)", color: .orange)
+                statCard(title: "Active Loans", value: "\(data.activeLoansCount)", color: .primary)
+                statCard(title: "Outstanding", value: formatCompactAmount(data.totalOutstanding), color: .primary)
+                statCard(title: "NPA Rate", value: String(format: "%.1f%%", data.npaRate), color: data.npaRate > 5.0 ? .red : .primary)
+                statCard(title: "Loans at Risk", value: "\(data.loansAtRisk)", color: .orange)
             }
             
             // Vertical Stack of Charts (Portrait optimized)
@@ -97,7 +35,7 @@ struct PortfolioHealthReportView: View {
                         .font(.headline)
                     
                     Chart {
-                        ForEach(delinquencyBuckets) { item in
+                        ForEach(data.delinquencyAging) { item in
                             BarMark(
                                 x: .value("Count", item.count),
                                 y: .value("Bucket", item.bucket)
@@ -122,13 +60,13 @@ struct PortfolioHealthReportView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 
                 // 2. Risk Distribution (Full Width - Donut Left, Legend Right)
-				VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Risk Distribution")
                         .font(.headline)
                     
-                    HStack(spacing: 100) {
+                    HStack(spacing: 0) {
                         ZStack {
-                            Chart(riskSegments) { segment in
+                            Chart(data.riskDistribution) { segment in
                                 SectorMark(
                                     angle: .value("Amount", segment.amount),
                                     innerRadius: .ratio(0.65),
@@ -142,16 +80,17 @@ struct PortfolioHealthReportView: View {
                                 Text("Portfolio")
                                     .font(.system(size: 8))
                                     .foregroundStyle(.secondary)
-                                Text(formatCompactAmount(totalOutstanding))
+                                Text(formatCompactAmount(data.totalOutstanding))
                                     .font(.system(size: 10, weight: .bold))
-								
                             }
                         }
-//						.padding()
+                        .frame(width: 140)
+                        
+                        Spacer(minLength: 20)
                         
                         // Legend List
                         VStack(alignment: .leading, spacing: 10) {
-                            ForEach(riskSegments) { segment in
+                            ForEach(data.riskDistribution) { segment in
                                 HStack(spacing: 8) {
                                     Circle()
                                         .fill(segment.color)
@@ -161,21 +100,25 @@ struct PortfolioHealthReportView: View {
                                         Text(segment.type)
                                             .font(.caption)
                                             .fontWeight(.medium)
-                                        Text("\(segment.count) Loans • \(String(format: "%.1f%%", (segment.amount / totalOutstanding) * 100))")
+                                        
+                                        let ratioText = data.totalOutstanding > 0 
+                                            ? String(format: "%.1f%%", (segment.amount / data.totalOutstanding) * 100)
+                                            : "0.0%"
+                                        
+                                        Text("\(segment.count) Loans • \(ratioText)")
                                             .font(.system(size: 10))
                                             .foregroundStyle(.secondary)
                                     }
                                 }
                             }
                         }
-//						.padding()
                     }
                 }
-				.padding()
+                .padding()
                 .background(Color(uiColor: .systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
-			}
-			.frame(width: .infinity, height: 520)
+            }
+            .frame(height: 520)
             
             // Risk Migration Table (Compactly formatted)
             VStack(alignment: .leading, spacing: 12) {
@@ -200,7 +143,7 @@ struct PortfolioHealthReportView: View {
                     
                     Divider()
                     
-                    ForEach(migrations) { row in
+                    ForEach(data.migrations) { row in
                         HStack {
                             Text("Grade \(row.grade)")
                                 .font(.system(size: 12, weight: .medium))
@@ -227,7 +170,7 @@ struct PortfolioHealthReportView: View {
                         }
                         .padding(.vertical, 10)
                         
-                        if row.grade != "D" {
+                        if row.grade != data.migrations.last?.grade {
                             Divider()
                         }
                     }
@@ -258,8 +201,31 @@ struct PortfolioHealthReportView: View {
 
 #Preview {
     ScrollView {
-        PortfolioHealthReportView(viewModel: ManagerViewModel.preview())
-            .padding()
-            .background(Color(uiColor: .secondarySystemBackground))
+        PortfolioHealthReportView(data: PortfolioHealthData(
+            activeLoansCount: 142,
+            totalOutstanding: 48200000,
+            npaRate: 2.4,
+            loansAtRisk: 5,
+            delinquencyAging: [
+                DelinquencyAgingBucket(bucket: "Current", count: 132, amount: 43200000),
+                DelinquencyAgingBucket(bucket: "1-30 Days", count: 6, amount: 2400000),
+                DelinquencyAgingBucket(bucket: "31-60 Days", count: 2, amount: 1500000),
+                DelinquencyAgingBucket(bucket: "61-90 Days", count: 1, amount: 700000),
+                DelinquencyAgingBucket(bucket: "90+ Days", count: 1, amount: 400000)
+            ],
+            riskDistribution: [
+                RiskDistributionSegment(type: "Low Risk", count: 98, amount: 32000000),
+                RiskDistributionSegment(type: "Medium Risk", count: 34, amount: 12200000),
+                RiskDistributionSegment(type: "High Risk", count: 10, amount: 4000000)
+            ],
+            migrations: [
+                RiskMigrationRow(grade: "A", lastMonth: 34000000, thisMonth: 32000000, change: -2000000),
+                RiskMigrationRow(grade: "B", lastMonth: 10000000, thisMonth: 12200000, change: 2200000),
+                RiskMigrationRow(grade: "C", lastMonth: 3000000, thisMonth: 3200000, change: 200000),
+                RiskMigrationRow(grade: "D", lastMonth: 1200000, thisMonth: 800000, change: -400000)
+            ]
+        ))
+        .padding()
+        .background(Color(uiColor: .secondarySystemBackground))
     }
 }

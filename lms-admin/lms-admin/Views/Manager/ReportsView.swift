@@ -21,6 +21,9 @@ struct ReportsView: View {
     
     @Environment(\.dismiss) private var dismiss
     
+    // API View Model
+    @State private var apiViewModel = ManagerApplicationAPIViewModel()
+    
     // Segmented tab state
     @State private var activeReport = 0 // 0 = Portfolio Health, 1 = Officer Performance, 2 = Disbursement & Revenue
     
@@ -46,9 +49,6 @@ struct ReportsView: View {
     
     // Computes whether current filter results in empty state
     var isFilterEmpty: Bool {
-        if datePeriod == "Last Quarter" {
-            return true
-        }
         if datePeriod == "Custom" && startDate > endDate {
             return true
         }
@@ -56,44 +56,44 @@ struct ReportsView: View {
     }
     
     private var exportCSVText: String {
+        guard let reportsData = apiViewModel.reportsData else {
+            return "No reports data loaded."
+        }
+        
         switch activeReport {
         case 0:
-            return """
-            Risk Grade,Last Month (%),This Month (%),Change (%)
-            Grade A,45.0,42.5,-2.5
-            Grade B,30.0,32.0,+2.0
-            Grade C,15.0,16.5,+1.5
-            Grade D,10.0,9.0,-1.0
-            """
+            var csv = "Risk Grade,Last Month (INR),This Month (INR),Change (INR)\n"
+            for row in reportsData.portfolioHealth.migrations {
+                csv += "Grade \(row.grade),\(row.lastMonth),\(row.thisMonth),\(row.change)\n"
+            }
+            return csv
         case 1:
-            var csv = "Officer Name,Handled Applications,Approval Rate (%),Total Disbursement (INR),Total Collection (INR),Status\n"
-            for officer in viewModel.officersUnderManager {
-                csv += "\"\(officer.fullName)\",\(officer.handledApplications),\(officer.approvalRate),\(officer.totalDisbursement),\(officer.totalCollection),\"\(officer.status.rawValue)\"\n"
+            var csv = "Officer Name,Handled Applications,Closed,Avg TAT (days),Approval Rate (%),Send Back Rate (%)\n"
+            for row in reportsData.officerPerformance.leaderboard {
+                csv += "\"\(row.name)\",\(row.assigned),\(row.closed),\(row.avgTAT),\(row.approvalRate),\(row.sendBackRate)\n"
             }
             return csv
         default:
-            return """
-            Month,Disbursement Amount (INR),Expected Interest Yield (INR)
-            Dec 2025,12000000,1020000
-            Jan 2026,14500000,1232500
-            Feb 2026,18000000,1530000
-            Mar 2026,22000000,1870000
-            Apr 2026,28000000,2380000
-            May 2026,34000000,2890000
-            """
+            var csv = "Month,Disbursement Amount (INR),Expected Interest Yield (INR),Processing Fees (INR)\n"
+            for row in reportsData.disbursementRevenue.monthlyTrends {
+                csv += "\"\(row.month)\",\(row.amount),\(row.interest),\(row.fees)\n"
+            }
+            return csv
         }
     }
     
     @MainActor
     private func generatePDFSnapshot() -> URL? {
+        guard let reportsData = apiViewModel.reportsData else { return nil }
+        
         let reportView = Group {
             switch activeReport {
             case 0:
-                PortfolioHealthReportView(viewModel: viewModel)
+                PortfolioHealthReportView(data: reportsData.portfolioHealth)
             case 1:
-                OfficerPerformanceReportView(viewModel: viewModel)
+                OfficerPerformanceReportView(data: reportsData.officerPerformance)
             default:
-                DisbursementRevenueReportView(viewModel: viewModel)
+                DisbursementRevenueReportView(data: reportsData.disbursementRevenue)
             }
         }
         .frame(width: 375)
@@ -171,6 +171,17 @@ struct ReportsView: View {
                     isExporting = false
                 }
             }
+        }
+    }
+    
+    private func triggerLoad() {
+        Task {
+            await apiViewModel.loadReportsData(
+                datePeriod: datePeriod,
+                officerFilter: selectedOfficerFilter,
+                startDate: startDate,
+                endDate: endDate
+            )
         }
     }
     
@@ -314,8 +325,41 @@ struct ReportsView: View {
                 
                 ScrollView {
                     VStack(spacing: 20) {
-                        // Main Reports Content
-                        if isFilterEmpty {
+                        if apiViewModel.isReportsLoading && apiViewModel.reportsData == nil {
+                            // Centered loading state
+                            VStack(spacing: 16) {
+                                ProgressView()
+                                    .scaleEffect(1.2)
+                                    .tint(AppTheme.Colors.primary)
+                                Text("Loading Reports...")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 350)
+                        } else if let error = apiViewModel.reportsErrorMessage {
+                            // Centered error state
+                            VStack(spacing: 16) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 48))
+                                    .foregroundStyle(.red)
+                                Text("Failed to Load Reports")
+                                    .font(.headline)
+                                Text(error)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .padding(.horizontal, 32)
+                                
+                                Button("Retry") {
+                                    triggerLoad()
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(AppTheme.Colors.primary)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 350)
+                        } else if isFilterEmpty {
                             // Centered empty state message (no broken charts)
                             VStack(spacing: 16) {
                                 Image(systemName: "doc.text.magnifyingglass")
@@ -334,17 +378,27 @@ struct ReportsView: View {
                             .background(Color(uiColor: .systemBackground))
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .padding(.horizontal, 2)
-                        } else {
+                        } else if let reportsData = apiViewModel.reportsData {
                             Group {
                                 switch activeReport {
                                 case 0:
-                                    PortfolioHealthReportView(viewModel: viewModel)
+                                    PortfolioHealthReportView(data: reportsData.portfolioHealth)
                                 case 1:
-                                    OfficerPerformanceReportView(viewModel: viewModel)
+                                    OfficerPerformanceReportView(data: reportsData.officerPerformance)
                                 default:
-                                    DisbursementRevenueReportView(viewModel: viewModel)
+                                    DisbursementRevenueReportView(data: reportsData.disbursementRevenue)
                                 }
                             }
+                        } else {
+                            VStack(spacing: 16) {
+                                Image(systemName: "doc.text.magnifyingglass")
+                                    .font(.system(size: 48))
+                                    .foregroundStyle(.secondary)
+                                Text("No Data Available")
+                                    .font(.headline)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 350)
                         }
                     }
                     .padding(.horizontal)
@@ -415,8 +469,29 @@ struct ReportsView: View {
                     Image(systemName: "square.and.arrow.up")
                         .font(.body)
                 }
-                .disabled(isExporting)
+                .disabled(isExporting || apiViewModel.reportsData == nil)
             }
+        }
+        .task {
+            await viewModel.fetchOfficersFromAPI()
+            await apiViewModel.loadReportsData(
+                datePeriod: datePeriod,
+                officerFilter: selectedOfficerFilter,
+                startDate: startDate,
+                endDate: endDate
+            )
+        }
+        .onChange(of: datePeriod) { newValue in
+            triggerLoad()
+        }
+        .onChange(of: selectedOfficerFilter) { newValue in
+            triggerLoad()
+        }
+        .onChange(of: startDate) { newValue in
+            triggerLoad()
+        }
+        .onChange(of: endDate) { newValue in
+            triggerLoad()
         }
         #if os(iOS)
         .sheet(isPresented: $showingShareSheet) {

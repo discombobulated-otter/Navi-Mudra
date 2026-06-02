@@ -9,6 +9,11 @@ class ManagerApplicationAPIViewModel {
     var allApplications: [LOServerApplication] = []
     var isLoading = false
     var errorMessage: String? = nil
+    
+    // Reports API state
+    var reportsData: ReportsResponseData? = nil
+    var isReportsLoading = false
+    var reportsErrorMessage: String? = nil
 
     // MARK: - Computed Portfolio Metrics (from live data)
 
@@ -29,6 +34,57 @@ class ManagerApplicationAPIViewModel {
 
     var pendingEscalatedCount: Int {
         allApplications.filter { $0.status == "escalated" }.count
+    }
+
+    // MARK: - Fetch Reports Data from API
+
+    func loadReportsData(
+        datePeriod: String,
+        officerFilter: String,
+        startDate: Date,
+        endDate: Date
+    ) async {
+        await MainActor.run {
+            self.isReportsLoading = true
+            self.reportsErrorMessage = nil
+        }
+        
+        do {
+            var path = "manager/applications/reports"
+            var queryItems: [URLQueryItem] = []
+            
+            queryItems.append(URLQueryItem(name: "datePeriod", value: datePeriod))
+            queryItems.append(URLQueryItem(name: "officerFilter", value: officerFilter))
+            
+            if datePeriod == "Custom" {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd"
+                queryItems.append(URLQueryItem(name: "startDate", value: formatter.string(from: startDate)))
+                queryItems.append(URLQueryItem(name: "endDate", value: formatter.string(from: endDate)))
+            }
+            
+            if !queryItems.isEmpty {
+                var components = URLComponents()
+                components.queryItems = queryItems
+                if let queryString = components.percentEncodedQuery {
+                    path += "?" + queryString
+                }
+            }
+            
+            let response: ReportsResponseData = try await NetworkService.shared.request(
+                path: path
+            )
+            
+            await MainActor.run {
+                self.reportsData = response
+                self.isReportsLoading = false
+            }
+        } catch {
+            await MainActor.run {
+                self.reportsErrorMessage = "Failed to load reports: \(error.localizedDescription)"
+                self.isReportsLoading = false
+            }
+        }
     }
 
     // MARK: - Fetch Escalated Applications (for PendingApprovalsView)
