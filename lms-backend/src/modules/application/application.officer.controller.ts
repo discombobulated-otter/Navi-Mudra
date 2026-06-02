@@ -353,7 +353,7 @@ export class ApplicationOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
-    const document = await prisma.applicationDocument.findUnique({
+    const document = await prisma.loanDocument.findUnique({
       where: { id },
       include: { application: true },
     });
@@ -366,7 +366,7 @@ export class ApplicationOfficerController {
       throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
     }
 
-    const updatedDocument = await prisma.applicationDocument.update({
+    const updatedDocument = await prisma.loanDocument.update({
       where: { id },
       data: {
         verified: verified === true,
