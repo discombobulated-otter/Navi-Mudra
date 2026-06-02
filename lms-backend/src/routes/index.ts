@@ -125,6 +125,7 @@ import loanRouter from '../modules/loan/loan.routes';
 import productRouter from '../modules/product/product.routes';
 import officerApplicationRouter from '../modules/application/application.officer.routes';
 import managerApplicationRouter from '../modules/application/application.manager.routes';
+import notificationRouter from '../modules/notification/notification.routes';
 import auditRouter from '../modules/audit/audit.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
@@ -145,6 +146,7 @@ router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
 router.use('/products', productRouter);
+router.use('/notifications', notificationRouter);
 
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);

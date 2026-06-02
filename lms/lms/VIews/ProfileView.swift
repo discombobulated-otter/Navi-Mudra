@@ -21,6 +21,10 @@ struct ProfileView: View {
     @State private var showCorrectApplicationApp: LoanApplication?
     @State private var showCorrectApplicationProduct: LoanProduct?
 
+    @AppStorage("isBiometricEnabled") private var isBiometricEnabled = false
+    @State private var showBiometricSettingsAlert = false
+    @State private var biometricToggleAction: Bool = false
+
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
     private var kycProfile: KYCProfile?     { session.kycProfile }
@@ -105,6 +109,20 @@ struct ProfileView: View {
                         ])
                     }
 
+                    // ── Selected bank branch
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionLabel(text: "Bank Branch")
+                        ProfileSection(rows: [
+                            ProfileDetailRow(
+                                icon: "building.columns.fill",
+                                tint: "7E58F4",
+                                title: "Selected Branch",
+                                value: selectedBranchDescription,
+                                action: { showKYCForm = true }
+                            )
+                        ])
+                    }
+
                     // ── Current Address section
                     if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
                         VStack(alignment: .leading, spacing: 6) {
@@ -160,6 +178,16 @@ struct ProfileView: View {
                                 title: "Help & Support",
                                 value: "FAQs and contact us",
                                 action: { activeSheet = .support }
+                            ),
+                            ProfileDetailRow(
+                                icon: "faceid",
+                                tint: "7E58F4",
+                                title: "Biometric Login",
+                                value: isBiometricEnabled ? "Enabled" : "Disabled",
+                                action: {
+                                    biometricToggleAction = !isBiometricEnabled
+                                    showBiometricSettingsAlert = true
+                                }
                             )
                         ])
                     }
@@ -220,6 +248,20 @@ struct ProfileView: View {
         } message: {
             Text("You can sign back in with your registered mobile number.")
         }
+        .alert(biometricToggleAction ? "Enable Biometric Login?" : "Disable Biometric Login?", isPresented: $showBiometricSettingsAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Confirm") {
+                if biometricToggleAction {
+                    // Turn on
+                    isBiometricEnabled = true
+                } else {
+                    // Turn off
+                    AuthViewModel().removeBiometricCredentials()
+                }
+            }
+        } message: {
+            Text(biometricToggleAction ? "You will be prompted to authenticate when logging in next time to secure your credentials." : "This will remove your saved biometric credentials.")
+        }
         .onAppear {
             if let profile = profile {
                 email = profile.email ?? ""
@@ -227,6 +269,7 @@ struct ProfileView: View {
             }
             Task {
                 await viewModel.refreshProfile()
+                await viewModel.fetchBranches()
             }
         }
         .onChange(of: profile?.id) { _, _ in
@@ -293,6 +336,24 @@ struct ProfileView: View {
     private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter(); f.dateStyle = .medium
         return f.string(from: date)
+    }
+
+    private var selectedBranchDescription: String {
+        guard let ifscCode = profile?.ifscCode, !ifscCode.isEmpty else {
+            return "Not selected"
+        }
+
+        guard let branch = viewModel.availableBranches.first(where: { $0.ifscCode == ifscCode }) else {
+            return ifscCode
+        }
+
+        let location = [branch.city, branch.state]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return location.isEmpty
+            ? "\(branch.name) · \(ifscCode)"
+            : "\(branch.name), \(location) · \(ifscCode)"
     }
 
     private func maskedPAN(_ pan: String?) -> String? {

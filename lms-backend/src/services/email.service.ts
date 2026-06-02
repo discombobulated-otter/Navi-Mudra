@@ -129,3 +129,72 @@ body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;paddin
   };
   await transporter.sendMail(mailOptions);
 };
+
+export const sendEmiReminder = async (to: string, name: string, amount: number, dueDate: string, maskedLoanId: string) => {
+  const subject = `Upcoming EMI Reminder - Loan ${maskedLoanId}`;
+  const text = `Hello ${name},\n\nThis is a reminder that your EMI of ₹${amount} for loan account ${maskedLoanId} is due on ${dueDate}.\n\nPlease ensure sufficient funds are available to avoid late fees.`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#3b82f6;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.amount {font-size:28px;font-weight:bold;color:#1e40af;text-align:center;margin:20px 0;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>Upcoming EMI Reminder</h2></div>
+<p>Hello ${name},</p>
+<p>This is a friendly reminder for your upcoming EMI payment for loan account <strong>${maskedLoanId}</strong>.</p>
+<div class="amount">₹${amount.toFixed(2)}</div>
+<p>Due Date: <strong>${dueDate}</strong></p>
+<p>Please ensure you have sufficient balance in your linked bank account to avoid any late payment penalties.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};
+
+export const sendEmiOverdueEscalation = async (to: string, name: string, amount: number, dueDate: string, lateFee: number, maskedLoanId: string) => {
+  const totalAmount = amount + lateFee;
+  const subject = `URGENT: EMI Overdue - Loan ${maskedLoanId}`;
+  const text = `Hello ${name},\n\nYour EMI of ₹${amount} for loan account ${maskedLoanId} was due on ${dueDate} and is now OVERDUE.\n\nA late fee of ₹${lateFee} has been applied. Total payable: ₹${totalAmount}.\n\nPlease pay immediately to avoid further penalties.`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1;border-top: 4px solid #ef4444;}
+.header {background:#ef4444;color:#fff;padding:20px;text-align:center;border-radius:4px 4px 0 0;}
+.details {background:#fee2e2;padding:15px;margin:20px 0;border-radius:6px;color:#991b1b;}
+.amount {font-size:24px;font-weight:bold;margin-top:10px;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>ACTION REQUIRED: EMI Overdue</h2></div>
+<p>Hello ${name},</p>
+<p>We noticed that we haven't received your EMI payment for loan account <strong>${maskedLoanId}</strong> which was due on <strong>${dueDate}</strong>.</p>
+<div class="details">
+  <div>Original EMI Amount: ₹${amount.toFixed(2)}</div>
+  <div>Applied Late Fee: ₹${lateFee.toFixed(2)}</div>
+  <div class="amount">Total Payable: ₹${totalAmount.toFixed(2)}</div>
+</div>
+<p>Please make the payment immediately to avoid further late payment charges and negative impacts on your credit score.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};

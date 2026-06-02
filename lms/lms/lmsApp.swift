@@ -74,6 +74,15 @@ struct lmsApp: App {
     private func restoreSession() async {
         guard TokenManager.shared.hasTokens else { return }
         
+        if UserDefaults.standard.bool(forKey: "isBiometricEnabled") {
+            let success = await BiometricAuthManager.shared.authenticateUser(reason: "Unlock Navi Mudra")
+            if !success {
+                // If biometric fails, clear tokens so they have to manually log in
+                TokenManager.shared.clearTokens()
+                return
+            }
+        }
+        
         // Mock Session Interceptor
         if TokenManager.shared.accessToken == "demo_access_token" {
             let userUUID = UUID()
@@ -159,6 +168,7 @@ struct lmsApp: App {
                 await vm.fetchProducts()
                 await vm.fetchApplications()
                 await vm.fetchActiveLoans()
+                await vm.fetchNotifications()
                 withAnimation(.easeInOut(duration: 0.4)) {
                     vm.session.isLoggedIn = true
                     viewModel = vm
