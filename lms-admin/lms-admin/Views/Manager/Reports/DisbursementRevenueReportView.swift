@@ -2,21 +2,7 @@ import SwiftUI
 import Charts
 
 struct DisbursementRevenueReportView: View {
-    var viewModel: ManagerViewModel
-    
-    // Trend Data Model
-    struct MonthlyTrend: Identifiable {
-        let id = UUID()
-        let month: String
-        let amount: Double
-    }
-    
-    // Loan Type Data Model
-    struct ProductDisbursement: Identifiable {
-        let id = UUID()
-        let type: String
-        let amount: Double
-    }
+    let data: DisbursementRevenueData
     
     // Revenue Data Model
     struct RevenuePoint: Identifiable {
@@ -26,44 +12,15 @@ struct DisbursementRevenueReportView: View {
         let amount: Double
     }
     
-    // MTD metrics matching viewModel
-    var totalDisbursedMTD: Double {
-        viewModel.totalDisbursedAmount > 0 ? viewModel.totalDisbursedAmount : 4820000
+    // Flattened revenue data points computed dynamically from trends
+    var revenuePoints: [RevenuePoint] {
+        var points: [RevenuePoint] = []
+        for trend in data.monthlyTrends {
+            points.append(RevenuePoint(month: trend.month, type: "Interest", amount: trend.interest))
+            points.append(RevenuePoint(month: trend.month, type: "Proc Fee", amount: trend.fees))
+        }
+        return points
     }
-    
-    // Realistic monthly trends (last 6 months)
-    let monthlyTrends = [
-        MonthlyTrend(month: "Dec", amount: 3200000),
-        MonthlyTrend(month: "Jan", amount: 3800000),
-        MonthlyTrend(month: "Feb", amount: 3500000),
-        MonthlyTrend(month: "Mar", amount: 4200000),
-        MonthlyTrend(month: "Apr", amount: 4500000),
-        MonthlyTrend(month: "May", amount: 4820000)
-    ]
-    
-    // Disbursement by product
-    let productDisbursements = [
-        ProductDisbursement(type: "Home", amount: 2800000),
-        ProductDisbursement(type: "Business", amount: 1200000),
-        ProductDisbursement(type: "Vehicle", amount: 500000),
-        ProductDisbursement(type: "Personal", amount: 320000)
-    ]
-    
-    // Revenue points (last 6 months, interest vs processing fees)
-    let revenueData = [
-        RevenuePoint(month: "Dec", type: "Interest", amount: 240000),
-        RevenuePoint(month: "Dec", type: "Proc Fee", amount: 32000),
-        RevenuePoint(month: "Jan", type: "Interest", amount: 285000),
-        RevenuePoint(month: "Jan", type: "Proc Fee", amount: 38000),
-        RevenuePoint(month: "Feb", type: "Interest", amount: 260000),
-        RevenuePoint(month: "Feb", type: "Proc Fee", amount: 35000),
-        RevenuePoint(month: "Mar", type: "Interest", amount: 315000),
-        RevenuePoint(month: "Mar", type: "Proc Fee", amount: 42000),
-        RevenuePoint(month: "Apr", type: "Interest", amount: 338000),
-        RevenuePoint(month: "Apr", type: "Proc Fee", amount: 45000),
-        RevenuePoint(month: "May", type: "Interest", amount: 362000),
-        RevenuePoint(month: "May", type: "Proc Fee", amount: 48200)
-    ]
     
     // Formatting helper
     private func formatCompactAmount(_ amount: Double) -> String {
@@ -82,10 +39,10 @@ struct DisbursementRevenueReportView: View {
         VStack(spacing: 20) {
             // 2x2 Grid of Stat Cards
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                statCard(title: "Total Disbursed", value: formatCompactAmount(totalDisbursedMTD), color: .primary)
-                statCard(title: "Pending", value: "3 • ₹12.5L", color: .orange)
-                statCard(title: "Interest Rev", value: formatCompactAmount(362000), color: .primary)
-                statCard(title: "MoM Growth", value: "+14.2%", color: .green)
+                statCard(title: "Total Disbursed", value: formatCompactAmount(data.disbursedThisMonth), color: .primary)
+                statCard(title: "MTD Target Achieved", value: String(format: "%.0f%%", data.targetAchievementMTD), color: data.targetAchievementMTD >= 80 ? .green : .orange)
+                statCard(title: "Interest Yield MTD", value: formatCompactAmount(data.expectedInterestRevenue), color: .primary)
+                statCard(title: "MoM Growth", value: String(format: "%@%.1f%%", data.momGrowth >= 0 ? "+" : "", data.momGrowth), color: data.momGrowth >= 0 ? .green : .red)
             }
             
             // Vertical stack of full width charts
@@ -95,23 +52,31 @@ struct DisbursementRevenueReportView: View {
                     Text("Monthly Disbursement Trend")
                         .font(.headline)
                     
-                    Chart {
-                        ForEach(monthlyTrends) { item in
-                            AreaMark(
-                                x: .value("Month", item.month),
-                                y: .value("Amount", item.amount)
-                            )
-                            .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35).opacity(0.15))
-                            
-                            LineMark(
-                                x: .value("Month", item.month),
-                                y: .value("Amount", item.amount)
-                            )
-                            .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35))
+                    if data.monthlyTrends.isEmpty {
+                        Text("No trends available.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 30)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        Chart {
+                            ForEach(data.monthlyTrends) { item in
+                                AreaMark(
+                                    x: .value("Month", item.month),
+                                    y: .value("Amount", item.amount)
+                                )
+                                .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35).opacity(0.15))
+                                
+                                LineMark(
+                                    x: .value("Month", item.month),
+                                    y: .value("Amount", item.amount)
+                                )
+                                .foregroundStyle(Color(red: 0.18, green: 0.75, blue: 0.35))
+                            }
                         }
+                        .chartLegend(.hidden)
+                        .frame(height: 160)
                     }
-                    .chartLegend(.hidden)
-                    .frame(height: 160)
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
@@ -122,14 +87,22 @@ struct DisbursementRevenueReportView: View {
                     Text("Disbursement by Loan Type")
                         .font(.headline)
                     
-                    Chart(productDisbursements) { item in
-                        BarMark(
-                            x: .value("Type", item.type),
-                            y: .value("Amount", item.amount)
-                        )
-                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    if data.typeBreakdown.isEmpty {
+                        Text("No product breakdowns available.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 30)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        Chart(data.typeBreakdown) { item in
+                            BarMark(
+                                x: .value("Type", item.type),
+                                y: .value("Amount", item.amount)
+                            )
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                        }
+                        .frame(height: 160)
                     }
-                    .frame(height: 160)
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
@@ -140,18 +113,26 @@ struct DisbursementRevenueReportView: View {
                     Text("Monthly Revenue Breakdown")
                         .font(.headline)
                     
-                    Chart(revenueData) { item in
-                        BarMark(
-                            x: .value("Month", item.month),
-                            y: .value("Revenue", item.amount)
-                        )
-                        .foregroundStyle(by: .value("Type", item.type))
+                    if revenuePoints.isEmpty {
+                        Text("No monthly revenue available.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 30)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        Chart(revenuePoints) { item in
+                            BarMark(
+                                x: .value("Month", item.month),
+                                y: .value("Revenue", item.amount)
+                            )
+                            .foregroundStyle(by: .value("Type", item.type))
+                        }
+                        .frame(height: 180)
+                        .chartForegroundStyleScale([
+                            "Interest": Color(red: 0.48, green: 0.18, blue: 0.95),
+                            "Proc Fee": Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.4)
+                        ])
                     }
-                    .frame(height: 180)
-                    .chartForegroundStyleScale([
-                        "Interest": Color(red: 0.48, green: 0.18, blue: 0.95),
-                        "Proc Fee": Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.4)
-                    ])
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
@@ -179,8 +160,27 @@ struct DisbursementRevenueReportView: View {
 
 #Preview {
     ScrollView {
-        DisbursementRevenueReportView(viewModel: ManagerViewModel.preview())
-            .padding()
-            .background(Color(uiColor: .secondarySystemBackground))
+        DisbursementRevenueReportView(data: DisbursementRevenueData(
+            disbursedThisMonth: 4820000,
+            targetAchievementMTD: 76.0,
+            expectedInterestRevenue: 362000,
+            momGrowth: 14.2,
+            monthlyTrends: [
+                MonthlyTrendRow(month: "Dec", amount: 3200000, interest: 240000, fees: 32000),
+                MonthlyTrendRow(month: "Jan", amount: 3800000, interest: 285000, fees: 38000),
+                MonthlyTrendRow(month: "Feb", amount: 3500000, interest: 260000, fees: 35000),
+                MonthlyTrendRow(month: "Mar", amount: 4200000, interest: 315000, fees: 42000),
+                MonthlyTrendRow(month: "Apr", amount: 4500000, interest: 338000, fees: 45000),
+                MonthlyTrendRow(month: "May", amount: 4820000, interest: 362000, fees: 48200)
+            ],
+            typeBreakdown: [
+                TypeBreakdownRow(type: "HOME LOAN", amount: 2800000),
+                TypeBreakdownRow(type: "BUSINESS LOAN", amount: 1200000),
+                TypeBreakdownRow(type: "VEHICLE LOAN", amount: 500000),
+                TypeBreakdownRow(type: "PERSONAL LOAN", amount: 320000)
+            ]
+        ))
+        .padding()
+        .background(Color(uiColor: .secondarySystemBackground))
     }
 }

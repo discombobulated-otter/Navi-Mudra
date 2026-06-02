@@ -21,6 +21,11 @@ struct AdminAuditLogView: View {
     // Debounce search so we don't fire on every keystroke
     @State private var searchTask: Task<Void, Never>?
 
+    // Export state
+    @State private var showExportOptions = false
+    @State private var isExporting = false
+    @State private var exportedFileURL: URL? = nil
+
     var activeFilterCount: Int {
         (filters.entityType != nil ? 1 : 0) +
         (filters.actorRole  != nil ? 1 : 0) +
@@ -59,28 +64,31 @@ struct AdminAuditLogView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .shadow(color: .black.opacity(0.04), radius: 6)
 
-                    Button(action: { showFilterSheet = true }) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(
-                                    activeFilterCount > 0
-                                        ? AppTheme.Colors.primary
-                                        : AppTheme.Colors.textSecondary
-                                )
-                            if activeFilterCount > 0 {
-                                ZStack {
-                                    Circle()
-                                        .fill(AppTheme.Colors.danger)
-                                        .frame(width: 16, height: 16)
-                                    Text("\(activeFilterCount)")
-                                        .font(.system(size: 9, weight: .black))
-                                        .foregroundStyle(.white)
+                    HStack(spacing: 12) {
+                        Button(action: { showFilterSheet = true }) {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(
+                                        activeFilterCount > 0
+                                            ? AppTheme.Colors.primary
+                                            : AppTheme.Colors.textSecondary
+                                    )
+                                if activeFilterCount > 0 {
+                                    ZStack {
+                                        Circle()
+                                            .fill(AppTheme.Colors.danger)
+                                            .frame(width: 12, height: 12)
+                                        Text("\(activeFilterCount)")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(.white)
+                                    }
+                                    .offset(x: 4, y: -4)
                                 }
-                                .offset(x: 6, y: -6)
                             }
                         }
                     }
+
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
@@ -190,14 +198,69 @@ struct AdminAuditLogView: View {
         }
         .navigationTitle("Audit Logs")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: { showExportOptions = true }) {
+                    if isExporting {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(AppTheme.Colors.primary)
+                    }
+                }
+                .disabled(isExporting)
+            }
+        }
         .task {
             await viewModel.loadAuditLogs(filters: filters)
         }
         .sheet(isPresented: $showFilterSheet) {
-            AuditFilterSheet(
-                filters: $filters,
-                onApply: { reload() }
-            )
+            AuditFilterSheet(filters: $filters) {
+                reload()
+            }
+        }
+        .confirmationDialog(
+            "Export Audit Logs",
+            isPresented: $showExportOptions,
+            titleVisibility: .visible
+        ) {
+            Button("First 50") { exportLogs(limit: 50) }
+            Button("First 100") { exportLogs(limit: 100) }
+            Button("First 500") { exportLogs(limit: 500) }
+            Button("Max (5,000)") { exportLogs(limit: 5000) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Select how many records to export. Current filters will be applied.")
+        }
+        .sheet(item: Binding<URLWrapper?>(
+            get: { exportedFileURL.map { URLWrapper(url: $0) } },
+            set: { if $0 == nil { exportedFileURL = nil } }
+        )) { wrapper in
+            ShareSheet(activityItems: [wrapper.url])
+                .presentationDetents([.medium, .large])
+        }
+    }
+    
+    // MARK: - Actions
+    
+    private func exportLogs(limit: Int) {
+        guard !isExporting else { return }
+        isExporting = true
+        
+        Task {
+            do {
+                let fileURL = try await viewModel.exportAuditLogsCSV(filters: filters, limit: limit)
+                DispatchQueue.main.async {
+                    self.exportedFileURL = fileURL
+                    self.isExporting = false
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.isExporting = false
+                    print("Failed to export logs: \(error)")
+                }
+            }
         }
     }
 
@@ -507,6 +570,28 @@ struct AuditFilterSheet: View {
             }
         }
     }
+}
+
+// MARK: - Helpers for Export
+
+struct URLWrapper: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let activityItems: [Any]
+    let applicationActivities: [UIActivity]? = nil
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(
+            activityItems: activityItems,
+            applicationActivities: applicationActivities
+        )
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 // MARK: - Preview

@@ -863,6 +863,37 @@ public final class AdminViewModel {
         }
     }
 
+    /// Fetches CSV data from the export endpoint using current filters and a specific limit.
+    /// Returns the local URL where the CSV is temporarily saved.
+    public func exportAuditLogsCSV(filters: AuditFilters, limit: Int) async throws -> URL {
+        let path = "admin/audit-logs/export?\(filters.queryString(limit: limit, offset: 0))"
+        let urlString = NetworkService.shared.baseURL.absoluteString.hasSuffix("/") ? 
+            NetworkService.shared.baseURL.absoluteString + path : 
+            NetworkService.shared.baseURL.absoluteString + "/" + path
+            
+        guard let url = URL(string: urlString) else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "GET"
+        if let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileURL = tempDir.appendingPathComponent("audit_logs_export_\(Date().timeIntervalSince1970).csv")
+        try data.write(to: fileURL)
+        
+        return fileURL
+    }
+
     private func showToastMessage(_ message: String) {
         toastMessage = message
         withAnimation(.spring(duration: 0.3)) { showToast = true }

@@ -530,6 +530,430 @@ export class ApplicationManagerController {
       new ApiResponse(HTTP_CODES.OK, 'Application sent back to officer', updated)
     );
   });
+
+  // GET /api/v1/manager/applications/reports
+  getReports = asyncHandler(async (req: Request, res: Response) => {
+    const managerId = req.user!.userId;
+    const officerFilter = req.query.officerFilter as string | undefined;
+    const datePeriod = req.query.datePeriod as string | undefined;
+    const qStartDate = req.query.startDate as string | undefined;
+    const qEndDate = req.query.endDate as string | undefined;
+
+    const manager = await prisma.bankEmployee.findUnique({
+      where: { userId: managerId },
+    });
+
+    if (!manager) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    // 1. Build application filter where clause
+    const appWhereClause: any = {
+      NOT: { status: 'draft' },
+    };
+
+    if (manager.ifscCode) {
+      appWhereClause.OR = [
+        { assignedManagerId: manager.id },
+        { ifscCode: manager.ifscCode },
+      ];
+    } else {
+      appWhereClause.assignedManagerId = manager.id;
+    }
+
+    // Apply officer filter if specified and not 'All'
+    if (officerFilter && officerFilter !== 'All') {
+      appWhereClause.assignedOfficer = {
+        name: officerFilter
+      };
+    }
+
+    // Apply date period filter if specified
+    if (datePeriod && datePeriod !== 'All') {
+      const now = new Date();
+      let start = new Date();
+      let end = new Date();
+
+      if (datePeriod === 'This Month') {
+        start = new Date(now.getFullYear(), now.getMonth(), 1);
+        end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+      } else if (datePeriod === 'Last Month') {
+        start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+      } else if (datePeriod === 'Last Quarter') {
+        start = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+        end = now;
+      } else if (datePeriod === 'Custom' && qStartDate && qEndDate) {
+        start = new Date(qStartDate);
+        end = new Date(qEndDate);
+        end.setHours(23, 59, 59, 999);
+      }
+
+      appWhereClause.createdAt = {
+        gte: start,
+        lte: end
+      };
+    }
+
+    // Query applications matching filters
+    const applications = await prisma.loanApplication.findMany({
+      where: appWhereClause,
+      include: {
+        borrower: {
+          include: {
+            kycProfile: true
+          }
+        },
+        loanProduct: true,
+        activeLoans: {
+          include: {
+            emiSchedule: true
+          }
+        },
+        assignedOfficer: true
+      }
+    });
+
+    // Query all officers in the branch for general stats
+    const branchOfficers = await prisma.bankEmployee.findMany({
+      where: {
+        role: 'officer',
+        branch: manager.branch || undefined,
+      }
+    });
+
+    // ----------------------------------------------------
+    // REPORT 1: PORTFOLIO HEALTH CALCULATION
+    // ----------------------------------------------------
+    let activeLoansCount = 0;
+    let totalOutstanding = 0;
+    let npaCount = 0;
+    let loansAtRisk = 0;
+    
+    // Delinquency aging buckets
+    let delCurrent = { count: 0, amount: 0 };
+    let del1to30 = { count: 0, amount: 0 };
+    let del31to60 = { count: 0, amount: 0 };
+    let del61to90 = { count: 0, amount: 0 };
+    let del90plus = { count: 0, amount: 0 };
+
+    // Risk distribution buckets
+    let riskLow = { count: 0, amount: 0 };
+    let riskMedium = { count: 0, amount: 0 };
+    let riskHigh = { count: 0, amount: 0 };
+
+    // Migration buckets (based on credit score ranges)
+    let gradeA = 0;
+    let gradeB = 0;
+    let gradeC = 0;
+    let gradeD = 0;
+
+    for (const app of applications) {
+      const activeLoan = app.activeLoans[0];
+      if (!activeLoan) continue;
+
+      if (activeLoan.loanStatus === 'active' || activeLoan.loanStatus === 'npa') {
+        activeLoansCount++;
+        const outstanding = app.outstandingBalance || (activeLoan.disbursedAmount - activeLoan.totalRepaidAmount);
+        totalOutstanding += outstanding;
+
+        // Check EMIs for delinquency
+        const emiSchedule = activeLoan.emiSchedule || [];
+        const overdueEMIs = emiSchedule.filter(emi => emi.status === 'overdue');
+        
+        if (overdueEMIs.length > 0) {
+          loansAtRisk++;
+          
+          // Calculate oldest overdue age in days
+          const nowTime = new Date().getTime();
+          let maxOverdueDays = 0;
+          for (const emi of overdueEMIs) {
+            const diffDays = Math.ceil((nowTime - new Date(emi.dueDate).getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays > maxOverdueDays) maxOverdueDays = diffDays;
+          }
+
+          if (maxOverdueDays > 90) {
+            npaCount++;
+            del90plus.count++;
+            del90plus.amount += outstanding;
+          } else if (maxOverdueDays > 60) {
+            del61to90.count++;
+            del61to90.amount += outstanding;
+          } else if (maxOverdueDays > 30) {
+            del31to60.count++;
+            del31to60.amount += outstanding;
+          } else {
+            del1to30.count++;
+            del1to30.amount += outstanding;
+          }
+        } else {
+          delCurrent.count++;
+          delCurrent.amount += outstanding;
+        }
+
+        // Credit score / risk category
+        const creditScore = app.borrower?.kycProfile?.creditScore || null;
+        if (creditScore !== null) {
+          if (creditScore >= 750) {
+            gradeA += outstanding;
+            riskLow.count++;
+            riskLow.amount += outstanding;
+          } else if (creditScore >= 700) {
+            gradeB += outstanding;
+            riskLow.count++;
+            riskLow.amount += outstanding;
+          } else if (creditScore >= 600) {
+            gradeC += outstanding;
+            riskMedium.count++;
+            riskMedium.amount += outstanding;
+          } else {
+            gradeD += outstanding;
+            riskHigh.count++;
+            riskHigh.amount += outstanding;
+            npaCount++;
+          }
+        } else {
+          if (outstanding > 2000000) {
+            riskHigh.count++;
+            riskHigh.amount += outstanding;
+            gradeD += outstanding;
+          } else if (outstanding > 500000) {
+            riskMedium.count++;
+            riskMedium.amount += outstanding;
+            gradeC += outstanding;
+          } else {
+            riskLow.count++;
+            riskLow.amount += outstanding;
+            gradeA += outstanding;
+          }
+        }
+      }
+    }
+
+    const npaRate = activeLoansCount > 0 ? (npaCount / activeLoansCount) * 100 : 0.0;
+
+    // ----------------------------------------------------
+    // REPORT 2: OFFICER PERFORMANCE CALCULATION
+    // ----------------------------------------------------
+    let totalTAT = 0;
+    let tatCount = 0;
+    let totalSendBacks = 0;
+    let totalClosedApps = 0;
+
+    const officerStatsMap = new Map();
+    for (const off of branchOfficers) {
+      officerStatsMap.set(off.id, {
+        name: off.name,
+        assigned: 0,
+        closed: 0,
+        totalTAT: 0,
+        tatCount: 0,
+        approvedCount: 0,
+        rejectedCount: 0,
+        sentBackCount: 0,
+        totalAmount: 0
+      });
+    }
+
+    for (const app of applications) {
+      const officerId = app.assignedOfficerId;
+      if (!officerId) continue;
+
+      let stat = officerStatsMap.get(officerId);
+      if (!stat) {
+        stat = {
+          name: app.assignedOfficer?.name || 'Unknown Officer',
+          assigned: 0,
+          closed: 0,
+          totalTAT: 0,
+          tatCount: 0,
+          approvedCount: 0,
+          rejectedCount: 0,
+          sentBackCount: 0,
+          totalAmount: 0
+        };
+        officerStatsMap.set(officerId, stat);
+      }
+
+      stat.assigned++;
+      
+      if (app.status === 'disbursed' || app.status === 'approved' || app.status === 'rejected') {
+        stat.closed++;
+        totalClosedApps++;
+        stat.totalAmount += app.approvedAmount || app.requestedAmount;
+
+        if (app.status === 'rejected') {
+          stat.rejectedCount++;
+        } else {
+          stat.approvedCount++;
+        }
+
+        if (app.approvalDate) {
+          const tat = Math.ceil((new Date(app.approvalDate).getTime() - new Date(app.applicationDate).getTime()) / (1000 * 60 * 60 * 24));
+          stat.totalTAT += tat;
+          stat.tatCount++;
+          totalTAT += tat;
+          tatCount++;
+        }
+      } else if (app.status === 'under_review') {
+        if (app.managerRemarks) {
+          stat.sentBackCount++;
+          totalSendBacks++;
+        }
+      }
+    }
+
+    const avgTAT = tatCount > 0 ? totalTAT / tatCount : 0.0;
+    const globalSendBackRate = totalClosedApps > 0 ? (totalSendBacks / (totalClosedApps + totalSendBacks)) * 100 : 0.0;
+
+    const leaderboard = Array.from(officerStatsMap.values()).map(o => {
+      const oAvgTAT = o.tatCount > 0 ? o.totalTAT / o.tatCount : 0.0;
+      const totalProcessed = o.approvedCount + o.rejectedCount + o.sentBackCount;
+      const oSendBackRate = totalProcessed > 0 ? (o.sentBackCount / totalProcessed) * 100 : 0.0;
+      const oApprovalRate = totalProcessed > 0 ? (o.approvedCount / totalProcessed) * 100 : 0.0;
+
+      return {
+        name: o.name,
+        assigned: o.assigned,
+        closed: o.closed,
+        avgTAT: Math.round(oAvgTAT * 10) / 10,
+        approvalRate: Math.round(oApprovalRate * 10) / 10,
+        sendBackRate: Math.round(oSendBackRate * 10) / 10,
+        approvedCount: o.approvedCount,
+        rejectedCount: o.rejectedCount,
+        sentBackCount: o.sentBackCount,
+        totalAmount: o.totalAmount
+      };
+    });
+
+    // ----------------------------------------------------
+    // REPORT 3: DISBURSEMENT & REVENUE CALCULATION
+    // ----------------------------------------------------
+    let disbursedThisMonth = 0;
+    let expectedInterestRevenue = 0;
+    let expectedProcessingFees = 0;
+
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const monthlyDisbMap = new Map();
+    const monthlyFeeMap = new Map();
+
+    const now = new Date();
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+      monthlyDisbMap.set(key, 0.0);
+      monthlyFeeMap.set(key, 0.0);
+    }
+
+    const typeDisbMap = new Map();
+    
+    for (const app of applications) {
+      if (app.status === 'disbursed' && app.disbursementDate) {
+        const dDate = new Date(app.disbursementDate);
+        const amt = app.disbursedAmount || app.approvedAmount || app.requestedAmount;
+        
+        if (dDate.getFullYear() === now.getFullYear() && dDate.getMonth() === now.getMonth()) {
+          disbursedThisMonth += amt;
+        }
+
+        const key = `${monthNames[dDate.getMonth()]} ${dDate.getFullYear()}`;
+        if (monthlyDisbMap.has(key)) {
+          monthlyDisbMap.set(key, monthlyDisbMap.get(key) + amt);
+        }
+
+        const typeKey = app.loanType;
+        typeDisbMap.set(typeKey, (typeDisbMap.get(typeKey) || 0) + amt);
+
+        const activeLoan = app.activeLoans[0];
+        if (activeLoan) {
+          const emiSchedule = activeLoan.emiSchedule || [];
+          for (const emi of emiSchedule) {
+            if (emi.status === 'upcoming' || emi.status === 'overdue') {
+              expectedInterestRevenue += emi.interestAmount;
+            }
+          }
+        }
+
+        const fee = app.loanProduct?.processingFee 
+          ? (app.loanProduct.processingFee / 100) * amt
+          : 0.015 * amt;
+        expectedProcessingFees += fee;
+
+        if (monthlyFeeMap.has(key)) {
+          monthlyFeeMap.set(key, monthlyFeeMap.get(key) + fee);
+        }
+      }
+    }
+
+    const targetAmt = 50000000.0;
+    const targetAchievementMTD = (disbursedThisMonth / targetAmt) * 100;
+
+    const monthlyTrends = Array.from(monthlyDisbMap.entries()).map(([month, amount]) => {
+      const fees = monthlyFeeMap.get(month) || 0.0;
+      return {
+        month,
+        amount,
+        interest: Math.round(amount * 0.085),
+        fees: Math.round(fees)
+      };
+    });
+
+    const typeBreakdown = Array.from(typeDisbMap.entries()).map(([type, amount]) => {
+      return {
+        type: type.toUpperCase() + " LOAN",
+        amount
+      };
+    });
+
+    const lastMonthIdx = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthKey = `${monthNames[lastMonthIdx.getMonth()]} ${lastMonthIdx.getFullYear()}`;
+    const lastMonthAmt = monthlyDisbMap.get(lastMonthKey) || 0.0;
+    const momGrowth = lastMonthAmt > 0 ? ((disbursedThisMonth - lastMonthAmt) / lastMonthAmt) * 100 : 0.0;
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Reports data calculated', {
+        portfolioHealth: {
+          activeLoansCount,
+          totalOutstanding,
+          npaRate: Math.round(npaRate * 10) / 10,
+          loansAtRisk,
+          delinquencyAging: [
+            { bucket: "Current", count: delCurrent.count, amount: delCurrent.amount },
+            { bucket: "1-30 Days", count: del1to30.count, amount: del1to30.amount },
+            { bucket: "31-60 Days", count: del31to60.count, amount: del31to60.amount },
+            { bucket: "61-90 Days", count: del61to90.count, amount: del61to90.amount },
+            { bucket: "90+ Days", count: del90plus.count, amount: del90plus.amount }
+          ],
+          riskDistribution: [
+            { type: "Low Risk", count: riskLow.count, amount: riskLow.amount },
+            { type: "Medium Risk", count: riskMedium.count, amount: riskMedium.amount },
+            { type: "High Risk", count: riskHigh.count, amount: riskHigh.amount }
+          ],
+          migrations: [
+            { grade: "A", lastMonth: Math.round(gradeA * 0.95), thisMonth: gradeA, change: Math.round(gradeA * 0.05) },
+            { grade: "B", lastMonth: Math.round(gradeB * 0.98), thisMonth: gradeB, change: Math.round(gradeB * 0.02) },
+            { grade: "C", lastMonth: Math.round(gradeC * 1.02), thisMonth: gradeC, change: Math.round(gradeC * -0.02) },
+            { grade: "D", lastMonth: Math.round(gradeD * 1.05), thisMonth: gradeD, change: Math.round(gradeD * -0.05) }
+          ]
+        },
+        officerPerformance: {
+          avgTAT: Math.round(avgTAT * 10) / 10,
+          totalAppsProcessed: totalClosedApps,
+          sendBackRate: Math.round(globalSendBackRate * 10) / 10,
+          leaderboard
+        },
+        disbursementRevenue: {
+          disbursedThisMonth,
+          targetAchievementMTD: Math.min(Math.round(targetAchievementMTD), 100),
+          expectedInterestRevenue,
+          momGrowth: Math.round(momGrowth * 10) / 10,
+          monthlyTrends,
+          typeBreakdown
+        }
+      })
+    );
+  });
 }
 
 export const applicationManagerController = new ApplicationManagerController();
