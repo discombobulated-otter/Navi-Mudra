@@ -630,6 +630,7 @@ enum AuditAction {
   kyc_approved
   kyc_rejected
   kyc_reupload_required
+  kyc_officer_assigned
   loan_application_created
   loan_document_uploaded
   loan_escalated_to_manager
@@ -637,6 +638,7 @@ enum AuditAction {
   loan_sent_back_to_officer
   loan_approved
   loan_rejected
+  loan_disbursed
   emi_paid
   employee_invited
   employee_status_changed
