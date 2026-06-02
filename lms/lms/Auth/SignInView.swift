@@ -13,6 +13,7 @@ struct SignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var rememberMe = false
+    @State private var showPassword = false
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -36,10 +37,6 @@ struct SignInView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
                         
-                        Text("Sign in to continue your learning journey")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
                     }
                     
                     // Form Fields
@@ -92,12 +89,26 @@ struct SignInView: View {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 
-                                SecureField("••••••••", text: $password)
-                                    .focused($focusedField, equals: .password)
-                                    .submitLabel(.done)
-                                    .onSubmit {
-                                        performSignIn()
-                                    }
+                                if showPassword {
+                                    TextField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                } else {
+                                    SecureField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                }
+                                
+                                Button(action: { showPassword.toggle() }) {
+                                    Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)

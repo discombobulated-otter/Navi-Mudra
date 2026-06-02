@@ -13,6 +13,7 @@ public final class NetworkService {
     
     public let baseURL = URL(string: "http://localhost:3000/api/v1")!
     //https://beautiful-increasing-evaluated-gotten.trycloudflare.com/
+    //http://localhost:3000/api/v1
     
     // Custom Error Types
     public enum NetworkError: Error, LocalizedError {
@@ -192,7 +193,15 @@ public final class NetworkService {
             let dateStr = try container.decode(String.self)
 
             // Try ISO8601 first
-            if let date = ISO8601DateFormatter().date(from: dateStr) {
+            let isoFormatter = ISO8601DateFormatter()
+            isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = isoFormatter.date(from: dateStr) {
+                return date
+            }
+            
+            // Try without fractional seconds
+            let standardIsoFormatter = ISO8601DateFormatter()
+            if let date = standardIsoFormatter.date(from: dateStr) {
                 return date
             }
 

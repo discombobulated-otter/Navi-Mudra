@@ -152,11 +152,14 @@ struct lmsApp: App {
                     }
                 }
                 
+                let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
+                if let kyc = fetchedKyc {
+                    vm.session.kycProfile = kyc
+                }
+                await vm.fetchProducts()
+                await vm.fetchApplications()
+                await vm.fetchActiveLoans()
                 withAnimation(.easeInOut(duration: 0.4)) {
-                    let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
-                    if let kyc = fetchedKyc {
-                        vm.session.kycProfile = kyc
-                    }
                     vm.session.isLoggedIn = true
                     viewModel = vm
                 }

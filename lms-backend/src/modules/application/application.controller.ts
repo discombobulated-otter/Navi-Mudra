@@ -39,12 +39,17 @@ export class ApplicationController {
       },
     });
 
-    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Applications retrieved successfully', applications));
+    const applicationsWithTracking = applications.map(app => ({
+      ...app,
+      trackingSteps: []
+    }));
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Applications retrieved successfully', applicationsWithTracking));
   });
 
   createApplication = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.user!.userId;
-    const { productId, requestedAmount, tenureMonths, ifscCode } = req.body;
+    const { productId, loanType, requestedAmount, tenureMonths, ifscCode } = req.body;
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
@@ -54,9 +59,15 @@ export class ApplicationController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
     }
 
-    const product = await prisma.loanProduct.findUnique({
+    let product = await prisma.loanProduct.findUnique({
       where: { id: productId },
     });
+
+    if (!product && loanType) {
+      product = await prisma.loanProduct.findFirst({
+        where: { loanType: loanType }
+      });
+    }
 
     if (!product) {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Loan product not found');
@@ -78,7 +89,10 @@ export class ApplicationController {
       },
     });
 
-    res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Application created successfully', application));
+    res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Application created successfully', {
+      ...application,
+      trackingSteps: []
+    }));
   });
 
   updateApplication = asyncHandler(async (req: Request, res: Response) => {
@@ -107,34 +121,27 @@ export class ApplicationController {
 
     if (status === 'submitted' && application.status !== 'submitted') {
       const appIfsc = application.ifscCode || borrower.ifscCode;
-      
-      let officer;
-      if (appIfsc) {
-        officer = await prisma.bankEmployee.findFirst({
-          where: { role: 'officer', ifscCode: appIfsc },
-          orderBy: { officerApplications: { _count: 'asc' } },
-        });
-      } else {
-        officer = await prisma.bankEmployee.findFirst({
-          where: { role: 'officer' },
-          orderBy: { officerApplications: { _count: 'asc' } },
-        });
-      }
-      if (officer) assignedOfficerId = officer.id;
 
-      let manager;
-      if (appIfsc) {
-        manager = await prisma.bankEmployee.findFirst({
-          where: { role: 'manager', ifscCode: appIfsc },
-          orderBy: { managerApplications: { _count: 'asc' } },
+      // ── Officer: prefer the officer who completed this borrower's KYC
+      if (borrower.assignedLoanOfficerId) {
+        assignedOfficerId = borrower.assignedLoanOfficerId;
+      } else if (appIfsc) {
+        // Fallback: branch load-balancing only when no KYC officer is set
+        const officer = await prisma.bankEmployee.findFirst({
+          where: { role: 'officer', ifscCode: appIfsc, status: 'active' },
+          orderBy: { officerApplications: { _count: 'asc' } },
         });
-      } else {
-        manager = await prisma.bankEmployee.findFirst({
-          where: { role: 'manager' },
-          orderBy: { managerApplications: { _count: 'asc' } },
-        });
+        if (officer) assignedOfficerId = officer.id;
       }
-      if (manager) assignedManagerId = manager.id;
+
+      // ── Manager: always branch load-balanced
+      if (appIfsc) {
+        const manager = await prisma.bankEmployee.findFirst({
+          where: { role: 'manager', ifscCode: appIfsc, status: 'active' },
+          orderBy: { managerApplications: { _count: 'asc' } },
+        });
+        if (manager) assignedManagerId = manager.id;
+      }
     }
 
     const updated = await prisma.loanApplication.update({
@@ -153,7 +160,10 @@ export class ApplicationController {
       },
     });
 
-    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application updated successfully', updated));
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application updated successfully', {
+      ...updated,
+      trackingSteps: []
+    }));
   });
 
   addDocument = asyncHandler(async (req: Request, res: Response) => {
@@ -177,15 +187,35 @@ export class ApplicationController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
     }
 
-    const document = await prisma.loanDocument.create({
-      data: {
-        applicationId: id,
-        documentType,
-        name,
-        documentUrl,
-        uploadedBy: userId,
-      },
+    // Check if document of this type already exists
+    const existingDoc = await prisma.loanDocument.findFirst({
+      where: { applicationId: id, documentType }
     });
+
+    let document;
+    if (existingDoc) {
+      document = await prisma.loanDocument.update({
+        where: { id: existingDoc.id },
+        data: {
+          name,
+          documentUrl,
+          uploadedBy: userId,
+          verified: false, // Reset verification on new upload
+          verifiedBy: null,
+          remarks: null,
+        }
+      });
+    } else {
+      document = await prisma.loanDocument.create({
+        data: {
+          applicationId: id,
+          documentType,
+          name,
+          documentUrl,
+          uploadedBy: userId,
+        },
+      });
+    }
 
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Document added to application successfully', document));
   });

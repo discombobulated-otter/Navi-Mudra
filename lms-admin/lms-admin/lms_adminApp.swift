@@ -72,11 +72,16 @@ struct lms_adminApp: App {
         guard TokenManager.shared.hasTokens else { return }
         do {
             struct ProfileResponse: Codable {
-                let userId: String
                 let id: String
+                let userId: String
                 let email: String
                 let name: String
                 let role: String
+                let employeeCode: String?
+                let branchName: String?
+                let branchId: String?
+                let region: String?
+                let phone: String?
             }
             
             let profileData: ProfileResponse = try await NetworkService.shared.request(path: "auth/me")
@@ -85,8 +90,7 @@ struct lms_adminApp: App {
             
             let nameParts  = profileData.name.components(separatedBy: " ")
             let firstName  = nameParts.first ?? profileData.name
-            let lastName   = nameParts.dropFirst().joined(separator: " ")
-            let finalLast  = lastName.isEmpty ? "Employee" : lastName
+            let finalLast  = nameParts.dropFirst().joined(separator: " ")
             
             let employeeRole: EmployeeRole
             switch profileData.role.lowercased() {
@@ -97,14 +101,14 @@ struct lms_adminApp: App {
             
             let employee = BankEmployee(
                 userId: userUUID,
-                employeeCode: "EMP-\(profileData.id.prefix(6).uppercased())",
+                employeeCode: profileData.employeeCode ?? "EMP-\(profileData.id.prefix(6).uppercased())",
                 firstName: firstName,
                 lastName: finalLast,
                 email: profileData.email,
-                phoneNumber: "1234567890",
-                branchName: "Head Office",
-                branchId: "BR001",
-                region: "National",
+                phoneNumber: profileData.phone ?? "N/A",
+                branchName: profileData.branchName ?? "Head Office",
+                branchId: profileData.branchId ?? "BR001",
+                region: profileData.region ?? "National",
                 role: employeeRole
             )
             

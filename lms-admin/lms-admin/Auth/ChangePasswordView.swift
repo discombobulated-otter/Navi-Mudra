@@ -151,7 +151,7 @@ public struct ChangePasswordView: View {
                                     authViewModel.errorMessage = "New passwords do not match."
                                     return
                                 }
-                                await authViewModel.changePassword(current: currentPassword, new: newPassword)
+                                _ = await authViewModel.changePassword(current: currentPassword, new: newPassword)
                                 if authViewModel.errorMessage == nil {
                                     onSuccess()
                                 }

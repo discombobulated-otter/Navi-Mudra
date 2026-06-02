@@ -19,6 +19,8 @@ public final class BorrowerViewModel {
     public var availableBranches: [Branch] = []
     
     public let dataStore: BorrowerDataStore
+    public var loanProducts: [LoanProduct] = []
+    public var isLoadingProducts: Bool = false
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
         self.dataStore = dataStore
@@ -40,6 +42,22 @@ public final class BorrowerViewModel {
             print("Failed to fetch branches: \(error)")
         }
     }
+
+    /// Fetches active loan products from the backend, replacing MockData in LoanView.
+    public func fetchLoanProducts() async {
+        await MainActor.run { isLoadingProducts = true }
+        defer { Task { @MainActor in isLoadingProducts = false } }
+        do {
+            let products: [LoanProduct] = try await NetworkService.shared.request(
+                path: "products",
+                method: "GET",
+                requiresAuth: true
+            )
+            await MainActor.run { self.loanProducts = products }
+        } catch {
+            print("Failed to fetch loan products: \(error)")
+        }
+    }
     
     public func completeOnboarding() async throws {
         isLoading = true
@@ -56,7 +74,7 @@ public final class BorrowerViewModel {
     
     // MARK: - KYC Management
     
-    public func uploadMediaToS3(fileData: Data, filename: String) async throws -> URL {
+    public func uploadMediaToS3(fileData: Data, filename: String, mimeType: String = "image/jpeg") async throws -> URL {
         isLoading = true
         defer { isLoading = false }
         
@@ -71,7 +89,7 @@ public final class BorrowerViewModel {
             path: "upload/s3bucket",
             fileData: fileData,
             filename: filename,
-            mimeType: "image/jpeg",
+            mimeType: mimeType,
             requiresAuth: true
         )
         
@@ -108,6 +126,25 @@ public final class BorrowerViewModel {
         }
         
         try await saveSession()
+    }
+    
+    public func refreshProfile() async {
+        do {
+            let dbProfile: BorrowerProfile = try await NetworkService.shared.request(path: "kyc/profile")
+            self.session.kycProfile = dbProfile.kycProfile
+            
+            if dbProfile.kycProfile?.isVerified == true {
+                self.session.completeOnboarding()
+            }
+            
+            // Also update datastore if needed
+            if let index = dataStore.borrowers.firstIndex(where: { $0.id == session.borrowerId }) {
+                dataStore.borrowers[index] = dbProfile
+            }
+            try await saveSession()
+        } catch {
+            print("Failed to refresh profile: \(error)")
+        }
     }
     
     public func reuploadKYCDocument(documentId: UUID, documentType: String, documentUrl: URL, filename: String? = nil) async throws {
@@ -152,7 +189,7 @@ public final class BorrowerViewModel {
     // MARK: - Loan Application Flow
     
     public func createNewLoanApplication(
-        productId: UUID,
+        productId: String,
         requestedAmount: Double,
         tenureMonths: Int
     ) throws -> LoanApplication {
@@ -236,6 +273,121 @@ public final class BorrowerViewModel {
         try await saveSession()
     }
     
+    // MARK: - Loan Application (Network-backed)
+    
+    public func createLoanApplicationOnServer(
+        productId: String,
+        requestedAmount: Double,
+        tenureMonths: Int
+    ) async throws -> LoanApplication {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct CreateBody: Codable {
+            let productId: String
+            let requestedAmount: Double
+            let tenureMonths: Int
+            let ifscCode: String?
+        }
+        let body = CreateBody(
+            productId: productId,
+            requestedAmount: requestedAmount,
+            tenureMonths: tenureMonths,
+            ifscCode: session.profile?.ifscCode
+        )
+        let app: LoanApplication = try await NetworkService.shared.request(
+            path: "applications",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+        session.applications.append(app)
+        return app
+    }
+    
+    public func submitLoanApplicationOnServer(_ applicationId: UUID, requestedAmount: Double? = nil, tenureMonths: Int? = nil) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct UpdateBody: Codable {
+            let status: String
+            let requestedAmount: Double?
+            let tenureMonths: Int?
+        }
+        let body = UpdateBody(status: "submitted", requestedAmount: requestedAmount, tenureMonths: tenureMonths)
+        let updated: LoanApplication = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)",
+            method: "PUT",
+            body: body,
+            requiresAuth: true
+        )
+        if let idx = session.applications.firstIndex(where: { $0.id == applicationId }) {
+            session.applications[idx] = updated
+        }
+    }
+    
+    public func addDocumentToApplicationOnServer(
+        applicationId: UUID,
+        documentType: String,
+        name: String,
+        documentUrl: URL
+    ) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        
+        struct DocBody: Codable {
+            let documentType: String
+            let name: String
+            let documentUrl: String
+        }
+        let body = DocBody(documentType: documentType, name: name, documentUrl: documentUrl.absoluteString)
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)/documents",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+    }
+    
+    public func fetchApplications() async {
+        do {
+            let apps: [LoanApplication] = try await NetworkService.shared.request(
+                path: "applications",
+                method: "GET",
+                requiresAuth: true
+            )
+            session.applications = apps
+        } catch {
+            print("Failed to fetch applications: \(error)")
+        }
+    }
+
+    public func fetchProducts() async {
+        do {
+            let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(
+                path: "products",
+                method: "GET",
+                requiresAuth: true
+            )
+            dataStore.products = fetchedProducts
+        } catch {
+            print("Failed to fetch products: \(error)")
+        }
+    }
+    
+    public func fetchActiveLoans() async {
+        do {
+            let fetchedLoans: [ActiveLoan] = try await NetworkService.shared.request(
+                path: "loans",
+                method: "GET",
+                requiresAuth: true
+            )
+            session.activeLoans = fetchedLoans
+        } catch {
+            print("Failed to fetch active loans: \(error)")
+        }
+    }
+    
     // MARK: - EMI Management
     
     public func payEMI(loanId: UUID, emiNumber: Int, amount: Double) async throws {
@@ -252,33 +404,54 @@ public final class BorrowerViewModel {
         guard BorrowerFlowValidator.canPayEMI(emi) else {
             throw BorrowerError.emiCannotBePaid
         }
-        
-        loan.emiSchedule[emiIndex].status = .paid
-        loan.emiSchedule[emiIndex].paidDate = Date()
-        loan.emiSchedule[emiIndex].pendingAmount = 0
-        loan.totalRepaidAmount += amount
-        
-        if loan.totalEMIsPending == 0 {
-            loan.loanStatus = .closed
-            loan.actualClosureDate = Date()
+
+        // Call backend API to record EMI payment
+        struct PayEMIBody: Codable {
+            let loanId: String
+            let emiNumber: Int
+            let amount: Double
         }
+        let body = PayEMIBody(loanId: loanId.uuidString, emiNumber: emiNumber, amount: amount)
         
-        if let idx = dataStore.activeLoans.firstIndex(where: { $0.id == loanId }) {
-            dataStore.activeLoans[idx] = loan
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        
+        if !isDemo {
+            // The API returns the updated ActiveLoan
+            let _: ActiveLoan = try await NetworkService.shared.request(
+                path: "loans/pay-emi",
+                method: "POST",
+                body: body,
+                requiresAuth: true
+            )
+            
+            await fetchActiveLoans()
+        } else {
+            loan.emiSchedule[emiIndex].status = .paid
+            loan.emiSchedule[emiIndex].paidDate = Date()
+            loan.emiSchedule[emiIndex].pendingAmount = 0
+            loan.totalRepaidAmount += amount
+            
+            if loan.totalEMIsPending == 0 {
+                loan.loanStatus = .closed
+                loan.actualClosureDate = Date()
+            }
+            
+            if let idx = dataStore.activeLoans.firstIndex(where: { $0.id == loanId }) {
+                dataStore.activeLoans[idx] = loan
+            }
+            session.activeLoans[loanIndex] = loan
+            session.lastActivityAt = Date()
+            try await saveSession()
+            
+            dataStore.addNotification(
+                recipientId: session.profile?.userId ?? session.borrowerId,
+                type: .emiReminder,
+                title: "EMI Payment Successful",
+                message: "Your EMI #\(emiNumber) of ₹\(Int(amount)) has been paid successfully.",
+                metadata: ["loanId": loanId.uuidString, "emiNumber": String(emiNumber)]
+            )
+            session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
         }
-        session.activeLoans[loanIndex] = loan
-        session.lastActivityAt = Date()
-        try await saveSession()
-        
-        dataStore.addNotification(
-            recipientId: session.profile?.userId ?? session.borrowerId,
-            type: .emiReminder,
-            title: "EMI Payment Successful",
-            message: "Your EMI #\(emiNumber) of ₹\(Int(amount)) has been paid successfully.",
-            metadata: ["loanId": loanId.uuidString, "emiNumber": String(emiNumber)]
-        )
-        
-        session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
     }
     
     public func getEMISchedule(loanId: UUID) -> [EMIEntry]? {

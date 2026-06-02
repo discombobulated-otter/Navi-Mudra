@@ -43,71 +43,17 @@ struct OfficerView: View {
                 .padding(18)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             Color(red: 0.95, green: 0.93, blue: 0.99)
                 .ignoresSafeArea()
         )
         .navigationTitle("Officers")
         .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: { showingAddSheet = true }) {
-                    Image(systemName: "person.badge.plus")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                }
-            }
-        }
-        .sheet(isPresented: $showingAddSheet) {
-            NavigationStack {
-                Form {
-                    Section("Personal Info") {
-                        TextField("First Name", text: $newFirstName)
-                        TextField("Last Name", text: $newLastName)
-                    }
-                    Section("Contact Info") {
-                        TextField("Email Address", text: $newEmail)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                        TextField("Phone Number", text: $newPhone)
-                            .keyboardType(.phonePad)
-                    }
-                    Section("Branch Info") {
-                        TextField("Branch Name", text: $newBranch)
-                    }
-                }
-                .navigationTitle("Add Officer")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
-                            showingAddSheet = false
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            viewModel.addOfficer(
-                                firstName: newFirstName,
-                                lastName: newLastName,
-                                email: newEmail,
-                                phone: newPhone,
-                                branch: newBranch
-                            )
-                            // Reset state
-                            newFirstName = ""
-                            newLastName = ""
-                            newEmail = ""
-                            newPhone = ""
-                            showingAddSheet = false
-                        }
-                        .disabled(newFirstName.isEmpty || newLastName.isEmpty || newEmail.isEmpty)
-                    }
-                }
-            }
-            .presentationDetents([.medium, .large])
+        .task {
+            await viewModel.fetchOfficersFromAPI()
         }
     }
-    
 
     
     // MARK: - Officer Card

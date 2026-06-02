@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
+    @State private var showCorrectApplication = false
+    @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
     private var profile:    BorrowerProfile? { session.profile }
@@ -131,9 +133,21 @@ struct HomeView: View {
                         EmptyView()
                     }
 
-                    // ── In-progress application status card
-                    if let app = session.currentApplication {
-                        ApplicationStatusCard(application: app)
+                    // ── In-progress application status cards
+                    VStack(spacing: 12) {
+                        ForEach(session.currentApplications) { app in
+                            if app.status == .draft {
+                                Button {
+                                    selectedAppToCorrect = app
+                                    showCorrectApplication = true
+                                } label: {
+                                    ApplicationStatusCard(application: app)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                ApplicationStatusCard(application: app)
+                            }
+                        }
                     }
 
                     // NOTE: FeaturesGrid removed as requested.
@@ -176,8 +190,39 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
+            .fullScreenCover(isPresented: $showCorrectApplication) {
+                if let app = selectedAppToCorrect ?? session.currentApplication {
+                    // Look in both the network-fetched list and the datastore
+                    let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
+                        ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
+                    if let product = product {
+                        NavigationStack {
+                            LoanApplicationFlowView(product: product, existingApplication: app)
+                        }
+                        .environment(viewModel)
+                    } else {
+                        // Product not loaded yet — show a loading state and fetch
+                        VStack(spacing: 16) {
+                            ProgressView()
+                            Text("Loading application…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .task {
+                            await viewModel.fetchLoanProducts()
+                        }
+                    }
+                }
+            }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .task {
+                await viewModel.refreshProfile()
+                await viewModel.fetchApplications()
+                await viewModel.fetchActiveLoans()
+                await viewModel.fetchLoanProducts()
+            }
         }
     }
 
@@ -191,9 +236,9 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Previews
-#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
-#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
-#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
-#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
-#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }
+//// MARK: - Previews
+//#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
+//#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
+//#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
+//#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
+//#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }

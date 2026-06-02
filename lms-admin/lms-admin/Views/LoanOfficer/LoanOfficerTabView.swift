@@ -37,7 +37,7 @@ struct LoanOfficerTabView: View {
                     Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
                 .tag(0)
-                .badge(4)
+                .badge(computedViewModel.unreadNotificationCount > 0 ? computedViewModel.unreadNotificationCount : 0)
 
             // Tab 2: Applications
             NavigationStack {
@@ -50,18 +50,18 @@ struct LoanOfficerTabView: View {
 
             // Tab 3: KYC
             NavigationStack {
-                LOKYCHubScreen()
+                LOKYCHubScreen(officer: officer)
             }
             .tabItem {
                 Label("KYC", systemImage: "checkmark.shield.fill")
             }
             .tag(2)
             
-            ChatSupportScreen()
-                .tabItem {
-                    Label("Chats", systemImage: "message.fill")
-                }
-                .tag(3)
+//            ChatSupportScreen()
+//                .tabItem {
+//                    Label("Chats", systemImage: "message.fill")
+//                }
+//                .tag(3)
 
         }
         .tint(AppTheme.Colors.primary)

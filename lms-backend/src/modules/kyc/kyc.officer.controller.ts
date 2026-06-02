@@ -1,0 +1,211 @@
+import { Request, Response } from 'express';
+import { prisma } from '../../config/prisma';
+import { asyncHandler } from '../../utils/asyncHandler';
+import { ApiResponse } from '../../utils/ApiResponse';
+import { ApiError } from '../../utils/ApiError';
+import { HTTP_CODES } from '../../constants/http-codes';
+import { uploadService } from '../upload/upload.service';
+import { KYCProfileStatus, KYCDocumentStatus } from '@prisma/client';
+
+export class KycOfficerController {
+  
+  private async getSignedUrlSafe(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    if (key.startsWith('http://') || key.startsWith('https://')) return key;
+    try {
+      return await uploadService.getS3SignedUrl(key);
+    } catch (e) {
+      return key;
+    }
+  }
+
+  // GET /api/v1/officer/kyc
+  listAssignedKYC = asyncHandler(async (req: Request, res: Response) => {
+    const officerId = req.user!.userId; 
+    
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    // Return all KYCs for the officer's branch (IFSC on KYCProfile) or assigned explicitly
+    const kycProfiles = await prisma.kYCProfile.findMany({
+      where: { 
+        OR: [
+          { ifscCode: officer.ifscCode },
+          { officerAssignedId: officer.id }
+        ]
+      },
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true } },
+          }
+        },
+        documents: true,
+      },
+      orderBy: { updatedAt: 'desc' }
+    });
+
+    const resolvedProfiles = await Promise.all(
+      kycProfiles.map(async (profile) => {
+        if (profile.userPhotoUrl) {
+          profile.userPhotoUrl = (await this.getSignedUrlSafe(profile.userPhotoUrl)) || profile.userPhotoUrl;
+        }
+        if (profile.digitalSignatureUrl) {
+          profile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.digitalSignatureUrl)) || profile.digitalSignatureUrl;
+        }
+        if (profile.documents) {
+          for (const doc of profile.documents) {
+            if (doc.documentUrl) {
+              doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+            }
+          }
+        }
+        return profile;
+      })
+    );
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Assigned KYC profiles retrieved', resolvedProfiles));
+  });
+
+  // GET /api/v1/officer/kyc/:kycId
+  getKYCDetails = asyncHandler(async (req: Request, res: Response) => {
+    const { kycId } = req.params;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const profile = await prisma.kYCProfile.findFirst({
+      where: { 
+        id: kycId,
+        OR: [
+          { officerAssignedId: officer.id },
+          { ifscCode: officer.ifscCode }
+        ]
+      },
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true } }
+          }
+        },
+        documents: true,
+      },
+    });
+
+    if (!profile) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'KYC Profile not found or not assigned to you');
+    }
+
+    // Resolve URLs
+    if (profile.userPhotoUrl) {
+      profile.userPhotoUrl = (await this.getSignedUrlSafe(profile.userPhotoUrl)) || profile.userPhotoUrl;
+    }
+    if (profile.digitalSignatureUrl) {
+      profile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.digitalSignatureUrl)) || profile.digitalSignatureUrl;
+    }
+    
+    if (profile.documents) {
+      for (const doc of profile.documents) {
+        if (doc.documentUrl) {
+          doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+        }
+      }
+    }
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'KYC Profile details retrieved', profile));
+  });
+
+  // PATCH /api/v1/officer/kyc/document/:documentId
+  updateDocumentStatus = asyncHandler(async (req: Request, res: Response) => {
+    const { documentId } = req.params;
+    const { verificationStatus, officerNotes } = req.body; // e.g. "verified" or "rejected"
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    // Ensure the document belongs to a KYC profile assigned to this officer
+    const document = await prisma.kYCDocument.findFirst({
+      where: { id: documentId },
+      include: { kycProfile: true }
+    });
+
+    if (!document || document.kycProfile.officerAssignedId !== officer.id) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found or not assigned to you');
+    }
+
+    const updatedDocument = await prisma.kYCDocument.update({
+      where: { id: documentId },
+      data: {
+        verificationStatus: verificationStatus as KYCDocumentStatus,
+        officerNotes,
+        verifiedBy: officer.id,
+        verifiedAt: new Date(),
+        reuploadRequired: verificationStatus === 'rejected',
+      },
+    });
+
+    if (verificationStatus === 'rejected') {
+      await prisma.kYCProfile.update({
+        where: { id: document.kycProfileId },
+        data: { overallStatus: 'reupload_required' },
+      });
+    }
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument));
+  });
+
+  // PATCH /api/v1/officer/kyc/:kycId/status
+  updateKYCStatus = asyncHandler(async (req: Request, res: Response) => {
+    const { kycId } = req.params;
+    const { status } = req.body; // e.g. "verified" or "reuploadRequired"
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const profile = await prisma.kYCProfile.findFirst({
+      where: { 
+        id: kycId,
+        officerAssignedId: officer.id 
+      }
+    });
+
+    if (!profile) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'KYC Profile not found or not assigned to you');
+    }
+
+    const updatedProfile = await prisma.kYCProfile.update({
+      where: { id: kycId },
+      data: {
+        overallStatus: status as KYCProfileStatus,
+        verifiedAt: status === 'verified' ? new Date() : null,
+      },
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'KYC Profile status updated', updatedProfile));
+  });
+}
+
+export const kycOfficerController = new KycOfficerController();

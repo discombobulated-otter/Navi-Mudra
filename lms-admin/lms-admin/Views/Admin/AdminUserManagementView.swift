@@ -14,12 +14,14 @@ enum UserSegment: String, CaseIterable {
     case managers  = "Managers"
     case officers  = "Officers"
     case borrowers = "Borrowers"
+    case branches  = "Branches"
 
-    var role: AdminUserRole {
+    var role: AdminUserRole? {
         switch self {
         case .managers:  return .manager
         case .officers:  return .officer
         case .borrowers: return .borrower
+        case .branches:  return nil
         }
     }
 
@@ -28,6 +30,7 @@ enum UserSegment: String, CaseIterable {
         case .managers:  return "Add Manager"
         case .officers:  return "Add Officer"
         case .borrowers: return "Add Borrower"
+        case .branches:  return "Add Branch"
         }
     }
 }
@@ -42,11 +45,22 @@ struct AdminUserManagementView: View {
     @State private var showAddUser: Bool    = false
 
     var filteredUsers: [AdminUser] {
-        let base = viewModel.users.filter { $0.role == segment.role }
+        guard let role = segment.role else { return [] }
+        let base = viewModel.users.filter { $0.role == role }
         guard !searchText.isEmpty else { return base }
         return base.filter {
             $0.name.localizedCaseInsensitiveContains(searchText) ||
             $0.email.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    var filteredBranches: [AdminBranch] {
+        guard segment == .branches else { return [] }
+        guard !searchText.isEmpty else { return viewModel.branches }
+        return viewModel.branches.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText) ||
+            $0.ifscCode.localizedCaseInsensitiveContains(searchText) ||
+            ($0.city?.localizedCaseInsensitiveContains(searchText) ?? false)
         }
     }
 
@@ -69,9 +83,14 @@ struct AdminUserManagementView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(AppTheme.Colors.textSecondary)
-                    TextField("Search by name or email…", text: $searchText)
-                        .autocorrectionDisabled()
-                        .autocapitalization(.none)
+                    TextField(
+                        segment == .branches
+                            ? "Search branch name or IFSC…"
+                            : "Search by name or email…",
+                        text: $searchText
+                    )
+                    .autocorrectionDisabled()
+                    .autocapitalization(.none)
                 }
                 .padding(12)
                 .background(AppTheme.Colors.surface)
@@ -80,46 +99,88 @@ struct AdminUserManagementView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 8)
 
-                // Count label
-                HStack {
-                    Text("\(filteredUsers.count) \(segment.rawValue.lowercased())")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 4)
+                if segment == .branches {
+                    // ── Branch count label
+                    HStack {
+                        Text("\(filteredBranches.count) branches")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 4)
 
-                // User List
-                ScrollView {
-                    LazyVStack(spacing: 10){
-                    if filteredUsers.isEmpty {
-                            if viewModel.isLoadingUsers {
-                                ProgressView()
+                    // ── Branch list
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            if filteredBranches.isEmpty {
+                                if viewModel.isLoadingBranches {
+                                    ProgressView()
+                                        .padding(.top, 60)
+                                } else {
+                                    ContentUnavailableView(
+                                        "No Branches Found",
+                                        systemImage: "building.2.crop.left.fill",
+                                        description: Text("Add branch codes to get started.")
+                                    )
                                     .padding(.top, 60)
+                                }
                             } else {
-                                ContentUnavailableView(
-                                    "No \(segment.rawValue) Found",
-                                    systemImage: "person.slash",
-                                    description: Text("Try adjusting your search.")
-                                )
-                                .padding(.top, 60)
-                            }
-                        } else {
-                            ForEach(filteredUsers) { user in
-                                NavigationLink(destination: AdminUserDetailView(user: user, viewModel: viewModel)) {
-                                    AdminUserRowCard(user: user) { newStatus in
+                                ForEach(filteredBranches) { branch in
+                                    BranchRowCard(branch: branch) {
                                         Task {
-                                            await viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                            await viewModel.deleteBranch(id: branch.id)
                                         }
                                     }
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
+                        .padding(.horizontal, 18)
+                        .padding(.bottom, 100)
+                    }
+
+                } else {
+                    // ── User count label
+                    HStack {
+                        Text("\(filteredUsers.count) \(segment.rawValue.lowercased())")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
                     }
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 100) // Space for FAB
+                    .padding(.bottom, 4)
+
+                    // ── User list
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            if filteredUsers.isEmpty {
+                                if viewModel.isLoadingUsers {
+                                    ProgressView()
+                                        .padding(.top, 60)
+                                } else {
+                                    ContentUnavailableView(
+                                        "No \(segment.rawValue) Found",
+                                        systemImage: "person.slash",
+                                        description: Text("Try adjusting your search.")
+                                    )
+                                    .padding(.top, 60)
+                                }
+                            } else {
+                                ForEach(filteredUsers) { user in
+                                    NavigationLink(destination: AdminUserDetailView(user: user, viewModel: viewModel)) {
+                                        AdminUserRowCard(user: user) { newStatus in
+                                            Task {
+                                                await viewModel.updateUserStatus(id: user.id, status: newStatus)
+                                            }
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 100) // Space for FAB
+                    }
                 }
             }
 
@@ -151,6 +212,8 @@ struct AdminUserManagementView: View {
         .sheet(isPresented: $showAddUser) {
             if segment == .borrowers {
                 AdminAddBorrowerSheet(isPresented: $showAddUser, viewModel: viewModel)
+            } else if segment == .branches {
+                AddBranchSheet(viewModel: viewModel, isPresented: $showAddUser)
             } else {
                 AdminAddUserSheet(segment: segment, viewModel: viewModel, isPresented: $showAddUser)
             }

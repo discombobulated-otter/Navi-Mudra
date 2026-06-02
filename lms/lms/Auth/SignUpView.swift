@@ -393,6 +393,8 @@ struct SignUpView: View {
             var isRequired: Bool = true
             var onSubmit: (() -> Void)? = nil
             
+            @State private var showPassword = false
+            
             var body: some View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 2) {
@@ -412,15 +414,32 @@ struct SignUpView: View {
                             .frame(width: 20)
                         
                         if isSecure {
-                            SecureField(placeholder, text: $text)
-                                .focused(focusedField, equals: field)
-                                .submitLabel(nextField == nil ? .done : .next)
-                                .onSubmit {
-                                    if let next = nextField {
-                                        focusedField.wrappedValue = next
+                            if showPassword {
+                                TextField(placeholder, text: $text)
+                                    .focused(focusedField, equals: field)
+                                    .submitLabel(nextField == nil ? .done : .next)
+                                    .onSubmit {
+                                        if let next = nextField {
+                                            focusedField.wrappedValue = next
+                                        }
+                                        onSubmit?()
                                     }
-                                    onSubmit?()
-                                }
+                            } else {
+                                SecureField(placeholder, text: $text)
+                                    .focused(focusedField, equals: field)
+                                    .submitLabel(nextField == nil ? .done : .next)
+                                    .onSubmit {
+                                        if let next = nextField {
+                                            focusedField.wrappedValue = next
+                                        }
+                                        onSubmit?()
+                                    }
+                            }
+                            
+                            Button(action: { showPassword.toggle() }) {
+                                Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                            }
                         } else {
                             TextField(placeholder, text: $text)
                                 .keyboardType(keyboardType)

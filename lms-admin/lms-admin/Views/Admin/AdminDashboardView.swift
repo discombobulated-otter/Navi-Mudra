@@ -41,6 +41,11 @@ struct AdminDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .background(AppTheme.Colors.background.ignoresSafeArea())
+            .task {
+                await viewModel.loadStats()
+                await viewModel.loadEmployees()
+                await viewModel.loadBranches()
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Profile navigation button
@@ -246,14 +251,7 @@ struct AdminStatsGrid: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 ForEach(stats, id: \.label) { stat in
-                    if stat.label == "Branches" {
-                        NavigationLink(destination: AdminBranchManagementView(viewModel: viewModel)) {
-                            statCard(stat: stat)
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        statCard(stat: stat)
-                    }
+                    statCard(stat: stat)
                 }
             }
         }

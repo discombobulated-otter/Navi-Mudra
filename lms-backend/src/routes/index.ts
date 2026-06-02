@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 import {
   borrowerRegisterSchema,
   loginSchema,
   verifyOtpSchema,
   forgetPasswordSchema,
   changePasswordSchema,
+  resetPasswordSchema,
   refreshTokenSchema,
 } from '../modules/auth/auth.schema';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -47,7 +48,7 @@ borrowerRouter.post(
 );
 borrowerRouter.post(
   '/change-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
@@ -89,7 +90,7 @@ employeeRouter.post(
 );
 employeeRouter.post(
   '/reset-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
@@ -118,6 +119,13 @@ import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
 import adminRouter from '../modules/admin/admin.routes';
+import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
+import applicationRouter from '../modules/application/application.routes';
+import loanRouter from '../modules/loan/loan.routes';
+import productRouter from '../modules/product/product.routes';
+import officerApplicationRouter from '../modules/application/application.officer.routes';
+import managerApplicationRouter from '../modules/application/application.manager.routes';
+import productRouter from '../modules/product/product.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
 
 // Employee authenticated routes (e.g., change password)
@@ -136,5 +144,18 @@ router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
+router.use('/products', productRouter);
+
+// Borrower application and loan routes
+router.use('/applications', applicationRouter);
+router.use('/loans', loanRouter);
+router.use('/products', productRouter);
+
+// Protected officer routes
+router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
+router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
+
+// Protected manager routes
+router.use('/manager/applications', authenticate, authorize(['manager']), managerApplicationRouter);
 
 export default router;

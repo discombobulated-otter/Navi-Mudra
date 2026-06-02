@@ -5,9 +5,11 @@ import SwiftUI
 // Has filter tabs (All, Escalated, High Risk), sort option, and scrollable cards.
 
 struct PendingApprovalsView: View {
-    
     // The shared view model with all pending approval data
     var viewModel: ManagerViewModel
+    
+    // API view model for real server data
+    @State var apiViewModel = ManagerApplicationAPIViewModel()
     
     // The search text for filtering by borrower name
     @State private var searchText = ""
@@ -29,50 +31,55 @@ struct PendingApprovalsView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            
-            
             ScrollView {
                 VStack(spacing: 18) {
-                    
+
                     // MARK: - Search Bar
                     searchBar
                         .padding(.top, 4)
-                    
-                    // MARK: - Filter Tabs
-                    filterTabs
-                    
-                    // MARK: - Status Bar (count + sort)
+
+                    // MARK: - Segmented Filter
+                    Picker("Filter", selection: $selectedFilter) {
+                        Text("All").tag(ApprovalFilter.all)
+                        Text("Escalated").tag(ApprovalFilter.inReview)
+                        Text("Disbursed").tag(ApprovalFilter.approved)
+                        Text("Rejected").tag(ApprovalFilter.rejected)
+                    }
+                    .pickerStyle(.segmented)
+
+                    // MARK: - Status Bar
                     statusBar
-                    
+
                     // MARK: - Approval Cards List
                     ForEach(sortedItems) { item in
-                        if let detailItem = viewModel.buildLoanDetail(for: item.id) {
+                        let isPreview = isRunningInPreview()
+                        // Look in both escalated and all-applications lists
+                        let serverApp = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                            ?? apiViewModel.allApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                        let detailItem = serverApp?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
+                        if let detailItem = detailItem {
+                            let appStatus = serverApp?.status ?? item.status
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
+                                serverApplication: serverApp,
+                                applicationStatus: appStatus,
                                 onApprove: { viewModel.processApplication(id: item.id) },
-                                onReject: { viewModel.processApplication(id: item.id) },
-                                onSendBack: { viewModel.processApplication(id: item.id) }
+                                onReject:  { viewModel.processApplication(id: item.id) },
+                                onSendBack: { viewModel.processApplication(id: item.id) },
+                                apiViewModel: apiViewModel,
+                                serverApplicationId: serverApp?.id
                             )) {
                                 ApprovalCardView(
                                     item: item,
-                                    onApprove: {
-                                        viewModel.processApplication(id: item.id)
-                                    },
-                                    onReject: {
-                                        viewModel.processApplication(id: item.id)
-                                    },
-                                    onSendBack: {
-                                        viewModel.processApplication(id: item.id)
-                                    }
+                                    showActions: selectedFilter == .all,
+                                    onApprove:  { viewModel.processApplication(id: item.id) },
+                                    onReject:   { viewModel.processApplication(id: item.id) },
+                                    onSendBack: { viewModel.processApplication(id: item.id) }
                                 )
                             }
-                            .buttonStyle(.plain) // Prevent the card from looking like a default button
+                            .buttonStyle(.plain)
                         } else {
-                            // Fallback if data is somehow missing
-                            ApprovalCardView(
-                                item: item,
-                                onApprove: {}, onReject: {}, onSendBack: {}
-                            )
+                            ApprovalCardView(item: item, showActions: selectedFilter == .all, onApprove: {}, onReject: {}, onSendBack: {})
                         }
                     }
                 }
@@ -87,19 +94,23 @@ struct PendingApprovalsView: View {
         )
         .navigationTitle("Applications")
         .navigationBarTitleDisplayMode(.large)
+        .task {
+            await apiViewModel.loadEscalatedApplications()
+            await apiViewModel.loadAllApplications()
+        }
     }
     
 
     // MARK: - Search Bar
-    
+
     private var searchBar: some View {
         HStack {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            
+
             TextField("Search borrower or loan...", text: $searchText)
                 .font(.subheadline)
-            
+
             if !searchText.isEmpty {
                 Button(action: { searchText = "" }) {
                     Image(systemName: "xmark.circle.fill")
@@ -117,55 +128,22 @@ struct PendingApprovalsView: View {
     }
     
     // MARK: - Status Bar
-    // Shows "X awaiting your decision" and sort dropdown
-    
+
     private var statusBar: some View {
         HStack {
-            Text("\(filteredItems.count) awaiting your decision")
+            let label: String = {
+                switch selectedFilter {
+                case .all:      return "\(filteredItems.count) total applications"
+                case .inReview: return "\(filteredItems.count) awaiting decision"
+                case .approved: return "\(filteredItems.count) disbursed"
+                case .rejected: return "\(filteredItems.count) rejected"
+                case .pending:  return "\(filteredItems.count) pending"
+                }
+            }()
+            Text(label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            
             Spacer()
-            
-            // Sort dropdown button
-            Menu {
-                // Sort by newest first
-                Button(action: { selectedSort = .newest }) {
-                    Label("Newest", systemImage: selectedSort == .newest ? "checkmark" : "")
-                }
-                
-                // Sort by oldest first
-                Button(action: { selectedSort = .oldest }) {
-                    Label("Oldest", systemImage: selectedSort == .oldest ? "checkmark" : "")
-                }
-                
-                // Sort by highest amount first
-                Button(action: { selectedSort = .amountHighest }) {
-                    Label("Amount: High to Low", systemImage: selectedSort == .amountHighest ? "checkmark" : "")
-                }
-                
-                // Sort by risk level (high risk first)
-                Button(action: { selectedSort = .riskHighest }) {
-                    Label("Risk: High to Low", systemImage: selectedSort == .riskHighest ? "checkmark" : "")
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("Sort: \(selectedSort.label)")
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
-                    
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.primary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule()
-                        .fill(Color(uiColor: .systemGray6))
-                )
-            }
         }
     }
     
@@ -173,72 +151,45 @@ struct PendingApprovalsView: View {
     // Returns the items based on selected filter and search text
     
     private var filteredItems: [PendingApprovalItem] {
+        let isUsingAPI = !apiViewModel.escalatedApplications.isEmpty || !apiViewModel.allApplications.isEmpty
+        let isPreview = isRunningInPreview()
+
+        let allItems: [PendingApprovalItem] = (isUsingAPI || !isPreview)
+            ? apiViewModel.allApplications.map { $0.toPendingApprovalItem() }
+            : viewModel.pendingApprovalItems
+
+        let escalatedItems: [PendingApprovalItem] = (isUsingAPI || !isPreview)
+            ? apiViewModel.escalatedApplications.map { $0.toPendingApprovalItem() }
+            : viewModel.escalatedApprovalItems
+
         let baseItems: [PendingApprovalItem]
         switch selectedFilter {
         case .all:
-            baseItems = viewModel.pendingApprovalItems
-        case .escalated:
-            baseItems = viewModel.escalatedApprovalItems
-        case .highRisk:
-            baseItems = viewModel.highRiskApprovalItems
+            // Show all non-draft applications the manager is involved with
+            baseItems = allItems
+        case .pending:
+            // Escalated = awaiting manager decision
+            baseItems = escalatedItems
+        case .inReview:
+            // Escalated = awaiting manager decision
+            baseItems = escalatedItems
+        case .approved:
+            // Disbursed loans
+            baseItems = allItems.filter { $0.status == "disbursed" || $0.status == "approved" }
+        case .rejected:
+            // Rejected or sent back to officer
+            baseItems = allItems.filter { $0.status == "rejected" || $0.status == "under_review" }
         }
-        
-        if searchText.isEmpty {
-            return baseItems
-        } else {
-            return baseItems.filter { item in
-                item.borrowerName.localizedCaseInsensitiveContains(searchText) ||
-                item.loanType.localizedCaseInsensitiveContains(searchText) ||
-                item.applicationCode.localizedCaseInsensitiveContains(searchText)
-            }
+
+        if searchText.isEmpty { return baseItems }
+        return baseItems.filter { item in
+            item.borrowerName.localizedCaseInsensitiveContains(searchText) ||
+            item.loanType.localizedCaseInsensitiveContains(searchText) ||
+            item.applicationCode.localizedCaseInsensitiveContains(searchText)
         }
     }
     
-    // MARK: - Filter Tabs View
-    
-    private var filterTabs: some View {
-        HStack(spacing: 8) {
-            filterTabButton(title: "All", filter: .all, count: viewModel.pendingApprovalItems.count)
-            filterTabButton(title: "Escalated", filter: .escalated, count: viewModel.escalatedApprovalItems.count)
-            filterTabButton(title: "High Risk", filter: .highRisk, count: viewModel.highRiskApprovalItems.count)
-        }
-        .padding(4)
-        .background(Color(uiColor: .systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-    }
-    
-    private func filterTabButton(title: String, filter: ApprovalFilter, count: Int) -> some View {
-        let isSelected = selectedFilter == filter
-        return Button(action: {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                selectedFilter = filter
-            }
-        }) {
-            HStack(spacing: 6) {
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(isSelected ? .bold : .medium)
-                
-                Text("\(count)")
-                    .font(.caption2)
-                    .fontWeight(.bold)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(isSelected ? Color(red: 0.48, green: 0.18, blue: 0.95) : Color(uiColor: .systemGray4))
-                    .foregroundStyle(isSelected ? .white : .secondary)
-                    .clipShape(Capsule())
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? Color(uiColor: .systemBackground) : Color.clear)
-                    .shadow(color: isSelected ? .black.opacity(0.06) : .clear, radius: 4, y: 1)
-            )
-            .foregroundStyle(isSelected ? Color(red: 0.48, green: 0.18, blue: 0.95) : .secondary)
-        }
-        .buttonStyle(.plain)
-    }
+
     
     // MARK: - Sorted Items
     // Applies the selected sort order to the filtered items
@@ -273,9 +224,11 @@ struct PendingApprovalsView: View {
 // The three filter tabs on the screen
 
 enum ApprovalFilter {
-    case all        // Show all pending approvals
-    case escalated  // Show only escalated by officer
-    case highRisk   // Show only high/very-high risk
+    case all
+    case pending
+    case inReview
+    case approved
+    case rejected
 }
 
 // MARK: - Sort Options

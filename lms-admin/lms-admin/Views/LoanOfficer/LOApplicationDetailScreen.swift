@@ -8,6 +8,8 @@ struct LOApplicationDetailScreen: View {
 
     var viewModel: LoanOfficerViewModel
     let application: LOLoanApplication
+    var apiViewModel: LOApplicationAPIViewModel? = nil
+    var serverApplicationId: String? = nil
     @State private var selectedTab   = 0
     @State private var documents: [LOKYCDocument] = []
     @State private var recommendedRate = ""
@@ -294,7 +296,12 @@ extension LOApplicationDetailScreen {
     var actionButtonsSection: some View {
         VStack(spacing: 12) {
             NavigationLink {
-                LORemarksApprovalScreen(viewModel: viewModel, application: application)
+                LORemarksApprovalScreen(
+                    viewModel: viewModel,
+                    application: application,
+                    apiViewModel: apiViewModel,
+                    serverApplicationId: serverApplicationId
+                )
             } label: {
                 LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
             }

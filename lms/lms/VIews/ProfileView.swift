@@ -17,6 +17,10 @@ struct ProfileView: View {
     @State private var email = ""
     @State private var phone = ""
 
+    @State private var showCorrectApplication = false
+    @State private var showCorrectApplicationApp: LoanApplication?
+    @State private var showCorrectApplicationProduct: LoanProduct?
+
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
     private var kycProfile: KYCProfile?     { session.kycProfile }
@@ -36,7 +40,7 @@ struct ProfileView: View {
                     if let kyc = kycProfile, !kyc.documents.isEmpty {
                         KYCDocumentsCard(
                             kycProfile: kyc,
-                            onReupload: { activeSheet = .kyc }
+                            onReupload: { showKYCForm = true }
                         )
                     } else {
                         StartKYCCard(
@@ -188,11 +192,22 @@ struct ProfileView: View {
                 .frame(maxWidth: .infinity, minHeight: 200)
             }
         }
+        .refreshable {
+            await viewModel.refreshProfile()
+        }
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showKYCForm) {
             KYCFormView(viewModel: viewModel)
+        }
+        .fullScreenCover(isPresented: $showCorrectApplication) {
+            if let app = showCorrectApplicationApp, let product = showCorrectApplicationProduct {
+                NavigationStack {
+                    LoanApplicationFlowView(product: product, existingApplication: app)
+                }
+                .environment(viewModel)
+            }
         }
         .sheet(item: $activeSheet) { sheet in
             sheetView(sheet)
@@ -209,6 +224,9 @@ struct ProfileView: View {
             if let profile = profile {
                 email = profile.email ?? ""
                 phone = profile.phone ?? ""
+            }
+            Task {
+                await viewModel.refreshProfile()
             }
         }
         .onChange(of: profile?.id) { _, _ in
@@ -232,14 +250,20 @@ struct ProfileView: View {
                         }
                     }
                 }
-            case .kyc:
-                KYCManagementSheet(viewModel: viewModel, profile: profile, kycProfile: kycProfile) {
-                    activeSheet = nil
-                }
             case .kycDetails:
                 KYCTrackingDetailsSheet(kycProfile: kycProfile)
             case .application(let application):
-                ApplicationDetailsSheet(application: application)
+                ApplicationDetailsSheet(application: application) {
+                    activeSheet = nil
+                    // Wait for sheet dismissal
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                        if let product = viewModel.dataStore.products.first(where: { $0.id == application.loanProductId }) {
+                            showCorrectApplicationApp = application
+                            showCorrectApplicationProduct = product
+                            showCorrectApplication = true
+                        }
+                    }
+                }
             case .contact(let kind):
                 ContactDetailsSheet(kind: kind, email: $email, phone: $phone) {
                     if var updatedProfile = profile {
@@ -272,8 +296,8 @@ struct ProfileView: View {
     }
 
     private func maskedPAN(_ pan: String?) -> String? {
-        guard let pan = pan, pan.count == 10 else { return pan }
-        return String(pan.prefix(5)) + "XXXXX"
+        guard let pan = pan, pan.count >= 4 else { return pan }
+        return "XXXXXX" + String(pan.suffix(4))
     }
 
     private func maskedAadhaar(_ aadhar: String?) -> String? {
@@ -286,7 +310,6 @@ struct ProfileView: View {
 
 private enum ProfileSheet: Identifiable {
     case editProfile
-    case kyc
     case kycDetails
     case application(LoanApplication)
     case contact(ContactDetailKind)
@@ -297,7 +320,6 @@ private enum ProfileSheet: Identifiable {
     var id: String {
         switch self {
         case .editProfile: return "editProfile"
-        case .kyc: return "kyc"
         case .kycDetails: return "kycDetails"
         case .application(let application): return "application-\(application.id)"
         case .contact(let kind): return "contact-\(kind.rawValue)"
@@ -454,8 +476,9 @@ private struct KYCDocumentsCard: View {
                 KYCDocRow(document: doc)
             }
 
-            if kycProfile.needsReupload {
-                Button("Re-upload Required Documents", action: onReupload)
+            let hasRejectedDocs = kycProfile.documents.contains { $0.verificationStatus == .rejected || $0.reuploadRequired }
+            if kycProfile.needsReupload || hasRejectedDocs {
+                Button("Re-submit Documents", action: onReupload)
                     .font(.footnote.bold())
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
@@ -671,12 +694,13 @@ private struct ProfileAllApplicationsTrackerCard: View {
         case .disbursed: return "Disbursed"
         case .active: return "Active"
         case .closed: return "Closed"
+        case .escalated: return "Escalated"
         }
     }
 
     private func applicationStatusColor(_ status: ApplicationStatus) -> Color {
         switch status {
-        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.success
+        case .approved, .disbursed, .active, .escalated, .closed: return AppTheme.Colors.success
         case .draft, .submitted, .underReview: return AppTheme.Colors.warning
         case .rejected: return AppTheme.Colors.danger
         }
@@ -684,7 +708,7 @@ private struct ProfileAllApplicationsTrackerCard: View {
 
     private func applicationStatusBackground(_ status: ApplicationStatus) -> Color {
         switch status {
-        case .approved, .disbursed, .active, .closed: return AppTheme.Colors.successLight
+        case .approved, .disbursed, .active, .closed, .escalated: return AppTheme.Colors.successLight
         case .draft, .submitted, .underReview: return Color(hex: "FFF3E0")
         case .rejected: return Color(hex: "FFEBEB")
         }
@@ -760,7 +784,12 @@ private struct ProfileApplicationTrackerCard: View {
         ]
     }
 
+    private var isReturned: Bool {
+        application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil)
+    }
+
     private var statusBadge: String {
+        if isReturned { return "Returned for Changes" }
         switch application.status {
         case .submitted:   return "Submitted"
         case .underReview: return "Under Review"
@@ -768,6 +797,16 @@ private struct ProfileApplicationTrackerCard: View {
         case .disbursed:   return "Disbursed"
         default:           return application.status.rawValue.capitalized
         }
+    }
+
+    private var statusBadgeColor: Color {
+        if isReturned { return AppTheme.Colors.danger }
+        return Color(hex: "B45E00")
+    }
+
+    private var statusBadgeBackground: Color {
+        if isReturned { return Color(hex: "FFEBEB") }
+        return Color(hex: "FFF8E6")
     }
 
     private var submittedDate: String {
@@ -792,10 +831,10 @@ private struct ProfileApplicationTrackerCard: View {
                 Spacer()
                 Text(statusBadge)
                     .font(.caption2.bold())
-                    .foregroundColor(Color(hex: "B45E00"))
+                    .foregroundColor(statusBadgeColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color(hex: "FFF8E6"))
+                    .background(statusBadgeBackground)
                     .cornerRadius(20)
             }
 
@@ -1228,95 +1267,10 @@ private struct KYCTrackingDetailsSheet: View {
     }
 }
 
-private struct KYCManagementSheet: View {
-    @Environment(\.dismiss) private var dismiss
 
-    let viewModel: BorrowerViewModel
-    let profile: BorrowerProfile?
-    let kycProfile: KYCProfile?
-    let onDone: () -> Void
-
-    @State private var selectedType = "Aadhaar Card"
-    @State private var isSubmitting = false
-    @State private var errorMessage: String?
-
-    private let documentTypes = ["Aadhaar Card", "PAN Card", "Address Proof", "Salary Slip", "Bank Statement"]
-
-    var body: some View {
-        List {
-            Section {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Verification status")
-                            .font(.footnote.bold())
-                        KYCStatusBadge(status: kycProfile?.overallStatus ?? .pending)
-                    }
-                    Spacer()
-                }
-                if let docs = kycProfile?.documents, !docs.isEmpty {
-                    ForEach(docs) { doc in
-                        KYCDocRow(document: doc)
-                    }
-                }
-            }
-
-            Section("Upload Document") {
-                Picker("Document type", selection: $selectedType) {
-                    ForEach(documentTypes, id: \.self) { type in
-                        Text(type).tag(type)
-                    }
-                }
-                Button {
-                    submitDocument()
-                } label: {
-                    if isSubmitting {
-                        ProgressView()
-                    } else {
-                        Label("Submit for Review", systemImage: "arrow.up.doc.fill")
-                    }
-                }
-                .disabled(isSubmitting)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundColor(AppTheme.Colors.danger)
-                }
-            }
-        }
-        .navigationTitle("Manage KYC")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { dismiss() }
-            }
-        }
-    }
-
-    private func submitDocument() {
-        guard profile != nil else { return }
-        isSubmitting = true
-        errorMessage = nil
-        Task {
-            do {
-                let url = URL(string: "https://lms.local/documents/\(UUID().uuidString).pdf")!
-                if let existing = kycProfile?.documents.first(where: { $0.documentType == selectedType && $0.reuploadRequired }) {
-                    try await viewModel.reuploadKYCDocument(documentId: existing.id, documentType: selectedType, documentUrl: url)
-                } else {
-                    try await viewModel.uploadKYCDocument(documentType: selectedType, documentUrl: url)
-                }
-                isSubmitting = false
-                onDone()
-            } catch {
-                isSubmitting = false
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-}
-
-private struct ApplicationDetailsSheet: View {
+struct ApplicationDetailsSheet: View {
     let application: LoanApplication
+    let onCorrect: () -> Void
 
     var body: some View {
         List {
@@ -1336,10 +1290,34 @@ private struct ApplicationDetailsSheet: View {
                 if let rejectionReason = application.rejectionReason {
                     detail("Rejection reason", rejectionReason)
                 }
+                if let officerRemarks = application.officerRemarks {
+                    detail("Officer remarks", officerRemarks)
+                }
+                if let managerRemarks = application.managerRemarks {
+                    detail("Manager remarks", managerRemarks)
+                }
             }
         }
         .navigationTitle("Application Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil) {
+                ToolbarItem(placement: .bottomBar) {
+                    Button {
+                        onCorrect()
+                    } label: {
+                        Text("Correct Application")
+                            .font(.headline)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(AppTheme.Colors.primary)
+                            .cornerRadius(12)
+                    }
+                    .padding()
+                }
+            }
+        }
     }
 
     private func detail(_ title: String, _ value: String) -> some View {

@@ -21,6 +21,7 @@ struct UploadedDocumentItem: Identifiable {
     var fileName: String
     var fileURL: URL
     var fileType: AttachedFileType
+    var fileData: Data?  // Raw bytes for S3 upload; nil when item is a pre-existing remote URL
 }
 
 enum AttachedFileType {
@@ -230,6 +231,7 @@ final class LoanApplicationFlowViewModel {
     // Derived
     let product: LoanProduct
     var draftApplication: LoanApplication?
+    var existingApplicationId: UUID?
 
     var requiredDocuments: [LoanDocumentRequirement] {
         LoanDocumentRequirement.requirements(for: product.loanType)
@@ -256,10 +258,29 @@ final class LoanApplicationFlowViewModel {
         return requestedAmount * r * pow(1 + r, n) / (pow(1 + r, n) - 1)
     }
 
-    init(product: LoanProduct) {
+    init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
         self.product = product
-        self.requestedAmount = (product.minimumAmount + product.maximumAmount) / 2
-        self.tenureMonths = (product.minimumTenure + product.maximumTenure) / 2
+        self.existingApplicationId = existingApplication?.id
+        self.requestedAmount = existingApplication?.requestedAmount ?? (product.minimumAmount + product.maximumAmount) / 2
+        self.tenureMonths = existingApplication?.tenureMonths ?? (product.minimumTenure + product.maximumTenure) / 2
+        if let existing = existingApplication {
+            self.draftApplication = existing
+            
+            // Map existing documents so the user doesn't have to re-upload them.
+            let requirements = LoanDocumentRequirement.requirements(for: product.loanType)
+            self.uploadedDocuments = existing.documents.compactMap { doc in
+                guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
+                // Use a dummy local URL for the sake of the UI model; when submitted, we can skip re-uploading these
+                // if they are remote URLs. The UI can display remote URLs if we adjust it, but for now just map it.
+                let fileType: AttachedFileType = doc.documentUrl.absoluteString.lowercased().hasSuffix(".pdf") ? .pdf : .image
+                return UploadedDocumentItem(
+                    requiredType: req,
+                    fileName: doc.name,
+                    fileURL: doc.documentUrl,
+                    fileType: fileType
+                )
+            }
+        }
     }
 
     // MARK: - Auto-fill from KYC profile + BorrowerProfile
@@ -269,18 +290,22 @@ final class LoanApplicationFlowViewModel {
         firstName    = profile.firstName
         lastName     = profile.lastName
         gender       = profile.gender ?? ""
-        panNumber    = profile.panNumber ?? ""
+        if let dob   = profile.dateOfBirth { dateOfBirth = dob }
+
+        // On the iOS side, all profile data lives in BorrowerProfile.
+        // The backend syncs kyc_profiles fields back into BorrowerProfile on fetch.
+        panNumber    = profile.panNumber    ?? ""
         aadharNumber = profile.aadharNumber ?? ""
         addressLine1 = profile.currentAddressLine1 ?? ""
         addressLine2 = profile.currentAddressLine2 ?? ""
-        city         = profile.currentCity ?? ""
-        state        = profile.currentState ?? ""
+        city         = profile.currentCity    ?? ""
+        state        = profile.currentState   ?? ""
         pincode      = profile.currentPincode ?? ""
-        occupation   = profile.occupation ?? ""
+        occupation   = profile.occupation  ?? ""
         companyName  = profile.companyName ?? ""
-        if let dob   = profile.dateOfBirth { dateOfBirth = dob }
-        if let inc   = profile.monthlyIncome { monthlyIncome = String(format: "%.0f", inc) }
-        if let debt  = profile.existingDebts { existingDebts = String(format: "%.0f", debt) }
+
+        if let inc  = profile.monthlyIncome  { monthlyIncome = String(format: "%.0f", inc) }
+        if let debt = profile.existingDebts  { existingDebts = String(format: "%.0f", debt) }
     }
 
     // MARK: - Document attach / remove
@@ -320,35 +345,55 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Create draft application
-            var app = try vm.createNewLoanApplication(
+            // 1. Create application on server
+            var app = try await vm.createLoanApplicationOnServer(
                 productId: product.id,
                 requestedAmount: requestedAmount,
                 tenureMonths: tenureMonths
             )
 
-            // 2. Build updated BorrowerProfile from Step 2 edits and persist
-            // (We write back only if the user changed something.)
-            // Note: BorrowerViewModel does not expose updateProfile directly,
-            // so we save via the dataStore-aware path used in completeOnboarding.
+            // 2. Persist any edits the user made in Step 2 back to the KYC profile
+            if var updatedProfile = vm.session.profile {
+                updatedProfile.occupation   = occupation.isEmpty ? updatedProfile.occupation : occupation
+                updatedProfile.companyName  = companyName.isEmpty ? updatedProfile.companyName : companyName
+                updatedProfile.monthlyIncome = Double(monthlyIncome)
+                updatedProfile.existingDebts = Double(existingDebts)
+                updatedProfile.currentAddressLine1 = addressLine1.isEmpty ? updatedProfile.currentAddressLine1 : addressLine1
+                updatedProfile.currentAddressLine2 = addressLine2.isEmpty ? updatedProfile.currentAddressLine2 : addressLine2
+                updatedProfile.currentCity    = city.isEmpty    ? updatedProfile.currentCity    : city
+                updatedProfile.currentState   = state.isEmpty   ? updatedProfile.currentState   : state
+                updatedProfile.currentPincode = pincode.isEmpty ? updatedProfile.currentPincode : pincode
+                try? await vm.updateProfile(updatedProfile)
+            }
 
-            // 3. Attach uploaded documents to application
-            let userId = vm.session.profile?.userId ?? UUID()
+            // 3. Upload documents to S3 then attach to application
             for item in uploadedDocuments {
-                let doc = LoanDocument(
+                // If the file is a local URL (not already on S3), upload it first
+                var remoteUrl = item.fileURL
+                if !item.fileURL.absoluteString.hasPrefix("http") {
+                    // Try fileData first, then fall back to reading from the local URL
+                    let dataToUpload = item.fileData ?? (try? Data(contentsOf: item.fileURL))
+                    if let fileData = dataToUpload {
+                        let mimeType = item.fileType == .pdf ? "application/pdf" : "image/jpeg"
+                        remoteUrl = try await vm.uploadMediaToS3(
+                            fileData: fileData,
+                            filename: item.fileName,
+                            mimeType: mimeType
+                        )
+                    }
+                }
+                try await vm.addDocumentToApplicationOnServer(
                     applicationId: app.id,
                     documentType: item.requiredType.documentType,
                     name: item.fileName,
-                    documentUrl: item.fileURL,
-                    uploadedBy: userId
+                    documentUrl: remoteUrl
                 )
-                try await vm.addDocumentToApplication(doc, applicationId: app.id)
                 // Refresh local app reference after each mutation
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app
             }
 
             // 4. Submit
-            try await vm.submitLoanApplication(app)
+            try await vm.submitLoanApplicationOnServer(app.id)
 
             submittedApplication = vm.session.applications.first(where: { $0.id == app.id })
             isSubmitted = true
