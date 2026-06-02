@@ -21,6 +21,10 @@ struct ProfileView: View {
     @State private var showCorrectApplicationApp: LoanApplication?
     @State private var showCorrectApplicationProduct: LoanProduct?
 
+    @AppStorage("isBiometricEnabled") private var isBiometricEnabled = false
+    @State private var showBiometricSettingsAlert = false
+    @State private var biometricToggleAction: Bool = false
+
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
     private var kycProfile: KYCProfile?     { session.kycProfile }
@@ -160,6 +164,16 @@ struct ProfileView: View {
                                 title: "Help & Support",
                                 value: "FAQs and contact us",
                                 action: { activeSheet = .support }
+                            ),
+                            ProfileDetailRow(
+                                icon: "faceid",
+                                tint: "7E58F4",
+                                title: "Biometric Login",
+                                value: isBiometricEnabled ? "Enabled" : "Disabled",
+                                action: {
+                                    biometricToggleAction = !isBiometricEnabled
+                                    showBiometricSettingsAlert = true
+                                }
                             )
                         ])
                     }
@@ -219,6 +233,20 @@ struct ProfileView: View {
             }
         } message: {
             Text("You can sign back in with your registered mobile number.")
+        }
+        .alert(biometricToggleAction ? "Enable Biometric Login?" : "Disable Biometric Login?", isPresented: $showBiometricSettingsAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Confirm") {
+                if biometricToggleAction {
+                    // Turn on
+                    isBiometricEnabled = true
+                } else {
+                    // Turn off
+                    AuthViewModel().removeBiometricCredentials()
+                }
+            }
+        } message: {
+            Text(biometricToggleAction ? "You will be prompted to authenticate when logging in next time to secure your credentials." : "This will remove your saved biometric credentials.")
         }
         .onAppear {
             if let profile = profile {

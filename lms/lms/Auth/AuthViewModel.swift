@@ -8,6 +8,7 @@
 
 import Foundation
 import Observation
+import SwiftUI
 
 @Observable
 public final class AuthViewModel {
@@ -52,6 +53,17 @@ public final class AuthViewModel {
     public var otpVerified: Bool = false
     public var resetPasswordSuccess: Bool = false
     public var shouldShowKYCAfterSignUp: Bool = false
+    
+    // MARK: - Biometric Settings
+    public var isBiometricEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "isBiometricEnabled") }
+        set { UserDefaults.standard.set(newValue, forKey: "isBiometricEnabled") }
+    }
+    
+    public var hasPromptedForBiometrics: Bool {
+        get { UserDefaults.standard.bool(forKey: "hasPromptedForBiometrics") }
+        set { UserDefaults.standard.set(newValue, forKey: "hasPromptedForBiometrics") }
+    }
     
     // MARK: - Mock SignUp Cache for restoreSession mapping
     public struct MockSignUpData {
@@ -118,6 +130,41 @@ public final class AuthViewModel {
             self.errorMessage = error.localizedDescription
             return false
         }
+    }
+    
+    /// Biometric sign in action
+    public func performBiometricLogin() async -> Bool {
+        let success = await BiometricAuthManager.shared.authenticateUser(reason: "Log in with your biometrics")
+        guard success else {
+            return false
+        }
+        
+        guard let emailData = KeychainHelper.shared.read(service: "com.lms.app", account: "biometricEmail"),
+              let passwordData = KeychainHelper.shared.read(service: "com.lms.app", account: "biometricPassword"),
+              let email = String(data: emailData, encoding: .utf8),
+              let password = String(data: passwordData, encoding: .utf8) else {
+            DispatchQueue.main.async {
+                self.errorMessage = "Saved credentials not found. Please log in manually."
+            }
+            return false
+        }
+        
+        return await signIn(email: email, password: password)
+    }
+    
+    public func saveBiometricCredentials(email: String, password: String) {
+        if let emailData = email.data(using: .utf8), let passwordData = password.data(using: .utf8) {
+            KeychainHelper.shared.save(emailData, service: "com.lms.app", account: "biometricEmail")
+            KeychainHelper.shared.save(passwordData, service: "com.lms.app", account: "biometricPassword")
+            isBiometricEnabled = true
+            hasPromptedForBiometrics = true
+        }
+    }
+    
+    public func removeBiometricCredentials() {
+        KeychainHelper.shared.delete(service: "com.lms.app", account: "biometricEmail")
+        KeychainHelper.shared.delete(service: "com.lms.app", account: "biometricPassword")
+        isBiometricEnabled = false
     }
     
     /// Real sign up action
