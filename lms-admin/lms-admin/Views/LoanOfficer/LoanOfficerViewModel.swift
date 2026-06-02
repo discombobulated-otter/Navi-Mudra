@@ -135,31 +135,6 @@ class LoanOfficerViewModel {
         return pendingTasks
     }
     
-    // MARK: - Analytics (Backend Connected)
-    
-    public var monthlyDisbursementTarget: Double = 0.0 // In Crores (e.g. 10.0)
-    public var monthlyDisbursementReached: Double = 0.0 // In Crores (e.g. 8.4)
-    public var disbursementTargetProgress: Double {
-        guard monthlyDisbursementTarget > 0 else { return 0.0 }
-        return monthlyDisbursementReached / monthlyDisbursementTarget
-    }
-    
-    public var kycApprovalRate: Double = 0.0 // Percentage
-    public var avgUnderwriteTime: Double = 0.0 // In Days
-    public var collectionEfficiency: Double = 0.0 // Percentage
-    public var overdueRecovery: Double = 0.0 // Percentage
-    public var nplRatio: Double = 0.0 // Percentage
-    
-    public struct LORecentActivity: Identifiable {
-        public let id = UUID()
-        public let title: String
-        public let subtitle: String
-        public let icon: String
-        public let color: Color
-    }
-    
-    public var recentActivities: [LORecentActivity] = []
-    
     // MARK: - Actions
     
     // Submits the officer's recommendation and forwards to the Manager

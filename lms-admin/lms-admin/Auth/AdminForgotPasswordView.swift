@@ -101,7 +101,7 @@ struct AdminForgotPasswordView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
-                    .buttonBorderShape(.roundedRectangle(radius: 50))
+                    .buttonBorderShape(.roundedRectangle(radius: 12))
                     .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || viewModel.isLoading)
                 }
                 .padding()

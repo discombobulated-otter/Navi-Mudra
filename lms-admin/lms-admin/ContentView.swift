@@ -73,7 +73,7 @@ struct ContentView: View {
                             AnalyticsBlock(
                                 icon: "doc.text.magnifyingglass",
                                 title: "KYC Pending",
-                                value: "0 Application",
+                                value: "14 Application",
                                 color: AppTheme.Colors.warning,
                                 lightColor: AppTheme.Colors.warningLight
                             )
@@ -81,7 +81,7 @@ struct ContentView: View {
                             AnalyticsBlock(
                                 icon: "checkmark.shield.fill",
                                 title: "Risk Assessments",
-                                value: "0 Calculated",
+                                value: "48 Calculated",
                                 color: AppTheme.Colors.success,
                                 lightColor: AppTheme.Colors.successLight
                             )
@@ -89,7 +89,7 @@ struct ContentView: View {
                             AnalyticsBlock(
                                 icon: "clock.badge.checkmark",
                                 title: "Pending Tasks",
-                                value: "0 Assigned",
+                                value: "8 Assigned",
                                 color: AppTheme.Colors.primary,
                                 lightColor: AppTheme.Colors.primaryLight
                             )
@@ -97,7 +97,7 @@ struct ContentView: View {
                             AnalyticsBlock(
                                 icon: "arrow.triangle.2.circlepath.doc.on.clipboard",
                                 title: "Audit Log Count",
-                                value: "0 Logs",
+                                value: "152 Logs",
                                 color: AppTheme.Colors.textSecondary,
                                 lightColor: Color(hex: "F2F2F2")
                             )
@@ -182,29 +182,8 @@ struct AnalyticsBlock: View {
     let lightColor: Color
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: icon)
-                .font(.headline)
-                .foregroundStyle(color)
-                .padding(10)
-                .background(lightColor)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(AppTheme.Font.caption)
-                    .foregroundStyle(AppTheme.Colors.textSecondary)
-                
-                Text(value)
-                    .font(AppTheme.Font.callout)
-                    .fontWeight(.bold)
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(AppTheme.Colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        // Launch the Manager Tab View with sample data
+        ManagerTabView(viewModel: ManagerViewModel.preview())
     }
 }
 
