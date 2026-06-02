@@ -49,7 +49,7 @@ struct OfficerView: View {
                 .ignoresSafeArea()
         )
         .navigationTitle("Officers")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .task {
             await viewModel.fetchOfficersFromAPI()
         }
