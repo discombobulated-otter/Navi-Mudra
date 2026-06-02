@@ -169,7 +169,7 @@ struct AdminProfileView: View {
             }
         }
         .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .background(AppTheme.Colors.background.ignoresSafeArea())
     }
 }
