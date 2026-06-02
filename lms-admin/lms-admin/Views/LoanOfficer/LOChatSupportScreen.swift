@@ -294,6 +294,9 @@ struct LOChatThreadView: View {
             await chatViewModel.loadMessages(applicationId: applicationId)
             scrollTrigger = UUID()
         }
+        .onDisappear {
+            chatViewModel.disconnectWebSocket()
+        }
     }
     
     func sendMessage() {

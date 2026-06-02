@@ -116,6 +116,9 @@ struct ChatScreen: View {
             await chatViewModel.loadMessages(applicationId: applicationId.uuidString.lowercased())
             scrollTrigger = UUID()
         }
+        .onDisappear {
+            chatViewModel.disconnectWebSocket()
+        }
     }
 
     // MARK: - Header Bar
@@ -159,11 +162,10 @@ struct ChatScreen: View {
         let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         
+        messageText = ""
+        
         Task {
-            let success = await chatViewModel.sendMessage(applicationId: applicationId.uuidString.lowercased(), text: text)
-            if success {
-                messageText = ""
-            }
+            let _ = await chatViewModel.sendMessage(applicationId: applicationId.uuidString.lowercased(), text: text)
             scrollTrigger = UUID()
         }
     }

@@ -5,6 +5,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus } from '@prisma/client';
+import { broadcastToApplicationRoom } from '../../config/websocket';
 
 export class MessageController {
 
@@ -193,6 +194,9 @@ export class MessageController {
       },
     });
 
+    // Broadcast message via WebSockets to subscribed app clients
+    broadcastToApplicationRoom(applicationId, newMessage);
+
     // Notify the borrower about the new message
     if (application.borrower) {
       await prisma.notification.create({
@@ -340,6 +344,9 @@ export class MessageController {
         sender: { select: { name: true, email: true } },
       },
     });
+
+    // Broadcast message via WebSockets to subscribed app clients
+    broadcastToApplicationRoom(applicationId, newMessage);
 
     // Notify the assigned officer about the new message
     if (application.assignedOfficer) {
