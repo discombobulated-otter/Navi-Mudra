@@ -3,6 +3,7 @@ import { env } from './config/env';
 import { logger } from './config/logger';
 import { prisma } from './config/prisma';
 import { initEmiReminderJob } from './jobs/emiReminder.job';
+import { initWebSocket } from './config/websocket';
 
 const PORT = env.PORT;
 
@@ -12,6 +13,9 @@ const server = app.listen(PORT, () => {
   // Initialize Cron Jobs
   initEmiReminderJob();
 });
+
+// Initialize WebSocket Server
+initWebSocket(server);
 
 // Graceful Shutdown
 const unexpectedErrorHandler = (error: Error) => {
