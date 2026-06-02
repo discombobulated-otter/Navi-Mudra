@@ -32,7 +32,7 @@ struct LOSanctionLetterScreen: View {
         .background(AppTheme.Colors.background)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            editableRate   = application.recommendedRate ?? application.interestRate
+            editableRate   = application.interestRate
             editableTenure = application.tenure
         }
     }

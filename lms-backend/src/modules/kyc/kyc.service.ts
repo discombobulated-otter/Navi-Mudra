@@ -361,6 +361,19 @@ export class KycService {
         where: { id: kyc.borrowerId },
         data: { assignedLoanOfficerId: officer.id },
       });
+
+      const officerUser = await prisma.user.findUnique({ where: { id: officer.userId } });
+      if (officerUser) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: officerUser.id,
+          type: 'general',
+          title: 'New KYC Assigned',
+          message: `A new KYC profile has been assigned to you for review.`,
+          recipientEmail: officerUser.email,
+          recipientName: officer.name,
+        });
+      }
     }
   }
 

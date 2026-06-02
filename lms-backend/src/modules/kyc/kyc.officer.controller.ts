@@ -144,7 +144,11 @@ export class KycOfficerController {
     // Ensure the document belongs to a KYC profile assigned to this officer
     const document = await prisma.kYCDocument.findFirst({
       where: { id: documentId },
-      include: { kycProfile: true }
+      include: { 
+        kycProfile: {
+          include: { borrower: { include: { user: true } } }
+        } 
+      }
     });
 
     if (!document || document.kycProfile.officerAssignedId !== officer.id) {
@@ -166,6 +170,16 @@ export class KycOfficerController {
       await prisma.kYCProfile.update({
         where: { id: document.kycProfileId },
         data: { overallStatus: 'reupload_required' },
+      });
+
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: document.kycProfile.borrower.userId,
+        type: 'general',
+        title: 'Document Re-upload Required',
+        message: `Your document (${document.documentType}) was rejected. Notes: ${officerNotes || 'Please upload a clearer version.'}`,
+        recipientEmail: (document as any).kycProfile.borrower.user.email,
+        recipientName: (document as any).kycProfile.borrower.user.name || (document as any).kycProfile.borrower.firstName,
       });
     }
 
@@ -204,6 +218,9 @@ export class KycOfficerController {
       where: { 
         id: kycId,
         officerAssignedId: officer.id 
+      },
+      include: {
+        borrower: { include: { user: true } }
       }
     });
 
@@ -218,6 +235,18 @@ export class KycOfficerController {
         verifiedAt: status === 'verified' ? new Date() : null,
       },
     });
+
+    if (status === 'verified') {
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: profile.borrower.userId,
+        type: 'general',
+        title: 'KYC Approved',
+        message: 'Your KYC documents have been successfully verified.',
+        recipientEmail: (profile as any).borrower.user.email,
+        recipientName: (profile as any).borrower.user.name || (profile as any).borrower.firstName,
+      });
+    }
 
     // Audit
     const kycAuditAction =

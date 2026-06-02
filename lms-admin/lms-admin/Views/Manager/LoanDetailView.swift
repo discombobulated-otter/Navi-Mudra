@@ -23,6 +23,10 @@ struct LoanDetailView: View {
     var apiViewModel: ManagerApplicationAPIViewModel? = nil
     var serverApplicationId: String? = nil
 
+    private var normalizedStatus: String {
+        applicationStatus.lowercased()
+    }
+
     @State private var selectedTab   = 0
     @State private var remarks       = ""
     @State private var showSendBack  = false
@@ -34,12 +38,17 @@ struct LoanDetailView: View {
     @State private var successMessage = ""
     @State private var selectedDocument: LOKYCDocument? = nil
     @State private var mutableSelectedDoc: LOKYCDocument? = nil
+    @State private var localServerApplication: LOServerApplication? = nil
+    
+    private var currentServerApp: LOServerApplication? {
+        localServerApplication ?? serverApplication
+    }
 
     @Environment(\.dismiss) private var dismiss
 
-    // Derived documents from serverApplication
+    // Derived documents from currentServerApp
     private var documents: [LOKYCDocument] {
-        serverApplication?.documents?.map { doc in
+        currentServerApp?.documents?.map { doc in
             let status: LODocumentStatus = doc.verified == true ? .verified : .pending
             return LOKYCDocument(
                 name: doc.name,
@@ -52,9 +61,9 @@ struct LoanDetailView: View {
         } ?? []
     }
 
-    // Risk profile derived from serverApplication KYC data
+    // Risk profile derived from currentServerApp KYC data
     private var riskProfile: LORiskProfile {
-        serverApplication?.toDisplayModel().riskProfile
+        currentServerApp?.toDisplayModel().riskProfile
             ?? LORiskProfile(
                 creditScore: detail.creditScore,
                 incomeStability: detail.monthlyIncome > 100_000 ? "Very Stable" : detail.monthlyIncome > 50_000 ? "Stable" : "Variable",
@@ -101,6 +110,9 @@ struct LoanDetailView: View {
                         Text("Info").tag(0)
                         Text("Documents").tag(1)
                         Text("Risk").tag(2)
+                        if normalizedStatus == "disbursed" || normalizedStatus == "active" {
+                            Text("EMI Schedule").tag(3)
+                        }
                     }
                     .pickerStyle(.segmented)
 
@@ -109,6 +121,7 @@ struct LoanDetailView: View {
                     case 0: infoSection
                     case 1: documentsSection
                     case 2: riskSection
+                    case 3: emiSection
                     default: infoSection
                     }
 
@@ -122,6 +135,16 @@ struct LoanDetailView: View {
         .background(Color(red: 0.95, green: 0.93, blue: 0.99).ignoresSafeArea())
         .overlay(alignment: .bottom) { bottomActions }
         .navigationBarHidden(true)
+        .onAppear {
+            disburseAmount = "\(Int(detail.amount))"
+        }
+        .task {
+            if let id = serverApplicationId ?? serverApplication?.id, let vm = apiViewModel {
+                if let detail = await vm.getApplicationDetail(id: id) {
+                    self.localServerApplication = detail
+                }
+            }
+        }
         .sheet(item: $selectedDocument) { doc in
             NavigationStack {
                 // Use a mutable binding so the viewer can update status locally
@@ -129,7 +152,7 @@ struct LoanDetailView: View {
                     get: { mutableSelectedDoc ?? doc },
                     set: { mutableSelectedDoc = $0 }
                 )
-                LODocumentViewerScreen(document: binding)
+                LODocumentViewerScreen(document: binding, isReadOnly: true)
             }
         }
         .onChange(of: selectedDocument) { _, newDoc in
@@ -172,11 +195,11 @@ struct LoanDetailView: View {
             // Personal info
             VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("Personal Information")
-                infoRow("Phone",   serverApplication?.borrower?.phone ?? "N/A")
+                infoRow("Phone",   currentServerApp?.borrower?.phone ?? "N/A")
                 Divider()
-                infoRow("Email",   serverApplication?.borrower?.user?.email ?? "N/A")
+                infoRow("Email",   currentServerApp?.borrower?.user?.email ?? "N/A")
                 Divider()
-                let kyc = serverApplication?.borrower?.kycProfile
+                let kyc = currentServerApp?.borrower?.kycProfile
                 let addrParts = [kyc?.currentAddressLine1, kyc?.currentAddressLine2,
                                  kyc?.currentCity, kyc?.currentState, kyc?.currentPincode]
                     .compactMap { $0 }.filter { !$0.isEmpty }
@@ -187,7 +210,7 @@ struct LoanDetailView: View {
             // Employment
             VStack(alignment: .leading, spacing: 14) {
                 sectionHeader("Employment Details")
-                let kyc = serverApplication?.borrower?.kycProfile
+                let kyc = currentServerApp?.borrower?.kycProfile
                 infoRow("Occupation",     kyc?.occupation ?? "N/A")
                 Divider()
                 infoRow("Employer",       kyc?.companyName ?? "N/A")
@@ -214,7 +237,7 @@ struct LoanDetailView: View {
             .managerCard()
 
             // Officer remarks if present
-            if let remarks = serverApplication?.officerRemarks, !remarks.isEmpty {
+            if let remarks = currentServerApp?.officerRemarks, !remarks.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     sectionHeader("Officer Remarks")
                     Text(remarks)
@@ -249,13 +272,11 @@ struct LoanDetailView: View {
                         HStack(spacing: 14) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 8)
-                                    .fill(doc.status == .verified ? Color.green.opacity(0.12) :
-                                          doc.status == .rejected ? Color.red.opacity(0.1) :
-                                          Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
+                                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
                                     .frame(width: 40, height: 40)
-                                Image(systemName: doc.status.icon)
+                                Image(systemName: "doc.text.fill")
                                     .font(.system(size: 16))
-                                    .foregroundStyle(doc.status.color)
+                                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(doc.name)
@@ -266,7 +287,6 @@ struct LoanDetailView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            LOStatusBadge(text: doc.status.rawValue, color: doc.status.color)
                             Image(systemName: "chevron.right")
                                 .font(.caption.bold())
                                 .foregroundStyle(.secondary)
@@ -360,86 +380,132 @@ struct LoanDetailView: View {
         }
     }
 
-    // MARK: - Bottom Actions
+    // MARK: - EMI Tab
 
-    private var bottomActions: some View {
-        VStack(spacing: 14) {
-            if applicationStatus == "escalated" {
-                // Escalated: show full Reject + Disburse actions
-                HStack(spacing: 14) {
-                    // Reject
-                    Button {
-                        if let api = apiViewModel, let sid = serverApplicationId {
-                            Task {
-                                isSubmitting = true
-                                let ok = await api.rejectApplication(
-                                    applicationId: sid,
-                                    remarks: remarks.isEmpty ? "Rejected by manager" : remarks
-                                )
-                                isSubmitting = false
-                                if ok { successMessage = "Application rejected."; showSuccess = true }
+    private var emiSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let serverApp = currentServerApp {
+                let records = serverApp.toDisplayModel().emiRecords
+                if records.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "calendar.badge.clock")
+                            .font(.system(size: 40))
+                            .foregroundStyle(.secondary)
+                        Text("No EMI records found")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40)
+                } else {
+                    ForEach(records) { record in
+                        HStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(record.month)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                if let pd = record.paidDate {
+                                    Text("Paid on \(pd)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("Due on \(record.dueDate)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
-                        } else { onReject(); dismiss() }
-                    } label: {
-                        Text("Reject")
-                            .font(.headline)
-                            .foregroundStyle(.red)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(RoundedRectangle(cornerRadius: 25).stroke(Color.red, lineWidth: 1.5))
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Text(ManagerViewModel.formatIndianAmount(record.amountValue))
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(.primary)
+                                LOStatusBadge(text: record.status.rawValue, color: record.status.color)
+                            }
+                        }
+                        .padding()
+                        .background(Color(uiColor: .systemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.03), radius: 6, y: 2)
                     }
-                    .disabled(isSubmitting)
-
-                    // Disburse
-                    Button {
-                        disburseAmount = "\(Int(detail.amount))"
-                        disburseRate   = String(format: "%.1f", detail.interestRate)
-                        showDisburse   = true
-                    } label: {
-                        Text("Disburse")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Color(red: 0.48, green: 0.18, blue: 0.95))
-                            .cornerRadius(25)
-                    }
-                    .disabled(isSubmitting)
                 }
-
-                // Send Back
-                Button { showSendBack = true } label: {
-                    Text("Send Back with Remarks")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                }
-                .disabled(isSubmitting)
-            } else {
-                // Disbursed / Rejected / Under Review: only Send Back
-                Button { showSendBack = true } label: {
-                    Text("Send Back with Remarks")
-                        .font(.headline)
-                        .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 25)
-                                .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
-                        )
-                }
-                .disabled(isSubmitting)
             }
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 30)
-                .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.1), radius: 20, y: -5)
-        )
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
-        .sheet(isPresented: $showSendBack) { sendBackSheet }
-        .sheet(isPresented: $showDisburse) { disburseSheet }
+    }
+
+    // MARK: - Bottom Actions
+
+    @ViewBuilder
+    private var bottomActions: some View {
+        if normalizedStatus != "disbursed" && normalizedStatus != "rejected" && normalizedStatus != "active" {
+            VStack(spacing: 14) {
+                if normalizedStatus == "escalated" {
+                    // Escalated: show full Reject + Disburse actions
+                    HStack(spacing: 14) {
+                        // Reject
+                        Button {
+                            showSendBack = true
+                        } label: {
+                            Text("Reject")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(Color.red)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 16)
+                                .background(Color.red.opacity(0.12))
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .disabled(isSubmitting)
+
+                        // Disburse
+                        Button {
+                            disburseAmount = "\(Int(detail.amount))"
+                            disburseRate   = String(format: "%.1f", detail.interestRate)
+                            showDisburse   = true
+                        } label: {
+                            Text("Disburse")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(Color(red: 0.48, green: 0.18, blue: 0.95))
+                                .cornerRadius(25)
+                        }
+                        .disabled(isSubmitting)
+                    }
+
+                    // Send Back
+                    Button { showSendBack = true } label: {
+                        Text("Send Back with Remarks")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                    }
+                    .disabled(isSubmitting)
+                } else {
+                    // Under Review: only Send Back
+                    Button { showSendBack = true } label: {
+                        Text("Send Back with Remarks")
+                            .font(.headline)
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(
+                                RoundedRectangle(cornerRadius: 25)
+                                    .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
+                            )
+                    }
+                    .disabled(isSubmitting)
+                }
+            }
+            .padding(20)
+            .background(
+                RoundedRectangle(cornerRadius: 30)
+                    .fill(Color(uiColor: .systemBackground))
+                    .shadow(color: .black.opacity(0.1), radius: 20, y: -5)
+            )
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+            .sheet(isPresented: $showSendBack) { sendBackSheet }
+            .sheet(isPresented: $showDisburse) { disburseSheet }
+        }
     }
 
     private var sendBackSheet: some View {

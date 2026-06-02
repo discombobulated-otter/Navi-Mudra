@@ -143,11 +143,18 @@ struct LOKYCReviewScreen: View {
         }
         .sheet(item: $selectedDocument) { doc in
             if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
+                let binding = $documents[idx]
                 NavigationStack { 
                     LODocumentViewerScreen(
-                        document: $documents[idx],
-                        kycId: profile.id,
-                        viewModel: viewModel
+                        document: binding,
+                        onVerify: {
+                            guard let kycId = Optional(profile.id), let docId = binding.wrappedValue.networkId else { return false }
+                            return await viewModel.verifyDocument(kycId: kycId, documentId: docId)
+                        },
+                        onResubmit: { notes in
+                            guard let kycId = Optional(profile.id), let docId = binding.wrappedValue.networkId else { return false }
+                            return await viewModel.requestResubmission(kycId: kycId, documentId: docId, notes: notes)
+                        }
                     ) 
                 }
             }

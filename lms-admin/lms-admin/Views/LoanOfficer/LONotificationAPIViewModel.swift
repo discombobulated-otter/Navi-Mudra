@@ -28,11 +28,27 @@ class LONotificationAPIViewModel {
             )
             self.notifications = response
             self.unreadCount = response.filter { !$0.isRead }.count
+            
+            setupWebSocket()
         } catch {
             self.errorMessage = "Failed to load notifications: \(error.localizedDescription)"
         }
         
         isLoading = false
+    }
+    
+    private func setupWebSocket() {
+        WebSocketManager.shared.onNewNotification = { [weak self] payload in
+            if let data = try? JSONSerialization.data(withJSONObject: payload),
+               let newNotif = try? JSONDecoder().decode(LOServerNotification.self, from: data) {
+                
+                if !(self?.notifications.contains(where: { $0.id == newNotif.id }) ?? false) {
+                    self?.notifications.insert(newNotif, at: 0)
+                    self?.unreadCount += 1
+                }
+            }
+        }
+        WebSocketManager.shared.connect()
     }
     
     // MARK: - Fetch Unread Count Only (lightweight polling)

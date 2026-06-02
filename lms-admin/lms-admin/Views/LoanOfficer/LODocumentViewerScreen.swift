@@ -7,8 +7,11 @@ import SwiftUI
 struct LODocumentViewerScreen: View {
 
     @Binding var document: LOKYCDocument
-    var kycId: String? = nil
-    var viewModel: LOKYCViewModel? = nil
+    var isReadOnly: Bool = false
+    
+    var onVerify: (() async -> Bool)? = nil
+    var onResubmit: ((String) async -> Bool)? = nil
+    
     @Environment(\.dismiss) private var dismiss
 
     @State private var showResubmitAlert = false
@@ -28,7 +31,9 @@ struct LODocumentViewerScreen: View {
                         SectionLabel(text: "Details")
                         detailRow(label: "Document Name", value: document.name)
                         detailRow(label: "Category",      value: document.type)
-                        detailRow(label: "Current Status", value: document.status.rawValue)
+                        if !isReadOnly {
+                            detailRow(label: "Current Status", value: document.status.rawValue)
+                        }
                         if !document.remarks.isEmpty {
                             detailRow(label: "Officer Notes", value: document.remarks)
                         }
@@ -43,7 +48,7 @@ struct LODocumentViewerScreen: View {
             }
 
             // Action buttons — only Resubmit and Verify
-            if document.status != .verified {
+            if !isReadOnly && document.status != .verified {
                 actionButtons
                     .padding(.horizontal)
                     .padding(.bottom, 24)
@@ -68,9 +73,9 @@ struct LODocumentViewerScreen: View {
             Button("Request", role: .destructive) {
                 Task {
                     let notes = resubmitReason.isEmpty ? "Resubmission requested" : resubmitReason
-                    if let vm = viewModel, let kycId = kycId, let docId = document.networkId {
+                    if let onResubmit = onResubmit {
                         isProcessing = true
-                        let success = await vm.requestResubmission(kycId: kycId, documentId: docId, notes: notes)
+                        let success = await onResubmit(notes)
                         isProcessing = false
                         if success {
                             document.status  = .resubmit
@@ -164,9 +169,9 @@ struct LODocumentViewerScreen: View {
 
             Button {
                 Task {
-                    if let vm = viewModel, let kycId = kycId, let docId = document.networkId {
+                    if let onVerify = onVerify {
                         isProcessing = true
-                        let success = await vm.verifyDocument(kycId: kycId, documentId: docId)
+                        let success = await onVerify()
                         isProcessing = false
                         if success {
                             document.status  = .verified
