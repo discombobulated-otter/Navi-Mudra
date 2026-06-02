@@ -21,19 +21,17 @@ struct LOKYCHubScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("KYC", selection: $selectedTab) {
-                Text("Applications").tag(0)
-                Text("Approved").tag(1)
-                Text("Rejected").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 16)
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 8) {
+                Picker("KYC", selection: $selectedTab) {
+                    Text("Applications").tag(0)
+                    Text("Approved").tag(1)
+                    Text("Rejected").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .padding(.vertical, 8)
 
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
-                    switch selectedTab {
+                switch selectedTab {
                     case 0:
                         kycList(pendingApplications,
                                 emptyIcon: "doc.text.viewfinder",

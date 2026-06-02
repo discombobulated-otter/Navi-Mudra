@@ -304,7 +304,6 @@ extension LOApplicationDetailScreen {
                 )
             } label: {
                 LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
-                    .cornerRadius(50)
             }
 
             if application.stage == .approved {

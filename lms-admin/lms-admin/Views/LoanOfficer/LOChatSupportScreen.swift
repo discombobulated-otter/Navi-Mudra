@@ -26,19 +26,20 @@ struct ChatSupportScreen: View {
                 }
             }
             .background(Color.lavenderMist)
-//            .navigationTitle(selectedQuery != nil ? selectedQuery!.borrowerName : "Chats")
-//            .navigationBarTitleDisplayMode(selectedQuery != nil ? .inline : .large)
-            
-            .navigationTitle("KYC")
-            .toolbarTitleDisplayMode(.inlineLarge)
+            .navigationTitle(selectedQuery != nil ? selectedQuery!.borrowerName : "Chats")
+            .navigationBarTitleDisplayMode(selectedQuery != nil ? .inline : .large)
             .toolbar {
                 if selectedQuery != nil {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .topBarLeading) {
                         Button {
                             selectedQuery = nil
                         } label: {
-                            Image(systemName: "chevron.left")
-                                .font(.system(size: 16, weight: .semibold))
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.backward")
+                                    .font(.system(size: 17, weight: .semibold))
+                                Text("Chats")
+                                    .font(.system(size: 17))
+                            }
                         }
                     }
                 }
@@ -51,8 +52,9 @@ struct ChatSupportScreen: View {
     }
 
     func loadQueries() {
+        // Normally this would fetch from an API or data store
         var allQueries: [LOBorrowerQuery] = []
-        for app in loSampleApplications {
+        for app in [LOLoanApplication]() {
             allQueries.append(contentsOf: app.queries)
         }
         queries = allQueries

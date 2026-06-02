@@ -432,7 +432,7 @@ struct LoanDetailView: View {
         }
         .padding(20)
         .background(
-            RoundedRectangle(cornerRadius: 30)
+            RoundedRectangle(cornerRadius: 50)
                 .fill(Color(uiColor: .systemBackground))
                 .shadow(color: .black.opacity(0.1), radius: 20, y: -5)
         )
