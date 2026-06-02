@@ -110,6 +110,7 @@ class LoanOfficerViewModel {
                 amount: ManagerViewModel.formatIndianAmount(appSummary.requestedAmount),
                 amountValue: appSummary.requestedAmount,
                 stage: stage,
+                backendStatus: appSummary.status,
                 risk: riskLevel,
                 submissionDate: appSummary.submittedDate,
                 tenure: "20 Years", // Defaulting for now
@@ -118,8 +119,7 @@ class LoanOfficerViewModel {
                 riskProfile: riskProfile,
                 emiRecords: [],
                 queries: [],
-                officerRemarks: officerReview?.officerNotes ?? "",
-                recommendedRate: officerReview != nil ? "\(officerReview!.recommendedInterestRate)%" : nil
+                officerRemarks: officerReview?.officerNotes ?? ""
             )
         }
     }
@@ -138,7 +138,7 @@ class LoanOfficerViewModel {
     // MARK: - Actions
     
     // Submits the officer's recommendation and forwards to the Manager
-    func submitOfficerReview(applicationIdCode: String, isApproved: Bool, remarks: String, recommendedRate: Double) {
+    func submitOfficerReview(applicationIdCode: String, isApproved: Bool, remarks: String) {
         // Find the actual application ID by matching the code we generated
         guard let application = rawApplications.first(where: { appSummary in
             let year = Calendar.current.component(.year, from: appSummary.submittedDate)
@@ -155,7 +155,7 @@ class LoanOfficerViewModel {
             officerId: officer.id,
             riskAssessmentId: riskAssessmentId,
             recommendedAmount: application.requestedAmount,
-            recommendedInterestRate: recommendedRate,
+            recommendedInterestRate: 9.5, // Default fallback
             recommendedTenureMonths: 240
         )
         

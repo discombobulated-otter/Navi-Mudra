@@ -84,6 +84,27 @@ class LOApplicationAPIViewModel {
             return false
         }
     }
+    
+    // MARK: - Verify Application Document
+    
+    func verifyApplicationDocument(documentId: String, verified: Bool, remarks: String?) async -> Bool {
+        do {
+            struct VerifyDocBody: Codable {
+                let verified: Bool
+                let remarks: String?
+            }
+            let body = VerifyDocBody(verified: verified, remarks: remarks)
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "officer/applications/document/\(documentId)",
+                method: "PATCH",
+                body: body
+            )
+            return true
+        } catch {
+            self.errorMessage = "Failed to verify document: \(error.localizedDescription)"
+            return false
+        }
+    }
 }
 
 // MARK: - Server Response Models
@@ -112,6 +133,7 @@ struct LOServerApplication: Codable, Identifiable {
     let documents: [LOServerDocument]?
     let assignedOfficer: LOServerOfficerBasic?
     let assignedManager: LOServerOfficerBasic?
+    let activeLoans: [LOServerActiveLoan]?
     
     // Map to display-friendly LOLoanApplication
     func toDisplayModel() -> LOLoanApplication {
@@ -217,6 +239,42 @@ struct LOServerApplication: Codable, Identifiable {
         
         let amountStr = formatIndianAmount(requestedAmount)
         
+        let mappedEmiRecords: [LOEMIRecord] = {
+            guard let activeLoan = activeLoans?.first, let schedule = activeLoan.emiSchedule else { return [] }
+            let monthFormatter = DateFormatter()
+            monthFormatter.dateFormat = "MMM yyyy"
+            let shortFormatter = DateFormatter()
+            shortFormatter.dateFormat = "d MMM"
+            
+            return schedule.map { emi in
+                let emiStatus: EMIStatus = {
+                    switch emi.status.lowercased() {
+                    case "paid": return .paid
+                    case "overdue": return .overdue
+                    default: return .upcoming
+                    }
+                }()
+                let monthStr = monthFormatter.string(from: emi.dueDate)
+                let dueStr = shortFormatter.string(from: emi.dueDate)
+                let paidStr: String? = {
+                    if let pd = emi.paidDate {
+                        return shortFormatter.string(from: pd)
+                    }
+                    return nil
+                }()
+                let amountStr = "₹" + String(Int(emi.amount))
+                
+                return LOEMIRecord(
+                    month: monthStr,
+                    amount: amountStr,
+                    amountValue: emi.amount,
+                    dueDate: dueStr,
+                    paidDate: paidStr,
+                    status: emiStatus
+                )
+            }
+        }()
+        
         return LOLoanApplication(
             id: String(id.prefix(8)).uppercased(),
             borrower: borrowerModel,
@@ -224,16 +282,16 @@ struct LOServerApplication: Codable, Identifiable {
             amount: amountStr,
             amountValue: requestedAmount,
             stage: stage,
+            backendStatus: status,
             risk: risk,
             submissionDate: applicationDate ?? createdAt ?? Date(),
             tenure: "\(tenureMonths) Months",
             interestRate: interestRate.map { "\($0)%" } ?? loanProduct?.interestRate.map { "\($0)%" } ?? "N/A",
             documents: docs,
             riskProfile: riskProfile,
-            emiRecords: [],
+            emiRecords: mappedEmiRecords,
             queries: [],
-            officerRemarks: officerRemarks ?? "",
-            recommendedRate: nil
+            officerRemarks: officerRemarks ?? ""
         )
     }
     
@@ -367,4 +425,25 @@ struct LOServerDocument: Codable {
     let documentUrl: String
     let verified: Bool?
     let remarks: String?
+}
+
+struct LOServerActiveLoan: Codable {
+    let id: String
+    let loanStatus: String
+    let disbursedAmount: Double
+    let totalRepaidAmount: Double
+    let emiSchedule: [LOServerEMIEntry]?
+}
+
+struct LOServerEMIEntry: Codable {
+    let id: String
+    let emiNumber: Int
+    let dueDate: Date
+    let amount: Double
+    let principalAmount: Double
+    let interestAmount: Double
+    let paidAmount: Double
+    let pendingAmount: Double
+    let status: String
+    let paidDate: Date?
 }

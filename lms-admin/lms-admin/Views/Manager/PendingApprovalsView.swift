@@ -95,6 +95,10 @@ struct PendingApprovalsView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 30)
+                .refreshable {
+                    await apiViewModel.loadEscalatedApplications()
+                    await apiViewModel.loadAllApplications()
+                }
             }
         }
         .background(

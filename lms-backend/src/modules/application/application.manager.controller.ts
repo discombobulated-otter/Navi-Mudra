@@ -215,6 +215,11 @@ export class ApplicationManagerController {
         pageValues: {
           include: { fieldValues: true },
         },
+        activeLoans: {
+          include: {
+            emiSchedule: { orderBy: { dueDate: 'asc' } }
+          }
+        },
       },
     });
 

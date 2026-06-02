@@ -114,6 +114,11 @@ export class ApplicationOfficerController {
         pageValues: {
           include: { fieldValues: true },
         },
+        activeLoans: {
+          include: {
+            emiSchedule: { orderBy: { dueDate: 'asc' } }
+          }
+        },
       },
     });
 
@@ -331,6 +336,46 @@ export class ApplicationOfficerController {
 
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Application sent back to borrower', updated)
+    );
+  });
+
+  // PATCH /api/v1/officer/applications/document/:id
+  verifyApplicationDocument = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { verified, remarks } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const document = await prisma.applicationDocument.findUnique({
+      where: { id },
+      include: { application: true },
+    });
+
+    if (!document) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+    }
+
+    if (document.application.assignedOfficerId !== officer.id && document.application.ifscCode !== officer.ifscCode) {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
+    }
+
+    const updatedDocument = await prisma.applicationDocument.update({
+      where: { id },
+      data: {
+        verified: verified === true,
+        remarks: remarks || null,
+      },
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument)
     );
   });
 }
