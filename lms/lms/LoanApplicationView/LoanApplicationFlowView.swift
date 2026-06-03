@@ -83,6 +83,7 @@ struct LoanApplicationFlowView: View {
         .onAppear {
             flowVM.autoFill(from: borrowerVM.session.profile, kyc: borrowerVM.session.kycProfile)
         }
+        .toolbar(.hidden, for: .tabBar)
     }
 }
 
@@ -736,6 +737,7 @@ private struct UploadDocumentsStepView: View {
                 pickingFor = nil
             }
         }
+
         .photosPicker(
             isPresented: $showPhotoPicker,
             selection: $photosItem,

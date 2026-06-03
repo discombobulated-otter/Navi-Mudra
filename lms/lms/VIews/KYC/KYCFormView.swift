@@ -181,6 +181,54 @@ struct KYCFormView: View {
         return validOccupation && validIfsc && validPermanentPincode && validPermanentAddress && validCurrentPincode && validCurrentAddress && validDocs
     }
     
+    private var missingItems: [String] {
+        var items: [String] = []
+        if occupation.isEmpty { items.append("Occupation selection") }
+        if ifscCode.isEmpty { items.append("Bank branch IFSC Code") }
+        
+        let validPermanentAddress = !permanentAddressLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !permanentCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !permanentState.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        
+        if !validPermanentAddress {
+            items.append("Permanent Address details")
+        }
+        if permanentPincode.count != 6 || Int(permanentPincode) == nil {
+            items.append("6-digit Permanent PIN Code")
+        }
+        
+        let currentLine1 = isCurrentSameAsPermanent ? permanentAddressLine1 : currentAddressLine1
+        let currentCityVal = isCurrentSameAsPermanent ? permanentCity : currentCity
+        let currentStateVal = isCurrentSameAsPermanent ? permanentState : currentState
+        let currentPincodeVal = isCurrentSameAsPermanent ? permanentPincode : currentPincode
+        
+        let validCurrentAddress = !currentLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !currentCityVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !currentStateVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        
+        if !validCurrentAddress {
+            items.append("Current Address details")
+        }
+        if currentPincodeVal.count != 6 || Int(currentPincodeVal) == nil {
+            items.append("6-digit Current PIN Code")
+        }
+        
+        let docs = viewModel.session.kycProfile?.documents ?? []
+        let hasAadhaarFront = isAadhaarFrontUploaded || (docs.contains(where: { $0.documentType == "Aadhaar Card Front" }) && !aadhaarNeedsReupload)
+        let hasAadhaarBack  = isAadhaarBackUploaded  || (docs.contains(where: { $0.documentType == "Aadhaar Card Back"  }) && !aadhaarNeedsReupload)
+        let hasPan          = isPanUploaded          || (docs.contains(where: { $0.documentType == "PAN Card"           }) && !panNeedsReupload)
+        let hasSelfie       = isSelfieUploaded       || (docs.contains(where: { $0.documentType == "Live Photograph"    }) && !selfieNeedsReupload)
+        let hasSignature    = isSignatureUploaded    || (docs.contains(where: { $0.documentType == "Digital Signature"  }) && !signatureNeedsReupload)
+        
+        if !hasAadhaarFront { items.append("Aadhaar Card Front photo") }
+        if !hasAadhaarBack { items.append("Aadhaar Card Back photo") }
+        if !hasPan { items.append("PAN Card photo") }
+        if !hasSelfie { items.append("Live Photograph (Selfie)") }
+        if !hasSignature { items.append("Digital Signature photo") }
+        
+        return items
+    }
+    
     // MARK: - Body
     var body: some View {
         ZStack {
@@ -402,6 +450,29 @@ struct KYCFormView: View {
                             isVerified: signatureIsVerified
                         )
                     }
+
+                    // ── Missing Requirements Warning
+                    if !isFormValid {
+                        Section(header: Text("Missing Requirements").foregroundColor(AppTheme.Colors.danger)) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Please complete the following to submit:")
+                                    .font(.caption.bold())
+                                    .foregroundColor(AppTheme.Colors.textPrimary)
+                                
+                                ForEach(missingItems, id: \.self) { item in
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "circle.fill")
+                                            .font(.system(size: 6))
+                                            .foregroundColor(AppTheme.Colors.danger)
+                                        Text(item)
+                                            .font(.caption)
+                                            .foregroundColor(AppTheme.Colors.textSecondary)
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
                     
                     // ── Error
                     if let error = errorMessage {
@@ -527,6 +598,7 @@ struct KYCFormView: View {
                 }
             }
         }
+        .toolbar(.hidden, for: .tabBar)
     }
     
     // MARK: - Selfie Row
@@ -916,8 +988,13 @@ struct KYCFormView: View {
         
     // MARK: - Submit
     private func submitKYCForm() {
-            isSubmitting = true
-            errorMessage = nil
+        guard isFormValid else {
+            errorMessage = "Cannot submit: Please fill all address fields and upload all required documents."
+            return
+        }
+        
+        isSubmitting = true
+        errorMessage = nil
             
             Task {
                 do {

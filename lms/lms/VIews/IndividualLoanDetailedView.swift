@@ -14,6 +14,15 @@ struct IndividualLoanDetailedView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copiedToClipboard = false
     @State private var payingEmiNumber: Int? = nil
+    @State private var paymentSheetData: RazorpayPaymentSheetData?
+    @State private var paymentErrorMessage: String?
+
+    private struct RazorpayPaymentSheetData: Identifiable {
+        let id = UUID()
+        let orderResponse: BorrowerViewModel.RazorpayOrderResponse
+        let emi: EMIEntry
+    }
+
 
     private var loan: ActiveLoan? {
         viewModel.session.activeLoans.first { $0.id == loanId }
@@ -108,6 +117,57 @@ struct IndividualLoanDetailedView: View {
         }
         .navigationTitle("Loan Details")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $paymentSheetData) { data in
+
+            RazorpayCheckoutWebView(
+                razorpayKey: data.orderResponse.key.keyId ?? "",
+                orderId: data.orderResponse.order.id,
+
+                // Razorpay expects the checkout amount in paise.
+                // The backend returns the order amount in paise in `order.amount`.
+                amount: data.orderResponse.order.amount,
+
+                email: viewModel.session.profile?.email ?? "",
+                contact: "7060140150",
+
+                onSuccess: { paymentId, orderId, signature in
+
+                    paymentSheetData = nil
+
+                    Task {
+                        await handleRazorpaySuccess(
+                            paymentId: paymentId,
+                            signature: signature,
+                            orderResponse: data.orderResponse,
+                            emi: data.emi
+                        )
+                    }
+                },
+
+                onFailure: { error in
+
+                    paymentErrorMessage = error
+                    paymentSheetData = nil
+                }
+            )
+            .ignoresSafeArea()
+        }
+        .alert("Payment status", isPresented: Binding(get: { paymentErrorMessage != nil }, set: { if !$0 { paymentErrorMessage = nil } })) {
+            Button("OK", role: .cancel) { paymentErrorMessage = nil }
+        } message: {
+            Text(paymentErrorMessage ?? "Something went wrong while processing the EMI payment.")
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let loan = loan {
+                    NavigationLink {
+                        ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
+                    } label: {
+                        Image(systemName: "message")
+                    }
+                }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if let loan = loan {
@@ -122,6 +182,7 @@ struct IndividualLoanDetailedView: View {
         .task {
             await viewModel.fetchSanctionLetters()
         }
+        .toolbar(.hidden, for: .tabBar)
     }
 
     // MARK: - Header Card
@@ -618,18 +679,51 @@ struct IndividualLoanDetailedView: View {
     }
 
     private func payEMI(_ emi: EMIEntry) {
+        guard payingEmiNumber == nil else { return }
+
         payingEmiNumber = emi.emiNumber
+
         Task {
             do {
-                try await viewModel.payEMI(loanId: loanId, emiNumber: emi.emiNumber, amount: emi.totalAmountDue)
-                withAnimation {
+                let orderResponse = try await viewModel.createRazorpayOrder(
+                    loanId: loanId,
+                    emiNumber: emi.emiNumber,
+                    amount: emi.totalAmountDue
+                )
+
+                await MainActor.run {
+                    paymentSheetData = RazorpayPaymentSheetData(orderResponse: orderResponse, emi: emi)
                     payingEmiNumber = nil
                 }
             } catch {
-                print("Failed to pay EMI: \(error.localizedDescription)")
-                withAnimation {
+                await MainActor.run {
+                    paymentErrorMessage = "Unable to start EMI payment. Please try again.\n\(error.localizedDescription)"
                     payingEmiNumber = nil
                 }
+            }
+        }
+    }
+
+    private func handleRazorpaySuccess(paymentId: String, signature: String, orderResponse: BorrowerViewModel.RazorpayOrderResponse, emi: EMIEntry) async {
+        do {
+            try await viewModel.verifyRazorpayPayment(
+                orderId: orderResponse.order.id,
+                paymentId: paymentId,
+                signature: signature,
+                loanId: emi.loanId,
+                emiNumber: emi.emiNumber,
+                amount: orderResponse.amount,
+                paymentMethod: nil
+            )
+
+            await MainActor.run {
+                paymentErrorMessage = nil
+                paymentSheetData = nil
+            }
+        } catch {
+            await MainActor.run {
+                paymentErrorMessage = "EMI payment was completed, but verification failed. Please refresh and check your history.\n\(error.localizedDescription)"
+                paymentSheetData = nil
             }
         }
     }
