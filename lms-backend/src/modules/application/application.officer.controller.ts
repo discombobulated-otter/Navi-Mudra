@@ -484,6 +484,10 @@ export class ApplicationOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
     }
 
+    if (!application.borrower || !application.borrowerId) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Application is not associated with a valid borrower');
+    }
+
     // Verify application status is approved
     if (application.status !== 'approved') {
       throw new ApiError(
@@ -511,7 +515,7 @@ export class ApplicationOfficerController {
     const sanctionLetter = await prisma.sanctionLetter.create({
       data: {
         applicationId: application.id,
-        borrowerId: application.borrowerId,
+        borrowerId: application.borrowerId!,
         sanctionAmount: amount,
         sanctionInterestRate: rate,
         tenureMonths: tenure,
@@ -537,7 +541,7 @@ export class ApplicationOfficerController {
     // Notify borrower
     await prisma.notification.create({
       data: {
-        recipientId: application.borrower.userId,
+        recipientId: application.borrower!.userId,
         type: 'loan_update',
         title: 'Sanction Letter Generated',
         message: `Your sanction letter for the ${application.loanType} loan is ready. Please review and accept.`,
