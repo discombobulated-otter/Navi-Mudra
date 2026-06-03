@@ -175,36 +175,39 @@ struct ManagerHomeScreen: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    // Notification bell with badge
-                    Button(action: {
-                        showingNotifications = true
-                    }) {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "bell.fill")
-                                .font(.body)
-                                .foregroundStyle(.black)
-                                
-                            if notificationViewModel.hasUnread {
+                    HStack(spacing: 14) {
+                        // Notification bell with badge
+                        Button(action: {
+                            showingNotifications = true
+                        }) {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: "bell.fill")
+                                    .font(.body)
+                                    .foregroundStyle(.black)
+                                    
+                                if notificationViewModel.hasUnread {
+                                    Circle()
+                                        .fill(Color.red)
+                                        .frame(width: 8, height: 8)
+                                        .offset(x: 2, y: -2)
+                                }
+                            }
+                        }
+                        
+                        // Profile avatar circle
+                        NavigationLink(destination: profileSheetView) {
+                            ZStack {
                                 Circle()
-                                    .fill(Color.red)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 2, y: -2)
+                                    .stroke(.black, lineWidth: 1.5)
+                                    .frame(width: 32, height: 32)
+                                
+                                Image(systemName: "person.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.black)
                             }
                         }
                     }
-                    
-                    // Profile avatar circle
-                    NavigationLink(destination: profileSheetView) {
-                        ZStack {
-                            Circle()
-                                .stroke(.black, lineWidth: 1.5)
-                                .frame(width: 32, height: 32)
-                            
-                            Image(systemName: "person.fill")
-                                .font(.caption)
-                                .foregroundStyle(.black)
-                        }
-                    }
+                    .padding(14)
                 }
             }
             .sheet(isPresented: $showingNotifications) {
