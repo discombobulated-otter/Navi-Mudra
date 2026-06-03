@@ -148,7 +148,7 @@ final class EMICalculatorViewModel {
     var selectedLoanType: LoanType = .home
     var loanAmount: Double = 500_000
     var tenureMonths: Int = 24
-    var interestType: InterestType = .reducingBalance
+    var interestType: InterestType = .flat
     var customMargin: Double
 
     init() {
