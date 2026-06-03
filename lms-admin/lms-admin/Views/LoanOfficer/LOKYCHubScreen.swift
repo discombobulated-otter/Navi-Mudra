@@ -21,41 +21,37 @@ struct LOKYCHubScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("KYC", selection: $selectedTab) {
-                Text("Applications").tag(0)
-                Text("Approved").tag(1)
-                Text("Rejected").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 16)
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
-                    switch selectedTab {
-                    case 0:
-                        kycList(pendingApplications,
-                                emptyIcon: "doc.text.viewfinder",
-                                emptyTitle: "No Pending KYC",
-                                emptySubtitle: "All applications have been reviewed.")
-                    case 1:
-                        kycList(approvedApplications,
-                                emptyIcon: "checkmark.seal.fill",
-                                emptyTitle: "No Approved KYC",
-                                emptySubtitle: "No applications have been fully approved yet.")
-                    case 2:
-                        kycList(rejectedApplications,
-                                emptyIcon: "xmark.seal.fill",
-                                emptyTitle: "No Rejected KYC",
-                                emptySubtitle: "No applications have rejected documents.")
-                    default:
-                        EmptyView()
-                    }
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 8) {
+                Picker("KYC", selection: $selectedTab) {
+                    Text("Applications").tag(0)
+                    Text("Approved").tag(1)
+                    Text("Rejected").tag(2)
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 20)
+                .pickerStyle(.segmented)
+                .padding(.bottom, 8)
+
+                switch selectedTab {
+                case 0:
+                    kycList(pendingApplications,
+                            emptyIcon: "doc.text.viewfinder",
+                            emptyTitle: "No Pending KYC",
+                            emptySubtitle: "All applications have been reviewed.")
+                case 1:
+                    kycList(approvedApplications,
+                            emptyIcon: "checkmark.seal.fill",
+                            emptyTitle: "No Approved KYC",
+                            emptySubtitle: "No applications have been fully approved yet.")
+                case 2:
+                    kycList(rejectedApplications,
+                            emptyIcon: "xmark.seal.fill",
+                            emptyTitle: "No Rejected KYC",
+                            emptySubtitle: "No applications have rejected documents.")
+                default:
+                    EmptyView()
+                }
             }
+            .padding()
         }
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
