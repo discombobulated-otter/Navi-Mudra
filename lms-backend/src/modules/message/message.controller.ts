@@ -135,85 +135,6 @@ export class MessageController {
     );
   });
 
-  // POST /api/v1/officer/messages/:applicationId
-  // Sends a message from the officer to the borrower on a given application.
-  sendMessage = asyncHandler(async (req: Request, res: Response) => {
-    const { applicationId } = req.params;
-    const { message, messageType } = req.body;
-    const officerId = req.user!.userId;
-
-    if (!message || !message.trim()) {
-      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Message content is required');
-    }
-
-    const officer = await prisma.bankEmployee.findUnique({
-      where: { userId: officerId },
-    });
-
-    if (!officer) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
-    }
-
-    // Verify officer has access
-    const application = await prisma.loanApplication.findFirst({
-      where: {
-        id: applicationId,
-        assignedOfficerId: officer.id,
-      },
-      select: {
-        id: true,
-        borrower: {
-          select: { userId: true },
-        },
-      },
-    });
-
-    if (!application) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
-    }
-
-    const newMessage = await prisma.loanMessage.create({
-      data: {
-        applicationId,
-        senderId: officerId,
-        senderRole: 'officer',
-        messageType: messageType || 'text',
-        message: message.trim(),
-        attachmentUrls: [],
-      },
-      select: {
-        id: true,
-        applicationId: true,
-        senderId: true,
-        senderRole: true,
-        messageType: true,
-        message: true,
-        attachmentUrls: true,
-        createdAt: true,
-        sender: { select: { name: true, email: true } },
-      },
-    });
-
-    // Broadcast message via WebSockets to subscribed app clients
-    broadcastToApplicationRoom(applicationId, newMessage);
-
-    // Notify the borrower about the new message
-    if (application.borrower) {
-      await prisma.notification.create({
-        data: {
-          recipientId: application.borrower.userId,
-          type: 'general',
-          title: 'New Message from Loan Officer',
-          message: 'You have a new message regarding your loan application.',
-          metadata: { applicationId } as any,
-        },
-      });
-    }
-
-    res.status(HTTP_CODES.CREATED).json(
-      new ApiResponse(HTTP_CODES.CREATED, 'Message sent successfully', newMessage)
-    );
-  });
 
   // GET /api/v1/borrower/messages/:applicationId
   // Gets all messages for a borrower's loan application.
@@ -237,6 +158,9 @@ export class MessageController {
         loanType: true,
         status: true,
         assignedOfficerId: true,
+        assignedOfficer: {
+          select: { name: true },
+        },
         borrower: {
           select: { firstName: true, lastName: true },
         },
@@ -271,6 +195,8 @@ export class MessageController {
       ? `${application.borrower.firstName} ${application.borrower.lastName}`
       : 'Unknown';
 
+    const officerName = application.assignedOfficer?.name ?? null;
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Messages retrieved', {
         messages,
@@ -279,92 +205,12 @@ export class MessageController {
           loanType: application.loanType,
           status: application.status,
           borrowerName,
+          officerName,
         },
       })
     );
   });
 
-  // POST /api/v1/borrower/messages/:applicationId
-  // Sends a message from the borrower on a given application.
-  sendBorrowerMessage = asyncHandler(async (req: Request, res: Response) => {
-    const { applicationId } = req.params;
-    const { message } = req.body;
-    const userId = req.user!.userId;
-
-    if (!message || !message.trim()) {
-      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Message content is required');
-    }
-
-    const borrower = await prisma.borrowerProfile.findUnique({
-      where: { userId },
-    });
-
-    if (!borrower) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
-    }
-
-    // Verify the application belongs to this borrower
-    const application = await prisma.loanApplication.findFirst({
-      where: { id: applicationId, borrowerId: borrower.id },
-      select: {
-        id: true,
-        assignedOfficerId: true,
-        assignedOfficer: {
-          select: { userId: true },
-        },
-      },
-    });
-
-    if (!application) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
-    }
-
-    if (!application.assignedOfficerId) {
-      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Cannot send message. No loan officer is assigned to this application.');
-    }
-
-    const newMessage = await prisma.loanMessage.create({
-      data: {
-        applicationId,
-        senderId: userId,
-        senderRole: 'borrower',
-        messageType: 'text',
-        message: message.trim(),
-        attachmentUrls: [],
-      },
-      select: {
-        id: true,
-        applicationId: true,
-        senderId: true,
-        senderRole: true,
-        messageType: true,
-        message: true,
-        attachmentUrls: true,
-        createdAt: true,
-        sender: { select: { name: true, email: true } },
-      },
-    });
-
-    // Broadcast message via WebSockets to subscribed app clients
-    broadcastToApplicationRoom(applicationId, newMessage);
-
-    // Notify the assigned officer about the new message
-    if (application.assignedOfficer) {
-      await prisma.notification.create({
-        data: {
-          recipientId: application.assignedOfficer.userId,
-          type: 'general',
-          title: 'New Message from Borrower',
-          message: 'You have a new message regarding a loan application.',
-          metadata: { applicationId } as any,
-        },
-      });
-    }
-
-    res.status(HTTP_CODES.CREATED).json(
-      new ApiResponse(HTTP_CODES.CREATED, 'Message sent successfully', newMessage)
-    );
-  });
 }
 
 // Trigger dev server reload to reset Prisma query engine connections

@@ -4,6 +4,7 @@ import { parse as parseUrl } from 'url';
 import { verifyAccessToken } from '../utils/jwt';
 import { prisma } from './prisma';
 import { logger } from './logger';
+import { socketService } from '../services/socket.service';
 
 // Registry to track which websocket connections are subscribed to which application ID
 // Key: applicationId (UUID string), Value: Set of active WebSocket connections
@@ -13,46 +14,58 @@ const roomRegistry = new Map<string, Set<WebSocket>>();
 const clientSubscriptions = new Map<WebSocket, Set<string>>();
 
 export const initWebSocket = (server: Server) => {
-  const wss = new WebSocketServer({ noServer: true });
+  const chatWss = new WebSocketServer({ 
+    noServer: true,
+    perMessageDeflate: false
+  });
+
+  const notificationWss = new WebSocketServer({ 
+    noServer: true,
+    perMessageDeflate: false
+  });
+  socketService.init(notificationWss);
 
   // Handle manual HTTP upgrade to WebSocket to perform query token authentication
   server.on('upgrade', (request: IncomingMessage, socket: any, head: Buffer) => {
     const { pathname, query } = parseUrl(request.url || '', true);
 
-    if (pathname !== '/api/v1/chat') {
-      socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
-      socket.destroy();
-      return;
-    }
+    if (pathname === '/api/v1/chat') {
+      const tokenQuery = query.token as string;
+      if (!tokenQuery) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
 
-    const tokenQuery = query.token as string;
-    if (!tokenQuery) {
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
-      socket.destroy();
-      return;
-    }
+      try {
+        // Strips "Bearer " prefix if present in query parameter
+        const cleanToken = tokenQuery.startsWith('Bearer ') 
+          ? tokenQuery.substring(7) 
+          : tokenQuery;
 
-    try {
-      // Strips "Bearer " prefix if present in query parameter
-      const cleanToken = tokenQuery.startsWith('Bearer ') 
-        ? tokenQuery.substring(7) 
-        : tokenQuery;
-
-      const decoded = verifyAccessToken(cleanToken);
-      
-      wss.handleUpgrade(request, socket, head, (ws) => {
-        // Attach decoded user info to client socket instance
-        (ws as any).user = decoded;
-        wss.emit('connection', ws, request);
+        const decoded = verifyAccessToken(cleanToken);
+        
+        chatWss.handleUpgrade(request, socket, head, (ws) => {
+          // Attach decoded user info to client socket instance
+          (ws as any).user = decoded;
+          chatWss.emit('connection', ws, request);
+        });
+      } catch (err: any) {
+        logger.warn(`WS connection auth failed: ${err.message}`);
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+      }
+    } else if (pathname === '/ws') {
+      notificationWss.handleUpgrade(request, socket, head, (ws) => {
+        notificationWss.emit('connection', ws, request);
       });
-    } catch (err: any) {
-      logger.warn(`WS connection auth failed: ${err.message}`);
-      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+    } else {
+      socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
       socket.destroy();
     }
   });
 
-  wss.on('connection', (ws: WebSocket) => {
+  chatWss.on('connection', (ws: WebSocket) => {
     const user = (ws as any).user;
     logger.info(`WS Client connected: User ${user.userId} (${user.role})`);
 

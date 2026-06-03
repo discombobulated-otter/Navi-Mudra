@@ -1,8 +1,6 @@
 import SwiftUI
 
-// MARK: - Borrower Chat API ViewModel
-// Manages chat messages between the borrower and loan officer.
-// Connects to GET/POST /borrower/messages/:applicationId endpoints.
+// Uses WebSocket exclusively for sending and receiving messages in real time.
 
 @Observable @MainActor
 class BorrowerChatAPIViewModel {
@@ -11,11 +9,11 @@ class BorrowerChatAPIViewModel {
     var isLoading = false
     var isSending = false
     var errorMessage: String? = nil
-    
-    private var webSocketService: WebSocketService? = nil
-    
-    // MARK: - Fetch Messages
-    
+
+    private var chatService: ChatWebSocketService? = nil
+
+    // MARK: - Load history + connect WebSocket
+
     func loadMessages(applicationId: String) async {
         isLoading = true
         errorMessage = nil
@@ -25,65 +23,44 @@ class BorrowerChatAPIViewModel {
             )
             self.messages = response.messages
             self.applicationInfo = response.application
-            
-            // Connect to WebSocket for real-time incoming messages
-            if self.webSocketService == nil {
-                let ws = WebSocketService(applicationId: applicationId)
-                ws.onMessageReceived = { [weak self] newMsg in
-                    guard let self = self else { return }
-                    if !self.messages.contains(where: { $0.id == newMsg.id }) {
-                        self.messages.append(newMsg)
-                      
-                        // Scroll to bottom trigger or visual update can happen automatically
-                    }
-                }
-                self.webSocketService = ws
-                ws.connect()
-            }
         } catch {
             self.errorMessage = "Failed to load messages: \(error.localizedDescription)"
         }
         isLoading = false
-    }
-    
-    // MARK: - Send Message
-    
-    func sendMessage(applicationId: String, text: String) async -> Bool {
-        isSending = true
-        defer { isSending = false }
-        
-        // Attempt WebSocket send first
-        if let ws = webSocketService, ws.sendMessage(text: text) {
-            return true
+
+        // Start WebSocket connection for real-time delivery (idempotent)
+        if chatService == nil {
+            let svc = ChatWebSocketService(applicationId: applicationId)
+            svc.onMessageReceived = { [weak self] msg in
+                guard let self else { return }
+                if !self.messages.contains(where: { $0.id == msg.id }) {
+                    self.messages.append(msg)
+                }
+            }
+            self.chatService = svc
+            svc.connect()
         }
-        
-        // Fallback to HTTP POST
-        do {
-            struct SendBody: Codable {
-                let message: String
-                let messageType: String
-            }
-            let body = SendBody(message: text, messageType: "text")
-            let newMsg: BorrowerChatMessage = try await NetworkService.shared.request(
-                path: "borrower/messages/\(applicationId)",
-                method: "POST",
-                body: body
-            )
-            
-            // Append if not already appended by the WebSocket broadcast to prevent duplication
-            if !self.messages.contains(where: { $0.id == newMsg.id }) {
-                self.messages.append(newMsg)
-            }
-            return true
-        } catch {
-            self.errorMessage = "Failed to send message: \(error.localizedDescription)"
+    }
+
+    // MARK: - Send Message
+
+    func sendMessage(applicationId: String, text: String) async -> Bool {
+        guard let svc = chatService, svc.isConnected else {
+            self.errorMessage = "Connection is currently offline. Please wait or try again."
             return false
         }
+        isSending = true
+        defer { isSending = false }
+
+        svc.send(text: text)
+        return true
     }
-    
+
+    // MARK: - Disconnect
+
     func disconnectWebSocket() {
-        webSocketService?.disconnect()
-        webSocketService = nil
+        chatService?.disconnect()
+        chatService = nil
     }
 }
 
@@ -99,6 +76,7 @@ struct BorrowerChatAppInfo: Codable {
     let loanType: String?
     let status: String?
     let borrowerName: String?
+    let officerName: String?
 }
 
 struct BorrowerChatMessage: Codable, Identifiable {
@@ -118,191 +96,189 @@ struct BorrowerChatSender: Codable {
     let email: String?
 }
 
-// MARK: - WebSocket Service Client (Native URLSession implementation)
+// MARK: - ChatWebSocketService
+// Low-level WebSocket handler. NOT @MainActor — callbacks are dispatched to main queue manually.
 
-@MainActor
-class WebSocketService {
-    private var webSocketTask: URLSessionWebSocketTask?
-    private var isConnected = false
-    private let applicationId: String
-    
-    // Callback to notify the view model when a new message is received
+final class ChatWebSocketService: @unchecked Sendable {
+
+    let applicationId: String
+
+    /// Called on the **main queue** whenever a new chat message arrives from the server.
     var onMessageReceived: ((BorrowerChatMessage) -> Void)?
-    
+
+    /// True once `task.resume()` has been called (the task may still be handshaking).
+    private(set) var isConnected = false
+
+    private var task: URLSessionWebSocketTask?
+    private var reconnectTimer: DispatchWorkItem?
+    private var isStopped = false          // set by disconnect() to prevent further reconnects
+
     init(applicationId: String) {
         self.applicationId = applicationId
     }
-    
+
+    // MARK: - Connect
+
     func connect() {
-        guard !isConnected else { return }
-        
-        let baseString = NetworkService.shared.baseURL.absoluteString
-        var wsString = baseString
-        if wsString.hasSuffix("/") {
-            wsString.removeLast()
-        }
-        if wsString.hasPrefix("https") {
-            wsString = wsString.replacingOccurrences(of: "https", with: "wss")
-        } else {
-            wsString = wsString.replacingOccurrences(of: "http", with: "ws")
-        }
-        
-        let token = TokenManager.shared.accessToken ?? ""
-        let encodedToken = token.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        
-        guard let url = URL(string: "\(wsString)/chat?token=\(encodedToken)") else {
-            print("DEBUG WebSocket: Invalid URL")
+        guard !isStopped, task == nil else { return }
+
+        guard let url = buildWebSocketURL() else {
+            print("ChatWS [\(applicationId)]: Cannot build URL — missing token or bad base URL")
             return
         }
-        
-        print("DEBUG WebSocket: Connecting to \(url.absoluteString)")
-        
-        let session = URLSession(configuration: .default)
-        webSocketTask = session.webSocketTask(with: url)
-        webSocketTask?.resume()
-        
+
+        print("ChatWS [\(applicationId)]: Connecting → \(url)")
+
+        // URLSession.shared handles the WS handshake internally.
+        // Outgoing messages queued before the handshake completes are sent automatically once open.
+        task = URLSession.shared.webSocketTask(with: url)
+        task?.resume()
         isConnected = true
+
+        // Subscribe to the chat room — URLSession queues this until the handshake is done.
         subscribeToRoom()
-        listenForMessages()
+
+        // Start the receive loop immediately — it will fire as soon as messages arrive.
+        receiveNext()
     }
-    
+
+    // MARK: - Disconnect
+
     func disconnect() {
-        webSocketTask?.cancel(with: .normalClosure, reason: nil)
-        webSocketTask = nil
+        isStopped = true
         isConnected = false
-        print("DEBUG WebSocket: Disconnected")
+        cancelReconnect()
+        task?.cancel(with: .normalClosure, reason: nil)
+        task = nil
+        print("ChatWS [\(applicationId)]: Disconnected")
     }
-    
-    func sendMessage(text: String) -> Bool {
-        guard isConnected, let task = webSocketTask else { return false }
-        
-        struct WSSendMessage: Codable {
+
+    // MARK: - Send a chat message
+
+    func send(text: String) {
+        struct Payload: Encodable {
             let action: String
             let applicationId: String
             let message: String
             let messageType: String
         }
-        
-        let msg = WSSendMessage(action: "send_message", applicationId: applicationId, message: text, messageType: "text")
-        do {
-            let data = try JSONEncoder().encode(msg)
-            if let jsonString = String(data: data, encoding: .utf8) {
-                let socketMessage = URLSessionWebSocketTask.Message.string(jsonString)
-                task.send(socketMessage) { error in
-                    if let error = error {
-                        print("DEBUG WebSocket: Failed to send message over socket: \(error.localizedDescription)")
-                    } else {
-                        print("DEBUG WebSocket: Message sent over socket")
-                    }
-                }
-                return true
-            }
-        } catch {
-            print("DEBUG WebSocket: Message encoding failed: \(error.localizedDescription)")
-        }
-        return false
+        sendFrame(Payload(action: "send_message", applicationId: applicationId,
+                          message: text, messageType: "text"))
     }
-    
+
+    // MARK: - Private
+
     private func subscribeToRoom() {
-        struct SubscribeMessage: Codable {
-            let action: String
-            let applicationId: String
-        }
-        
-        let msg = SubscribeMessage(action: "subscribe", applicationId: applicationId)
-        do {
-            let data = try JSONEncoder().encode(msg)
-            if let jsonString = String(data: data, encoding: .utf8) {
-                let socketMessage = URLSessionWebSocketTask.Message.string(jsonString)
-                webSocketTask?.send(socketMessage) { error in
-                    if let error = error {
-                        print("DEBUG WebSocket: Failed to send subscription: \(error.localizedDescription)")
-                    } else {
-                        print("DEBUG WebSocket: Subscribed to room \(self.applicationId)")
-                    }
-                }
-            }
-        } catch {
-            print("DEBUG WebSocket: Subscription encoding failed: \(error.localizedDescription)")
-        }
+        struct Sub: Encodable { let action: String; let applicationId: String }
+        sendFrame(Sub(action: "subscribe", applicationId: applicationId))
     }
-    
-    private func listenForMessages() {
-        guard let task = webSocketTask else { return }
-        
-        task.receive { [weak self] result in
-            guard let self = self else { return }
-            
+
+    /// Recursive receive loop — keeps itself alive by calling itself on success.
+    private func receiveNext() {
+        task?.receive { [weak self] result in
+            guard let self else { return }
             switch result {
             case .failure(let error):
-                print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
+                print("ChatWS [\(self.applicationId)]: Receive error — \(error.localizedDescription)")
                 self.isConnected = false
-                // Auto-reconnect after 3 seconds
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    self.connect()
-                }
-                
-            case .success(let message):
-                switch message {
-                case .string(let text):
-                    self.handleIncomingText(text)
+                self.task = nil
+                self.scheduleReconnect()
+
+            case .success(let frame):
+                switch frame {
+                case .string(let text):  self.handle(text: text)
                 case .data(let data):
-                    if let text = String(data: data, encoding: .utf8) {
-                        self.handleIncomingText(text)
-                    }
-                @unknown default:
-                    break
+                    if let text = String(data: data, encoding: .utf8) { self.handle(text: text) }
+                @unknown default: break
                 }
-                
-                // Keep listening for next message
-                self.listenForMessages()
+                // Keep the loop alive for the next message
+                self.receiveNext()
             }
         }
     }
-    
-    private func handleIncomingText(_ text: String) {
+
+    /// Decode an incoming frame and fire the callback on the main queue.
+    private func handle(text: String) {
         guard let data = text.data(using: .utf8) else { return }
-        
-        struct WSMessageEnvelope: Codable {
+
+        struct Envelope: Decodable {
             let type: String
             let message: BorrowerChatMessage?
         }
-        
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { container -> Date in
+            let str = try container.singleValueContainer().decode(String.self)
+            // Try ISO8601 with fractional seconds first, then without, then a legacy format
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let d = iso.date(from: str) { return d }
+            iso.formatOptions = [.withInternetDateTime]
+            if let d = iso.date(from: str) { return d }
+            let fmt = DateFormatter()
+            fmt.locale   = Locale(identifier: "en_US_POSIX")
+            fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+            if let d = fmt.date(from: str) { return d }
+            throw DecodingError.dataCorruptedError(
+                in: try container.singleValueContainer(),
+                debugDescription: "Unrecognised date format: \(str)"
+            )
+        }
+
         do {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .custom { decoder in
-                let container = try decoder.singleValueContainer()
-                let dateStr = try container.decode(String.self)
-                
-                let isoFormatter = ISO8601DateFormatter()
-                isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                if let date = isoFormatter.date(from: dateStr) {
-                    return date
-                }
-                
-                let standardIsoFormatter = ISO8601DateFormatter()
-                if let date = standardIsoFormatter.date(from: dateStr) {
-                    return date
-                }
-                
-                let fallbackFormatter = DateFormatter()
-                fallbackFormatter.locale = Locale(identifier: "en_US_POSIX")
-                fallbackFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
-                if let date = fallbackFormatter.date(from: dateStr) {
-                    return date
-                }
-                
-                throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode date string \(dateStr)")
-            }
-            
-            let envelope = try decoder.decode(WSMessageEnvelope.self, from: data)
-            if envelope.type == "new_message", let chatMsg = envelope.message {
-                DispatchQueue.main.async {
-                    self.onMessageReceived?(chatMsg)
+            let env = try decoder.decode(Envelope.self, from: data)
+            if env.type == "new_message", let msg = env.message {
+                DispatchQueue.main.async { [weak self] in
+                    self?.onMessageReceived?(msg)
                 }
             }
         } catch {
-            print("DEBUG WebSocket: Failed to decode incoming message: \(error.localizedDescription)")
+            print("ChatWS [\(applicationId)]: Decode error — \(error)")
         }
+    }
+
+    private func sendFrame<T: Encodable>(_ value: T) {
+        do {
+            let json = try JSONEncoder().encode(value)
+            guard let str = String(data: json, encoding: .utf8) else { return }
+            task?.send(.string(str)) { error in
+                if let error {
+                    print("ChatWS: Send error — \(error.localizedDescription)")
+                }
+            }
+        } catch {
+            print("ChatWS: Encode error — \(error)")
+        }
+    }
+
+    private func scheduleReconnect() {
+        guard !isStopped else { return }
+        cancelReconnect()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.isStopped else { return }
+            print("ChatWS [\(self.applicationId)]: Reconnecting…")
+            self.connect()
+        }
+        reconnectTimer = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+    }
+
+    private func cancelReconnect() {
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+    }
+
+    /// Builds  ws://host:port/api/v1/chat?token=...
+    private func buildWebSocketURL() -> URL? {
+        var base = NetworkService.shared.baseURL.absoluteString   // http://localhost:3000/api/v1
+        if base.hasSuffix("/") { base.removeLast() }
+        base = base
+            .replacingOccurrences(of: "https://", with: "wss://")
+            .replacingOccurrences(of: "http://",  with: "ws://")
+        // base is now  ws://localhost:3000/api/v1
+        // backend WS path is /api/v1/chat  → append /chat
+        let token = TokenManager.shared.accessToken ?? ""
+        let encoded = token.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        return URL(string: "\(base)/chat?token=\(encoded)")
     }
 }
