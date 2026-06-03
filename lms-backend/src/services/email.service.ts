@@ -198,3 +198,75 @@ body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;paddin
 
   await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
 };
+
+export const sendSanctionLetterEmail = async (
+  to: string,
+  name: string,
+  loanType: string,
+  amount: number,
+  interestRate: number,
+  tenureMonths: number,
+  monthlyEmi: number,
+  processingFee: number,
+  pdfUrl?: string
+) => {
+  const subject = `Your Navi Mudra Loan Sanction Letter - ${loanType.toUpperCase()}`;
+  const amountFormatted = Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
+  const emiFormatted = Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(monthlyEmi);
+  const feeFormatted = Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(processingFee);
+
+  const text = `Hello ${name},\n\nWe are pleased to inform you that your application for a ${loanType} loan has been approved.\n\nSanctioned Amount: ${amountFormatted}\nInterest Rate: ${interestRate}% p.a.\nTenure: ${tenureMonths} months\nMonthly EMI: ${emiFormatted}\nProcessing Fee: ${feeFormatted}\n\nReview and accept the letter in the app.`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#4f46e5;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.terms-table {width: 100%; border-collapse: collapse; margin: 20px 0;}
+.terms-table td {padding: 12px; border-bottom: 1px solid #e5e7eb;}
+.terms-table td.label {color: #6b7280; font-size: 14px;}
+.terms-table td.value {text-align: right; font-weight: bold; color: #111827; font-size: 14px;}
+.button-container {text-align: center; margin: 30px 0;}
+.btn {background: #4f46e5; color: #fff !important; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>Navi Mudra Loan Approved</h2></div>
+<p>Hello <strong>${name}</strong>,</p>
+<p>We are pleased to inform you that your application for a <strong>${loanType.charAt(0).toUpperCase() + loanType.slice(1)} Loan</strong> has been approved. The sanction details are summarized below:</p>
+<table class="terms-table">
+  <tr>
+    <td class="label">Sanctioned Amount</td>
+    <td class="value">${amountFormatted}</td>
+  </tr>
+  <tr>
+    <td class="label">Interest Rate</td>
+    <td class="value">${interestRate}% p.a.</td>
+  </tr>
+  <tr>
+    <td class="label">Tenure</td>
+    <td class="value">${tenureMonths} Months</td>
+  </tr>
+  <tr>
+    <td class="label">Monthly EMI</td>
+    <td class="value">${emiFormatted}</td>
+  </tr>
+  <tr>
+    <td class="label">Processing Fee</td>
+    <td class="value">${feeFormatted}</td>
+  </tr>
+</table>
+<p style="font-size: 14px;">Please open the Navi Mudra app to review, download the official PDF, and accept your loan details to initiate disbursement.</p>
+${pdfUrl ? `<div class="button-container"><a href="${pdfUrl}" class="btn">View Digital Letter</a></div>` : ''}
+<div class="footer">© ${new Date().getFullYear()} Navi Mudra Cooperative Bank</div>
+</div>
+</body>
+</html>`;
+
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};

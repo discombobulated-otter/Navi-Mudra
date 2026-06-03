@@ -18,4 +18,7 @@ router.patch('/:id/send-back', applicationOfficerController.sendBackToBorrower);
 // PATCH /api/v1/officer/applications/document/:id
 router.patch('/document/:id', applicationOfficerController.verifyApplicationDocument);
 
+// POST /api/v1/officer/applications/:id/sanction
+router.post('/:id/sanction', applicationOfficerController.generateSanctionLetter);
+
 export default router;

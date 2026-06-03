@@ -252,7 +252,7 @@ export class ApplicationManagerController {
           documentUrl: kyc.userPhotoUrl,
           uploadedBy: application.borrower.userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         } as any);
@@ -267,7 +267,7 @@ export class ApplicationManagerController {
           documentUrl: kyc.digitalSignatureUrl,
           uploadedBy: application.borrower.userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         } as any);

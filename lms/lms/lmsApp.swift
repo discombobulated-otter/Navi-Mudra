@@ -219,6 +219,7 @@ struct lmsApp: App {
                 await vm.fetchProducts()
                 await vm.fetchApplications()
                 await vm.fetchActiveLoans()
+                await vm.fetchSanctionLetters()
                 await vm.fetchNotifications()
                 withAnimation(.easeInOut(duration: 0.4)) {
                     vm.session.isLoggedIn = true
