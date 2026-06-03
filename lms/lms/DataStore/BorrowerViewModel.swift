@@ -388,6 +388,21 @@ public final class BorrowerViewModel {
         }
     }
     
+    public func fetchSanctionLetters() async {
+        do {
+            let fetchedLetters: [SanctionLetter] = try await NetworkService.shared.request(
+                path: "letters",
+                method: "GET",
+                requiresAuth: true
+            )
+            await MainActor.run {
+                self.dataStore.sanctionLetters = fetchedLetters
+            }
+        } catch {
+            print("Failed to fetch sanction letters: \(error)")
+        }
+    }
+    
     // MARK: - EMI Management
     
     public func payEMI(loanId: UUID, emiNumber: Int, amount: Double) async throws {

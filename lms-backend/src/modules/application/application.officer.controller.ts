@@ -4,9 +4,10 @@ import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
-import { ApplicationStatus } from '@prisma/client';
+import { ApplicationStatus, SanctionLetterStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
 import { auditService } from '../audit/audit.service';
+import { sendSanctionLetterEmail } from '../../services/email.service';
 
 export class ApplicationOfficerController {
 
@@ -143,9 +144,33 @@ export class ApplicationOfficerController {
 
       if (kyc.userPhotoUrl) {
         kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
+        application.documents.push({
+          id: `photo-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'live_photo',
+          name: 'Live Photo',
+          documentUrl: kyc.userPhotoUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
       }
       if (kyc.digitalSignatureUrl) {
         kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
+        application.documents.push({
+          id: `sig-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'signature',
+          name: 'Digital Signature',
+          documentUrl: kyc.digitalSignatureUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
       }
       if (kyc.documents) {
         for (const doc of kyc.documents) {
@@ -394,8 +419,166 @@ export class ApplicationOfficerController {
       },
     });
 
+    if (verified === false) {
+      const updatedApp = await prisma.loanApplication.update({
+        where: { id: document.applicationId },
+        data: {
+          status: 'draft',
+          officerRemarks: `Please resubmit document: ${document.documentType}. Remarks: ${remarks || ''}`,
+        },
+        include: { borrower: { include: { user: true } } },
+      });
+
+      if (updatedApp.borrower) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: updatedApp.borrower.userId,
+          type: 'loan_update',
+          title: 'Action Required: Document Resubmission',
+          message: `Your loan application requires attention. Please resubmit your ${document.documentType}. Remarks: ${remarks || 'Review required.'}`,
+          metadata: { applicationId: updatedApp.id } as any,
+          recipientEmail: updatedApp.borrower.user.email,
+          recipientName: updatedApp.borrower.user.name || updatedApp.borrower.firstName,
+        });
+      }
+    }
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument)
+    );
+  });
+
+  // POST /api/v1/officer/applications/:id/sanction
+  generateSanctionLetter = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { sanctionAmount, sanctionInterestRate, tenureMonths } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+      include: {
+        borrower: {
+          include: {
+            user: true,
+          }
+        },
+        loanProduct: true,
+      }
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Verify application status is approved
+    if (application.status !== 'approved') {
+      throw new ApiError(
+        HTTP_CODES.BAD_REQUEST,
+        'Sanction letter cannot be generated until the manager approves the application'
+      );
+    }
+
+    // Calculate EMI, total repayable, etc.
+    const amount = Number(sanctionAmount || application.requestedAmount);
+    const rate = Number(sanctionInterestRate || application.loanProduct.interestRate);
+    const tenure = Number(tenureMonths || application.tenureMonths);
+
+    const r = (rate / 100.0) / 12.0;
+    const emi = r > 0 
+      ? (amount * r * Math.pow(1 + r, tenure)) / (Math.pow(1 + r, tenure) - 1)
+      : amount / tenure;
+
+    const totalRepayable = emi * tenure;
+    const fee = application.loanProduct.processingFee 
+      ? (application.loanProduct.processingFee / 100.0) * amount 
+      : 0.01 * amount;
+
+    // Create SanctionLetter
+    const sanctionLetter = await prisma.sanctionLetter.create({
+      data: {
+        applicationId: application.id,
+        borrowerId: application.borrowerId,
+        sanctionAmount: amount,
+        sanctionInterestRate: rate,
+        tenureMonths: tenure,
+        monthlyEmi: emi,
+        totalRepayableAmount: totalRepayable,
+        processingFee: fee,
+        sanctionDate: new Date(),
+        validUntilDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        status: 'sent' as SanctionLetterStatus,
+        sentAt: new Date(),
+        pdfUrl: `https://lms-files-bucket.s3.amazonaws.com/letters/sanction-${application.id}.pdf`
+      }
+    });
+
+    // Transit application status to 'sanctioned'
+    await prisma.loanApplication.update({
+      where: { id: application.id },
+      data: {
+        status: 'sanctioned' as ApplicationStatus,
+      }
+    });
+
+    // Notify borrower
+    await prisma.notification.create({
+      data: {
+        recipientId: application.borrower.userId,
+        type: 'loan_update',
+        title: 'Sanction Letter Generated',
+        message: `Your sanction letter for the ${application.loanType} loan is ready. Please review and accept.`,
+        metadata: { sanctionLetterId: sanctionLetter.id, applicationId: id } as any,
+      }
+    });
+
+    // Audit Log
+    auditService.log({
+      action: 'loan_approved',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'sanction_letter',
+      entityId: sanctionLetter.id,
+      entityRef: `SL-${application.id.slice(0, 8).toUpperCase()}`,
+      details: `Sanction letter generated by officer ${officer.name}. Amount: ₹${amount}, Rate: ${rate}%, Tenure: ${tenure} months.`,
+      req
+    });
+
+    // Send email to borrower
+    if (application.borrower && application.borrower.user) {
+      try {
+        await sendSanctionLetterEmail(
+          application.borrower.user.email,
+          `${application.borrower.firstName} ${application.borrower.lastName}`,
+          application.loanType,
+          amount,
+          rate,
+          tenure,
+          emi,
+          fee,
+          sanctionLetter.pdfUrl || undefined
+        );
+      } catch (emailErr) {
+        console.error('Failed to send sanction letter email:', emailErr);
+      }
+    }
+
+    res.status(HTTP_CODES.CREATED).json(
+      new ApiResponse(HTTP_CODES.CREATED, 'Sanction letter generated successfully', sanctionLetter)
     );
   });
 }

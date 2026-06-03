@@ -129,6 +129,7 @@ import messageRouter from '../modules/message/message.routes';
 import borrowerMessageRouter from '../modules/message/borrower-message.routes';
 import notificationRouter from '../modules/notification/notification.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+import letterRouter from '../modules/letter/letter.routes';
 import userRouter from '../modules/auth/user.routes';
 
 // Employee authenticated routes (e.g., change password)
@@ -152,6 +153,7 @@ router.use('/products', productRouter);
 // Borrower application and loan routes
 router.use('/applications', applicationRouter);
 router.use('/loans', loanRouter);
+router.use('/letters', letterRouter);
 // Protected officer routes
 router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
 router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
