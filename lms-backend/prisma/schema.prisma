@@ -190,7 +190,7 @@ model BorrowerProfile {
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
-  
+
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
 
@@ -571,12 +571,20 @@ model EMIEntry {
   principalAmount Float
   interestAmount  Float
   
-  paidAmount      Float       @default(0)
-  pendingAmount   Float
-  paidDate        DateTime?
-  transactionId   String?
-  status          EMIStatus   @default(upcoming)
-  lateFee         Float       @default(0)
+  paidAmount        Float       @default(0)
+  pendingAmount     Float
+  paidDate          DateTime?
+  transactionId     String?
+  paymentGateway    String?
+  paymentOrderId    String?
+  paymentId         String?
+  paymentSignature  String?
+  paymentStatus     String?
+  paymentMethod     String?
+  paymentReceipt    String?
+  paymentMetadata   Json?
+  status            EMIStatus   @default(upcoming)
+  lateFee           Float       @default(0)
   
   paymentGateway   String?
   paymentId        String?
