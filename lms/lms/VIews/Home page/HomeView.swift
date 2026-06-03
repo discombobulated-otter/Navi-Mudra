@@ -76,7 +76,7 @@ struct HomeView: View {
                             
                             // ── Next EMI due card (primary loan)
                             if let loan = activeLoan, let next = loan.nextDueEMI {
-                                NextEMICard(emi: next)
+                                NextEMICard(emi: next, loanId: loan.id, viewModel: viewModel)
                             }
                             
                             // ── EMIPills progress section (overall)
