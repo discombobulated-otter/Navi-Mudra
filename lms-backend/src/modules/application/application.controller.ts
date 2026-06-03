@@ -132,6 +132,7 @@ export class ApplicationController {
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
+      include: { kycProfile: true },
     });
 
     if (!borrower) {
@@ -150,6 +151,27 @@ export class ApplicationController {
 
     if (!product) {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Loan product not found');
+    }
+
+    const reqAmount = Number(requestedAmount);
+    const reqTenure = Number(tenureMonths);
+
+    if (reqAmount < product.minimumAmount || reqAmount > product.maximumAmount) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, `Requested amount must be between ₹${product.minimumAmount} and ₹${product.maximumAmount}.`);
+    }
+
+    if (reqTenure < product.minimumTenure || reqTenure > product.maximumTenure) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, `Tenure must be between ${product.minimumTenure} and ${product.maximumTenure} months.`);
+    }
+
+    if (borrower.kycProfile) {
+      const kyc = borrower.kycProfile;
+      if (product.minimumCreditScore > 0 && (kyc.creditScore || 0) < product.minimumCreditScore) {
+        throw new ApiError(HTTP_CODES.BAD_REQUEST, `Your credit score (${kyc.creditScore || 0}) does not meet the minimum requirement (${product.minimumCreditScore}) for this product.`);
+      }
+      if (product.minimumSalary > 0 && (kyc.monthlyIncome || 0) < product.minimumSalary) {
+        throw new ApiError(HTTP_CODES.BAD_REQUEST, `Your monthly income (₹${kyc.monthlyIncome || 0}) does not meet the minimum requirement (₹${product.minimumSalary}) for this product.`);
+      }
     }
 
     const existingApp = await prisma.loanApplication.findFirst({

@@ -331,6 +331,11 @@ export class ApplicationManagerController {
     }
 
     const amount = Number(approvedAmount) || application.requestedAmount;
+
+    // Validate the amount against the product boundaries
+    if (amount < application.loanProduct.minimumAmount || amount > application.loanProduct.maximumAmount) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, `Approved amount (₹${amount}) must be between the product's limits of ₹${application.loanProduct.minimumAmount} and ₹${application.loanProduct.maximumAmount}.`);
+    }
     const rate = Number(interestRate) || application.loanProduct.interestRate;
     const tenureMonths = application.tenureMonths;
 
