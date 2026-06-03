@@ -18,12 +18,12 @@ export class LetterController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
     }
 
-    // Auto-generate a mock sanction letter for any application in 'submitted' or 'under_review'
+    // Auto-generate a mock sanction letter for any application in 'submitted', 'under_review', 'approved', 'sanctioned', or 'disbursed'
     // that doesn't have a sanction letter yet. This guarantees borrower can complete the flow.
     const pendingApps = await prisma.loanApplication.findMany({
       where: {
         borrowerId: borrower.id,
-        status: { in: ['submitted', 'under_review'] as ApplicationStatus[] },
+        status: { in: ['submitted', 'under_review', 'approved', 'sanctioned', 'disbursed'] as ApplicationStatus[] },
         sanctionLetters: { none: {} },
       },
       include: {
@@ -44,6 +44,8 @@ export class LetterController {
 
       const totalRepayableAmount = emi * tenureMonths;
       const processingFee = app.loanProduct.processingFee;
+      
+      const isApprovedOrDisbursed = ['approved', 'sanctioned', 'disbursed'].includes(app.status);
 
       await prisma.sanctionLetter.create({
         data: {
@@ -57,8 +59,9 @@ export class LetterController {
           processingFee,
           sanctionDate: new Date(),
           validUntilDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Valid for 7 days
-          status: 'sent' as SanctionLetterStatus,
+          status: (isApprovedOrDisbursed ? 'accepted' : 'sent') as SanctionLetterStatus,
           sentAt: new Date(),
+          acceptedAt: isApprovedOrDisbursed ? new Date() : null,
         },
       });
     }
