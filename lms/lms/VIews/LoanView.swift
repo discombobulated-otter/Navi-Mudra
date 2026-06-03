@@ -47,6 +47,7 @@ struct LoanView: View {
 
     // Selection state
     @State private var selectedProduct: LoanProduct? = nil
+    @State private var hasLoadedProducts = false
 
     // EMI calculator state
     @State private var loanAmountText:   String = "50000"
@@ -148,6 +149,7 @@ struct LoanView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .onTapGesture { amountFieldFocused = false }
             .task {
+                guard !hasLoadedProducts else { return }
                 await viewModel.fetchLoanProducts()
                 // Default selection once loaded
                 if selectedProduct == nil, let first = viewModel.loanProducts.first {
@@ -157,6 +159,10 @@ struct LoanView: View {
                     sliderAmount   = min(50_000, first.maximumAmount)
                     loanAmountText = String(format: "%.0f", sliderAmount)
                 }
+                hasLoadedProducts = true
+            }
+            .refreshable {
+                await viewModel.fetchLoanProducts()
             }
             .navigationDestination(isPresented: $showAllCategories) {
                 AllLoanCategoriesPage(
@@ -193,9 +199,6 @@ struct LoanView: View {
                 sliderAmount = min(sliderAmount, p.maximumAmount)
                 if sliderAmount < p.minimumAmount { sliderAmount = p.minimumAmount }
                 loanAmountText = String(format: "%.0f", sliderAmount)
-            }
-            .task {
-                await viewModel.fetchProducts()
             }
             .alert("KYC Verification Required", isPresented: $showKYCAlert) {
                 Button("OK", role: .cancel) { }

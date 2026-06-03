@@ -387,6 +387,20 @@ public final class BorrowerViewModel {
             print("Failed to fetch active loans: \(error)")
         }
     }
+
+    // MARK: - Load Once Flag
+    /// Set to true after the first successful home dashboard load.
+    /// Prevents re-fetching when switching tabs.
+    public var hasLoadedHome = false
+
+    /// Convenience wrapper called by .refreshable and the initial .task.
+    public func refreshHome() async {
+        await refreshProfile()
+        await fetchApplications()
+        await fetchActiveLoans()
+        await fetchLoanProducts()
+        hasLoadedHome = true
+    }
     
     public func fetchSanctionLetters() async {
         do {

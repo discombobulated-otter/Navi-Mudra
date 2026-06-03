@@ -8,6 +8,8 @@ class LOApplicationAPIViewModel {
     var applications: [LOServerApplication] = []
     var isLoading = false
     var errorMessage: String? = nil
+    /// True after the first successful fetch. Prevents re-fetching on tab switches.
+    var hasLoadedOnce = false
     
     // MARK: - Fetch Applications
     
@@ -20,6 +22,7 @@ class LOApplicationAPIViewModel {
                 path: "officer/applications"
             )
             self.applications = response
+            self.hasLoadedOnce = true
         } catch {
             self.errorMessage = "Failed to load applications: \(error.localizedDescription)"
         }

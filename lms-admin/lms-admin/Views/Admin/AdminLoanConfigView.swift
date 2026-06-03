@@ -58,6 +58,11 @@ struct AdminLoanConfigView: View {
         .navigationTitle("Loan Configuration")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
+            guard !viewModel.hasLoadedLoanConfig else { return }
+            await viewModel.loadLoanProducts()
+            viewModel.hasLoadedLoanConfig = true
+        }
+        .refreshable {
             await viewModel.loadLoanProducts()
         }
         .sheet(item: $selectedConfig) { config in
