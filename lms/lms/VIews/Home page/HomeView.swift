@@ -26,7 +26,12 @@ struct HomeView: View {
     private var kycStatus:  KYCProfileStatus { session.kycProfile?.overallStatus ?? .pending }
 
     private var underReviewApplication: LoanApplication? {
-        session.applications.first { $0.status == .underReview }
+        session.applications.first {
+            $0.status == .underReview ||
+            $0.status == .submitted ||
+            $0.status == .escalated ||
+            $0.status == .approved
+        }
     }
 
     var body: some View {
@@ -135,7 +140,7 @@ struct HomeView: View {
 
                     // ── In-progress application status cards
                     VStack(spacing: 12) {
-                        ForEach(session.currentApplications) { app in
+                        ForEach(session.currentApplications.filter { $0.id != underReviewApplication?.id }) { app in
                             if app.status == .draft {
                                 Button {
                                     selectedAppToCorrect = app
