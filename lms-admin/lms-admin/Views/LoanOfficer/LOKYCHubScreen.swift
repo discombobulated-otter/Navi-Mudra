@@ -113,7 +113,7 @@ struct LOKYCHubScreen: View {
                 Text("\(verified)/\(total)")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(verified == total ? AppTheme.Colors.success : AppTheme.Colors.warning)
-                Text(verified == total ? "Complete" : "Pending")
+                Text(verified == total ? "KYC Approved" : "Pending")
                     .font(.system(size: 11))
                     .foregroundColor(AppTheme.Colors.textSecondary)
             }
