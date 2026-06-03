@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 // MARK: - LO Document Viewer Screen
 // Shows the actual document image loaded from S3 signed URL.
@@ -17,6 +18,7 @@ struct LODocumentViewerScreen: View {
     @State private var showResubmitAlert = false
     @State private var resubmitReason    = ""
     @State private var isProcessing      = false
+    @State private var showFullScreenViewer = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,7 +26,22 @@ struct LODocumentViewerScreen: View {
                 VStack(alignment: .leading, spacing: 20) {
 
                     // Document preview — load actual image from URL
-                    documentPreview
+                    ZStack(alignment: .topTrailing) {
+                        documentPreview
+                        
+                        if document.url != nil {
+                            Button {
+                                showFullScreenViewer = true
+                            } label: {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .padding(10)
+                                    .background(Color.black.opacity(0.6))
+                                    .foregroundColor(.white)
+                                    .clipShape(Circle())
+                            }
+                            .padding(8)
+                        }
+                    }
 
                     // Details
                     VStack(alignment: .leading, spacing: 14) {
@@ -93,6 +110,9 @@ struct LODocumentViewerScreen: View {
         } message: {
             Text("Please provide a reason for requesting resubmission of \(document.name).")
         }
+        .fullScreenCover(isPresented: $showFullScreenViewer) {
+            FullScreenDocumentViewer(document: document)
+        }
     }
 
     // MARK: - Document Preview
@@ -100,26 +120,33 @@ struct LODocumentViewerScreen: View {
     @ViewBuilder
     var documentPreview: some View {
         if let urlString = document.url, let url = URL(string: urlString) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .empty:
-                    ZStack {
-                        RoundedRectangle(cornerRadius: AppTheme.Radius.medium)
-                            .fill(AppTheme.Colors.primaryLight.opacity(0.3))
-                            .frame(minHeight: 300)
-                        ProgressView()
-                            .scaleEffect(1.2)
+            if urlString.lowercased().contains(".pdf") {
+                DocumentWebViewer(url: url)
+                    .frame(minHeight: 400)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
+            } else {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .empty:
+                        ZStack {
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.medium)
+                                .fill(AppTheme.Colors.primaryLight.opacity(0.3))
+                                .frame(minHeight: 300)
+                            ProgressView()
+                                .scaleEffect(1.2)
+                        }
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                            .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
+                    case .failure:
+                        placeholderView(message: "Failed to load image")
+                    @unknown default:
+                        placeholderView(message: "Document preview")
                     }
-                case .success(let image):
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
-                        .shadow(color: .black.opacity(0.1), radius: 8, x: 0, y: 4)
-                case .failure:
-                    placeholderView(message: "Failed to load image")
-                @unknown default:
-                    placeholderView(message: "Document preview")
                 }
             }
         } else {
@@ -213,6 +240,51 @@ struct LODocumentViewerScreen: View {
             Text(label).font(.system(size: 14)).foregroundColor(AppTheme.Colors.textSecondary)
             Spacer()
             Text(value).font(.system(size: 14, weight: .semibold)).foregroundColor(AppTheme.Colors.textPrimary)
+        }
+    }
+}
+
+// MARK: - WebKit PDF Viewer
+
+struct DocumentWebViewer: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> WKWebView {
+        let webView = WKWebView()
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        let request = URLRequest(url: url)
+        webView.load(request)
+    }
+}
+
+// MARK: - Full Screen Viewer
+struct FullScreenDocumentViewer: View {
+    let document: LOKYCDocument
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let urlString = document.url, let url = URL(string: urlString) {
+                    DocumentWebViewer(url: url)
+                        .ignoresSafeArea(edges: .bottom)
+                } else {
+                    Text("No document URL")
+                }
+            }
+            .navigationTitle(document.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
         }
     }
 }
