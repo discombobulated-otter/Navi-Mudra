@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env( "DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
 model Otp {
@@ -578,6 +578,15 @@ model EMIEntry {
   status          EMIStatus   @default(upcoming)
   lateFee         Float       @default(0)
   
+  paymentGateway   String?
+  paymentId        String?
+  paymentMetadata  Json?
+  paymentMethod    String?
+  paymentOrderId   String?
+  paymentReceipt   String?
+  paymentSignature String?
+  paymentStatus    String?
+
   createdAt       DateTime    @default(now())
 
   @@map("emi_entries")
