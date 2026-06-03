@@ -126,6 +126,11 @@ model User {
   email           String           @unique
   password        String
   name            String?
+<<<<<<< Updated upstream
+=======
+  fcmToken        String?
+  isDeleted       Boolean          @default(false)
+>>>>>>> Stashed changes
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   
@@ -182,6 +187,7 @@ model BorrowerProfile {
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
+  status                String?
   
   profilePictureUrl     String?
   
@@ -559,12 +565,20 @@ model EMIEntry {
   principalAmount Float
   interestAmount  Float
   
-  paidAmount      Float       @default(0)
-  pendingAmount   Float
-  paidDate        DateTime?
-  transactionId   String?
-  status          EMIStatus   @default(upcoming)
-  lateFee         Float       @default(0)
+  paidAmount        Float       @default(0)
+  pendingAmount     Float
+  paidDate          DateTime?
+  transactionId     String?
+  paymentGateway    String?
+  paymentOrderId    String?
+  paymentId         String?
+  paymentSignature  String?
+  paymentStatus     String?
+  paymentMethod     String?
+  paymentReceipt    String?
+  paymentMetadata   Json?
+  status            EMIStatus   @default(upcoming)
+  lateFee           Float       @default(0)
   
   createdAt       DateTime    @default(now())
 
@@ -598,3 +612,72 @@ model SanctionLetter {
 
   @@map("sanction_letters")
 }
+<<<<<<< Updated upstream
+=======
+
+model Branch {
+  id        String   @id @default(uuid()) @db.Uuid
+  ifscCode  String   @unique
+  name      String
+  city      String?
+  state     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("branches")
+}
+
+// ==========================================
+// AUDIT LOG
+// ==========================================
+
+enum AuditAction {
+  user_registered
+  kyc_submitted
+  kyc_document_verified
+  kyc_document_rejected
+  kyc_approved
+  kyc_rejected
+  kyc_reupload_required
+  kyc_officer_assigned
+  loan_application_created
+  loan_document_uploaded
+  loan_escalated_to_manager
+  loan_sent_back_to_borrower
+  loan_sent_back_to_officer
+  loan_approved
+  loan_rejected
+  loan_disbursed
+  emi_paid
+  employee_invited
+  employee_status_changed
+  branch_created
+  branch_updated
+  branch_deleted
+  loan_config_updated
+  user_suspended
+  user_reactivated
+  user_deactivation_requested
+  user_deleted
+}
+
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  action     AuditAction
+  actorId    String?     @db.Uuid
+  actorName  String
+  actorRole  String
+  entityType String
+  entityId   String?
+  entityRef  String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime    @default(now())
+
+  @@index([action])
+  @@index([actorId])
+  @@index([entityType])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+>>>>>>> Stashed changes

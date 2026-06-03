@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';

@@ -14,6 +14,8 @@ const envSchema = z.object({
   EMAIL_USER: z.string().min(1),
   EMAIL_PASS: z.string().min(1),
   REDIS_URL: z.string().default('redis://localhost:6379'),
+  RAZORPAY_KEY_ID: z.string().optional().default(''),
+  RAZORPAY_KEY_SECRET: z.string().optional().default(''),
 });
 
 const _env = envSchema.safeParse(process.env);

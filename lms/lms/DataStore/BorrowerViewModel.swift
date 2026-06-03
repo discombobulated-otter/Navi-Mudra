@@ -10,6 +10,46 @@ public final class BorrowerViewModel {
     public var isLoading: Bool = false
     public var error: BorrowerError?
     
+<<<<<<< Updated upstream
+=======
+    public struct Branch: Codable, Hashable {
+        public let name: String
+        public let ifscCode: String
+        public let city: String?
+        public let state: String?
+    }
+
+    public struct RazorpayOrderResponse: Codable {
+        public let order: RazorpayOrder
+        public let key: RazorpayKeyConfig
+        public let amount: Double
+        public let emi: EMIEntry
+    }
+
+    public struct RazorpayOrder: Codable {
+        public let id: String
+        public let amount: Int
+        public let currency: String
+        public let receipt: String?
+    }
+
+    public struct RazorpayKeyConfig: Codable {
+        public let keyId: String?
+        public let enabled: Bool
+    }
+
+    public struct RazorpayVerificationPayload: Codable {
+        public let loanId: String
+        public let emiNumber: Int
+        public let razorpay_order_id: String
+        public let razorpay_payment_id: String
+        public let razorpay_signature: String
+        public let amount: Double
+        public let paymentMethod: String?
+    }
+    public var availableBranches: [Branch] = []
+    
+>>>>>>> Stashed changes
     public let dataStore: BorrowerDataStore
     
     public init(borrower: BorrowerProfile, dataStore: BorrowerDataStore) {
@@ -239,7 +279,44 @@ public final class BorrowerViewModel {
     }
     
     // MARK: - EMI Management
-    
+
+    public func createRazorpayOrder(loanId: UUID, emiNumber: Int, amount: Double) async throws -> RazorpayOrderResponse {
+        struct CreateOrderBody: Codable {
+            let loanId: String
+            let emiNumber: Int
+            let amount: Double
+        }
+
+        let body = CreateOrderBody(loanId: loanId.uuidString, emiNumber: emiNumber, amount: amount)
+        return try await NetworkService.shared.request(
+            path: "loans/create-razorpay-order",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+    }
+
+    public func verifyRazorpayPayment(orderId: String, paymentId: String, signature: String, loanId: UUID, emiNumber: Int, amount: Double, paymentMethod: String?) async throws {
+        let body = RazorpayVerificationPayload(
+            loanId: loanId.uuidString,
+            emiNumber: emiNumber,
+            razorpay_order_id: orderId,
+            razorpay_payment_id: paymentId,
+            razorpay_signature: signature,
+            amount: amount,
+            paymentMethod: paymentMethod
+        )
+
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "loans/verify-razorpay-payment",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+
+        await fetchActiveLoans()
+    }
+
     public func payEMI(loanId: UUID, emiNumber: Int, amount: Double) async throws {
         guard let loanIndex = session.activeLoans.firstIndex(where: { $0.id == loanId }) else {
             throw BorrowerError.loanNotFound
