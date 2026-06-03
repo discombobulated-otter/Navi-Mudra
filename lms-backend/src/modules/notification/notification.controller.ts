@@ -40,6 +40,30 @@ export class NotificationController {
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Notification marked as read successfully', updated));
   });
 
+  markAllAsRead = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+
+    await prisma.notification.updateMany({
+      where: { recipientId: userId, isRead: false },
+      data: {
+        isRead: true,
+        readAt: new Date(),
+      },
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'All notifications marked as read successfully'));
+  });
+
+  getUnreadCount = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+
+    const count = await prisma.notification.count({
+      where: { recipientId: userId, isRead: false },
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Unread count retrieved successfully', { count }));
+  });
+
   clearAll = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.user!.userId;
 
@@ -48,6 +72,22 @@ export class NotificationController {
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'All notifications cleared successfully'));
+  });
+
+  saveDeviceToken = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+    const { token } = req.body;
+
+    if (!token) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Device token is required');
+    }
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { fcmToken: token },
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Device token saved successfully'));
   });
 }
 

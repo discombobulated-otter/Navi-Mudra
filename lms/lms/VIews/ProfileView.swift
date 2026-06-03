@@ -21,6 +21,16 @@ struct ProfileView: View {
     @State private var showCorrectApplicationApp: LoanApplication?
     @State private var showCorrectApplicationProduct: LoanProduct?
 
+    @AppStorage("isBiometricEnabled") private var isBiometricEnabled = false
+    @State private var showBiometricSettingsAlert = false
+    @State private var biometricToggleAction: Bool = false
+
+    // Account deactivation
+    @State private var showDeactivationSheet = false
+    @State private var showDeactivationFinalConfirm = false
+    @State private var deactivationError: String? = nil
+    @State private var isDeactivating = false
+
     private var session: BorrowerSession    { viewModel.session }
     private var profile: BorrowerProfile?   { session.profile }
     private var kycProfile: KYCProfile?     { session.kycProfile }
@@ -105,6 +115,20 @@ struct ProfileView: View {
                         ])
                     }
 
+                    // ── Selected bank branch
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionLabel(text: "Bank Branch")
+                        ProfileSection(rows: [
+                            ProfileDetailRow(
+                                icon: "building.columns.fill",
+                                tint: "7E58F4",
+                                title: "Selected Branch",
+                                value: selectedBranchDescription,
+                                action: { showKYCForm = true }
+                            )
+                        ])
+                    }
+
                     // ── Current Address section
                     if profile.currentAddressLine1 != nil || profile.currentAddressLine2 != nil {
                         VStack(alignment: .leading, spacing: 6) {
@@ -160,11 +184,21 @@ struct ProfileView: View {
                                 title: "Help & Support",
                                 value: "FAQs and contact us",
                                 action: { activeSheet = .support }
+                            ),
+                            ProfileDetailRow(
+                                icon: "faceid",
+                                tint: "7E58F4",
+                                title: "Biometric Login",
+                                value: isBiometricEnabled ? "Enabled" : "Disabled",
+                                action: {
+                                    biometricToggleAction = !isBiometricEnabled
+                                    showBiometricSettingsAlert = true
+                                }
                             )
                         ])
                     }
 
-                    // ── Logout
+                    // ── Logout + Danger zone
                     ProfileSection(rows: [
                         ProfileDetailRow(
                             icon: "rectangle.portrait.and.arrow.right",
@@ -179,6 +213,21 @@ struct ProfileView: View {
                             }
                         )
                     ])
+
+                    // ── Deactivate Account (danger zone)
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionLabel(text: "Danger Zone")
+                        ProfileSection(rows: [
+                            ProfileDetailRow(
+                                icon: "trash.fill",
+                                tint: "8B0000",
+                                title: "Deactivate Account",
+                                value: "Permanently close your account",
+                                titleColor: Color(hex: "8B0000"),
+                                action: { showDeactivationSheet = true }
+                            )
+                        ])
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -220,6 +269,52 @@ struct ProfileView: View {
         } message: {
             Text("You can sign back in with your registered mobile number.")
         }
+        .alert(biometricToggleAction ? "Enable Biometric Login?" : "Disable Biometric Login?", isPresented: $showBiometricSettingsAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Confirm") {
+                if biometricToggleAction {
+                    // Turn on
+                    isBiometricEnabled = true
+                } else {
+                    // Turn off
+                    AuthViewModel().removeBiometricCredentials()
+                }
+            }
+        } message: {
+            Text(biometricToggleAction ? "You will be prompted to authenticate when logging in next time to secure your credentials." : "This will remove your saved biometric credentials.")
+        }
+        // ── Deactivation Warning Sheet
+        .sheet(isPresented: $showDeactivationSheet) {
+            AccountDeactivationSheet(
+                isDeactivating: $isDeactivating,
+                errorMessage: $deactivationError,
+                onConfirm: {
+                    showDeactivationSheet = false
+                    isDeactivating = true
+                    Task {
+                        do {
+                            try await viewModel.requestDeactivation()
+                            // logout clears session and routes to login
+                            viewModel.logout()
+                        } catch let error as DeactivationError {
+                            deactivationError = error.localizedDescription
+                        } catch {
+                            deactivationError = error.localizedDescription
+                        }
+                        isDeactivating = false
+                    }
+                },
+                onCancel: { showDeactivationSheet = false }
+            )
+        }
+        .alert("Deactivation Failed", isPresented: Binding(
+            get: { deactivationError != nil },
+            set: { if !$0 { deactivationError = nil } }
+        )) {
+            Button("OK", role: .cancel) { deactivationError = nil }
+        } message: {
+            Text(deactivationError ?? "")
+        }
         .onAppear {
             if let profile = profile {
                 email = profile.email ?? ""
@@ -227,6 +322,7 @@ struct ProfileView: View {
             }
             Task {
                 await viewModel.refreshProfile()
+                await viewModel.fetchBranches()
             }
         }
         .onChange(of: profile?.id) { _, _ in
@@ -293,6 +389,24 @@ struct ProfileView: View {
     private func formattedDate(_ date: Date) -> String {
         let f = DateFormatter(); f.dateStyle = .medium
         return f.string(from: date)
+    }
+
+    private var selectedBranchDescription: String {
+        guard let ifscCode = profile?.ifscCode, !ifscCode.isEmpty else {
+            return "Not selected"
+        }
+
+        guard let branch = viewModel.availableBranches.first(where: { $0.ifscCode == ifscCode }) else {
+            return ifscCode
+        }
+
+        let location = [branch.city, branch.state]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return location.isEmpty
+            ? "\(branch.name) · \(ifscCode)"
+            : "\(branch.name), \(location) · \(ifscCode)"
     }
 
     private func maskedPAN(_ pan: String?) -> String? {
@@ -1482,5 +1596,144 @@ private extension String {
 #Preview("Multiple Loans") {
     NavigationStack {
         ProfileView(viewModel: .previewMultiLoan)
+    }
+}
+
+// MARK: - Account Deactivation Sheet
+
+enum DeactivationError: LocalizedError {
+    case activeLoans
+    case pendingApplications
+    case serverError(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .activeLoans:
+            return "You have active outstanding loans. Please repay all loans before requesting account deactivation."
+        case .pendingApplications:
+            return "You have loan applications currently under review. Please wait for them to be resolved before deactivating."
+        case .serverError(let msg):
+            return msg
+        }
+    }
+}
+
+struct AccountDeactivationSheet: View {
+    @Binding var isDeactivating: Bool
+    @Binding var errorMessage: String?
+
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    @State private var confirmedTyped = ""
+    private let confirmPhrase = "DELETE MY ACCOUNT"
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+
+                    // Warning header
+                    HStack(spacing: 14) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 32))
+                            .foregroundStyle(Color.red)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Deactivate Account")
+                                .font(.title2).bold()
+                                .foregroundStyle(Color.red)
+                            Text("This action cannot be undone")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+
+                    // What will happen
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("What will happen:")
+                            .font(.headline)
+
+                        bulletRow(icon: "trash.fill", color: .red,
+                                  text: "Your personal details, contact information, and identity documents will be permanently deleted.")
+                        bulletRow(icon: "doc.text.fill", color: .orange,
+                                  text: "Your loan history and financial records will be retained by the bank for regulatory compliance (as required by law).")
+                        bulletRow(icon: "lock.fill", color: .purple,
+                                  text: "You will be immediately logged out and will not be able to log in again.")
+                        bulletRow(icon: "xmark.circle.fill", color: .red,
+                                  text: "This request will be blocked if you have any active loans or pending applications.")
+                    }
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+
+                    // Confirmation input
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("To confirm, type \"\(confirmPhrase)\" below:")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        TextField("Type here to confirm", text: $confirmedTyped)
+                            .textInputAutocapitalization(.characters)
+                            .padding(12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .strokeBorder(
+                                        confirmedTyped == confirmPhrase ? Color.red : Color.gray.opacity(0.3),
+                                        lineWidth: confirmedTyped == confirmPhrase ? 2 : 1
+                                    )
+                            )
+                    }
+
+                    // Action buttons
+                    VStack(spacing: 12) {
+                        Button(action: onConfirm) {
+                            HStack {
+                                if isDeactivating {
+                                    ProgressView()
+                                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                        .scaleEffect(0.8)
+                                }
+                                Text(isDeactivating ? "Processing..." : "Permanently Deactivate Account")
+                                    .fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(confirmedTyped == confirmPhrase && !isDeactivating ? Color.red : Color.gray.opacity(0.3))
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .disabled(confirmedTyped != confirmPhrase || isDeactivating)
+
+                        Button("Cancel", action: onCancel)
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle("Close Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: onCancel)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func bulletRow(icon: String, color: Color, text: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .foregroundStyle(color)
+                .frame(width: 20)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

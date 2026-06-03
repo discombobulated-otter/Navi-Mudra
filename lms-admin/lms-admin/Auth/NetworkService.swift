@@ -55,7 +55,13 @@ public final class NetworkService {
         headers: [String: String]? = nil,
         requiresAuth: Bool = true
     ) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
+        let urlString = baseURL.absoluteString.hasSuffix("/") ? 
+            baseURL.absoluteString + path : 
+            baseURL.absoluteString + "/" + path
+            
+        guard let url = URL(string: urlString) else {
+            throw NetworkError.invalidURL
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")

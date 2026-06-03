@@ -74,6 +74,10 @@ struct HistoryView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 32)
                 }
+                .refreshable {
+                    await viewModel.fetchActiveLoans()
+                    await viewModel.fetchApplications()
+                }
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("History")
@@ -133,7 +137,8 @@ private struct PaymentRow: View {
 
     private var paidLabel: String {
         guard let d = emi.paidDate else { return emi.status == .overdue ? "Overdue" : "—" }
-        let f = DateFormatter(); f.dateFormat = "MMM d, yyyy"
+        let f = DateFormatter()
+        f.dateFormat = "MMM d, yyyy 'at' h:mm a"
         return "Paid on \(f.string(from: d))"
     }
 
@@ -162,6 +167,11 @@ private struct PaymentRow: View {
                 Text(paidLabel)
                     .font(.caption2)
                     .foregroundColor(isOverdue ? AppTheme.Colors.warning : AppTheme.Colors.textSecondary)
+                if let txnId = emi.transactionId {
+                    Text("Txn: \(txnId)")
+                        .font(.caption2)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
                 if emi.lateFee > 0 {
                     Text("Penalty: ₹\(Int(emi.lateFee).formatted())")
                         .font(.caption2)

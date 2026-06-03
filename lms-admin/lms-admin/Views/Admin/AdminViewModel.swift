@@ -19,6 +19,12 @@ public struct AdminUser: Identifiable {
     public let joinedDate: Date
     public var branch: String
     public var employeeCode: String?
+    /// True when this record represents a BorrowerProfile (not an employee)
+    public var isBorrower: Bool
+    /// The BorrowerProfile.id string — used for borrower-specific status endpoints
+    public var borrowerProfileId: String?
+    /// The User.id string — used for the delete endpoint
+    public var userId: String?
 }
 
 public struct AdminBranch: Identifiable, Codable {
@@ -106,10 +112,23 @@ public struct AdminLoanConfig: Identifiable {
 }
 
 public enum AuditEntityType: String, CaseIterable {
-    case application = "Application"
-    case kyc         = "KYC"
-    case user        = "User"
-    case loanConfig  = "Loan Config"
+    case application = "application"
+    case kyc         = "kyc"
+    case user        = "user"
+    case loanConfig  = "loan_config"
+    case branch      = "branch"
+    case loan        = "loan"
+
+    var displayName: String {
+        switch self {
+        case .application: return "Application"
+        case .kyc:         return "KYC"
+        case .user:        return "User"
+        case .loanConfig:  return "Loan Config"
+        case .branch:      return "Branch"
+        case .loan:        return "Loan"
+        }
+    }
 
     var icon: String {
         switch self {
@@ -117,6 +136,8 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return "checkmark.shield.fill"
         case .user:        return "person.fill"
         case .loanConfig:  return "slider.horizontal.3"
+        case .branch:      return "building.2.fill"
+        case .loan:        return "banknote.fill"
         }
     }
 
@@ -126,15 +147,28 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return AppTheme.Colors.success
         case .user:        return AppTheme.Colors.warning
         case .loanConfig:  return Color(hex: "E05050")
+        case .branch:      return Color(hex: "0891B2")
+        case .loan:        return Color(hex: "7C3AED")
         }
     }
 }
 
 public enum AuditActorRole: String, CaseIterable {
-    case admin    = "Admin"
-    case manager  = "Manager"
-    case officer  = "Officer"
-    case borrower = "Borrower"
+    case admin    = "admin"
+    case manager  = "manager"
+    case officer  = "officer"
+    case borrower = "borrower"
+    case system   = "system"
+
+    var displayName: String {
+        switch self {
+        case .admin:    return "Admin"
+        case .manager:  return "Manager"
+        case .officer:  return "Officer"
+        case .borrower: return "Borrower"
+        case .system:   return "System"
+        }
+    }
 
     var color: Color {
         switch self {
@@ -142,19 +176,89 @@ public enum AuditActorRole: String, CaseIterable {
         case .manager:  return Color(hex: "0891B2")
         case .officer:  return AppTheme.Colors.success
         case .borrower: return AppTheme.Colors.textSecondary
+        case .system:   return Color(hex: "6B7280")
         }
     }
 }
 
-public struct AdminAuditEntry: Identifiable {
-    public let id: UUID
+/// Matches the action enum values from the backend AuditLog model
+public enum AuditActionFilter: String, CaseIterable {
+    case all                     = "all"
+    case userRegistered          = "user_registered"
+    case kycSubmitted            = "kyc_submitted"
+    case kycDocumentVerified     = "kyc_document_verified"
+    case kycDocumentRejected     = "kyc_document_rejected"
+    case kycApproved             = "kyc_approved"
+    case kycRejected             = "kyc_rejected"
+    case loanApplicationCreated  = "loan_application_created"
+    case loanDocumentUploaded    = "loan_document_uploaded"
+    case loanEscalated           = "loan_escalated_to_manager"
+    case loanSentBackToBorrower  = "loan_sent_back_to_borrower"
+    case loanSentBackToOfficer   = "loan_sent_back_to_officer"
+    case loanApproved            = "loan_approved"
+    case loanRejected            = "loan_rejected"
+    case emiPaid                 = "emi_paid"
+    case employeeInvited         = "employee_invited"
+    case employeeStatusChanged   = "employee_status_changed"
+    case branchCreated           = "branch_created"
+    case branchUpdated           = "branch_updated"
+    case branchDeleted           = "branch_deleted"
+    case userSuspended          = "user_suspended"
+    case userReactivated        = "user_reactivated"
+    case userDeactivationRequested = "user_deactivation_requested"
+    case userDeleted            = "user_deleted"
+    case loanConfigUpdated      = "loan_config_updated"
+
+    var displayName: String {
+        switch self {
+        case .all:                          return "All Actions"
+        case .userRegistered:              return "User Registered"
+        case .kycSubmitted:               return "KYC Submitted"
+        case .kycDocumentVerified:        return "KYC Doc Verified"
+        case .kycDocumentRejected:        return "KYC Doc Rejected"
+        case .kycApproved:                return "KYC Approved"
+        case .kycRejected:                return "KYC Rejected"
+        case .loanApplicationCreated:     return "Loan Created"
+        case .loanDocumentUploaded:       return "Document Uploaded"
+        case .loanEscalated:              return "Escalated to Manager"
+        case .loanSentBackToBorrower:     return "Returned to Borrower"
+        case .loanSentBackToOfficer:      return "Returned to Officer"
+        case .loanApproved:               return "Loan Approved"
+        case .loanRejected:               return "Loan Rejected"
+        case .emiPaid:                    return "EMI Paid"
+        case .employeeInvited:            return "Employee Invited"
+        case .employeeStatusChanged:      return "Status Changed"
+        case .branchCreated:              return "Branch Created"
+        case .branchUpdated:              return "Branch Updated"
+        case .branchDeleted:              return "Branch Deleted"
+        case .userSuspended:              return "User Suspended"
+        case .userReactivated:            return "User Reactivated"
+        case .userDeactivationRequested:  return "Deactivation Requested"
+        case .userDeleted:                return "User Deleted"
+        case .loanConfigUpdated:          return "Config Updated"
+        }
+    }
+}
+
+public struct AdminAuditEntry: Identifiable, Codable {
+    public let id: String
     public let actorName: String
-    public let actorRole: AuditActorRole
-    public let action: String
-    public let entityType: AuditEntityType
-    public let entityRef: String
-    public let timestamp: Date
+    public let actorRole: String          // raw string from server
+    public let action: String             // raw string from server
+    public let entityType: String         // raw string from server
+    public let entityId: String?
+    public let entityRef: String?
     public let details: String?
+    public let ipAddress: String?
+    public let createdAt: Date
+
+    // Computed helpers for the UI
+    public var actorRoleEnum: AuditActorRole { AuditActorRole(rawValue: actorRole) ?? .system }
+    public var entityTypeEnum: AuditEntityType { AuditEntityType(rawValue: entityType) ?? .application }
+    public var actionEnum: AuditActionFilter { AuditActionFilter(rawValue: action) ?? .all }
+
+    /// Used by the filter sheet / chips
+    public var actionDisplayName: String { actionEnum.displayName }
 }
 
 public enum AuditDateFilter: String, CaseIterable {
@@ -209,6 +313,11 @@ public final class AdminViewModel {
 
     // MARK: - Audit Logs
     public var auditLogs: [AdminAuditEntry] = []
+    public var isLoadingAuditLogs: Bool = false
+    public var auditLogsTotal: Int = 0
+    private var auditLogsOffset: Int = 0
+    private let auditPageSize: Int = 50
+    public var hasMoreAuditLogs: Bool = false
 
     // MARK: - Toast
     public var showToast: Bool    = false
@@ -251,8 +360,23 @@ public final class AdminViewModel {
     }
 
     public var isLoadingUsers = false
-    
-    // MARK: - Actions
+
+    // MARK: - Load Once Flag
+    /// Set to true after the first successful dashboard load.
+    /// Used by the dashboard view to skip re-fetching on tab switches.
+    public var hasLoadedDashboard = false
+    /// True after the User Management tab's first load.
+    public var hasLoadedUserManagement = false
+    /// True after the Loan Config tab's first load.
+    public var hasLoadedLoanConfig = false
+
+    /// Convenience wrapper called by pull-to-refresh and the initial .task.
+    public func refreshDashboard() async {
+        await loadStats()
+        await loadEmployees()
+        await loadBranches()
+        hasLoadedDashboard = true
+    }
 
     /// Loads bank-wide aggregate stats from /admin/stats
     public func loadStats() async {
@@ -400,10 +524,12 @@ public final class AdminViewModel {
                 let id: String
                 let firstName: String
                 let lastName: String
+                let status: String?
                 let createdAt: Date
                 let user: BorrowerUserInfo
                 
                 struct BorrowerUserInfo: Codable {
+                    let id: String
                     let email: String
                 }
             }
@@ -436,21 +562,38 @@ public final class AdminViewModel {
                         status: mappedStatus,
                         joinedDate: emp.createdAt,
                         branch: emp.branch ?? "Head Office",
-                        employeeCode: emp.employeeCode
+                        employeeCode: emp.employeeCode,
+                        isBorrower: false,
+                        borrowerProfileId: nil,
+                        userId: nil
                     )
                 }
                 
                 // Map borrowers
-                let borrowerUsers = borrowers.map { b -> AdminUser in
-                    AdminUser(
+                let borrowerUsers = borrowers.compactMap { b -> AdminUser? in
+                    // Skip fully-anonymized/deleted accounts
+                    guard !b.user.email.hasSuffix("@deleted.lms") else { return nil }
+                    
+                    let mappedStatus: AdminUserStatus
+                    switch b.status ?? "active" {
+                    case "suspended":           mappedStatus = .suspended
+                    case "deactivated",
+                         "deactivation_pending": mappedStatus = .deactivated
+                    default:                    mappedStatus = .active
+                    }
+                    
+                    return AdminUser(
                         id: UUID(uuidString: b.id) ?? UUID(),
                         name: "\(b.firstName) \(b.lastName)",
                         email: b.user.email,
                         role: .borrower,
-                        status: .active,
+                        status: mappedStatus,
                         joinedDate: b.createdAt,
                         branch: "Self-Registered",
-                        employeeCode: nil
+                        employeeCode: nil,
+                        isBorrower: true,
+                        borrowerProfileId: b.id,
+                        userId: b.user.id
                     )
                 }
                 
@@ -618,6 +761,7 @@ public final class AdminViewModel {
     }
 
     public func updateUserStatus(id: UUID, status: AdminUserStatus) async {
+        guard let user = users.first(where: { $0.id == id }) else { return }
         do {
             struct StatusBody: Codable {
                 let status: String
@@ -625,8 +769,16 @@ public final class AdminViewModel {
             let apiStatus = status == .active ? "active" : (status == .suspended ? "suspended" : "deactivated")
             let body = StatusBody(status: apiStatus)
             
+            // Route to the correct endpoint based on whether the user is a borrower or employee
+            let path: String
+            if user.isBorrower, let profileId = user.borrowerProfileId {
+                path = "admin/borrowers/\(profileId)/status"
+            } else {
+                path = "admin/employees/\(id.uuidString.lowercased())/status"
+            }
+
             let _: NetworkService.EmptyData = try await NetworkService.shared.request(
-                path: "admin/employees/\(id.uuidString.lowercased())/status",
+                path: path,
                 method: "PATCH",
                 body: body
             )
@@ -639,6 +791,31 @@ public final class AdminViewModel {
             }
         } catch {
             print("Failed to update status: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to update status: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Permanently anonymizes a user account (removes PII, retains loan records).
+    public func deleteUser(id: UUID) async {
+        guard let user = users.first(where: { $0.id == id }) else { return }
+        // Prefer userId (for borrowers with a separate userId). For employees, use the employee id mapped to user
+        let userIdString = user.userId ?? id.uuidString.lowercased()
+        do {
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/users/\(userIdString)",
+                method: "DELETE"
+            )
+            DispatchQueue.main.async {
+                self.users.removeAll { $0.id == id }
+                self.showToastMessage("✅ Account permanently deleted")
+            }
+        } catch {
+            print("Failed to delete user: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Delete failed: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -691,6 +868,112 @@ public final class AdminViewModel {
                 }
             }
         }
+    }
+
+    // MARK: - Audit Log Loading
+
+    /// Struct of active filter state — passed in from the view
+    public struct AuditFilters {
+        public var entityType: AuditEntityType? = nil
+        public var actorRole: AuditActorRole?   = nil
+        public var action: AuditActionFilter?   = nil
+        public var dateFilter: AuditDateFilter  = .allTime
+        public var search: String               = ""
+
+        public init() {}
+
+        /// Build query-string path component
+        func queryString(limit: Int, offset: Int) -> String {
+            var parts = ["limit=\(limit)", "offset=\(offset)"]
+            if let et = entityType { parts.append("entityType=\(et.rawValue)") }
+            if let r  = actorRole  { parts.append("actorRole=\(r.rawValue)") }
+            if let a  = action, a != .all { parts.append("action=\(a.rawValue)") }
+            if let startDate = dateFilter.startDate() {
+                let iso = ISO8601DateFormatter()
+                parts.append("from=\(iso.string(from: startDate))")
+            }
+            if !search.isEmpty, let encoded = search.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                parts.append("search=\(encoded)")
+            }
+            return parts.joined(separator: "&")
+        }
+    }
+
+    struct AuditLogsResponse: Codable {
+        let logs: [AdminAuditEntry]
+        let total: Int
+        let hasMore: Bool
+    }
+
+    /// Resets and loads first page. Call when filters change or on initial load.
+    public func loadAuditLogs(filters: AuditFilters) async {
+        isLoadingAuditLogs = true
+        auditLogsOffset = 0
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: 0))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs = response.logs
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset = self.auditPageSize
+            }
+        } catch {
+            print("Failed to load audit logs: \(error)")
+        }
+    }
+
+    /// Appends the next page. Call from the Load More button.
+    public func loadMoreAuditLogs(filters: AuditFilters) async {
+        guard !isLoadingAuditLogs, hasMoreAuditLogs else { return }
+        isLoadingAuditLogs = true
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: auditLogsOffset))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs.append(contentsOf: response.logs)
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset += self.auditPageSize
+            }
+        } catch {
+            print("Failed to load more audit logs: \(error)")
+        }
+    }
+
+    /// Fetches CSV data from the export endpoint using current filters and a specific limit.
+    /// Returns the local URL where the CSV is temporarily saved.
+    public func exportAuditLogsCSV(filters: AuditFilters, limit: Int) async throws -> URL {
+        let path = "admin/audit-logs/export?\(filters.queryString(limit: limit, offset: 0))"
+        let urlString = NetworkService.shared.baseURL.absoluteString.hasSuffix("/") ? 
+            NetworkService.shared.baseURL.absoluteString + path : 
+            NetworkService.shared.baseURL.absoluteString + "/" + path
+            
+        guard let url = URL(string: urlString) else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "GET"
+        if let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileURL = tempDir.appendingPathComponent("audit_logs_export_\(Date().timeIntervalSince1970).csv")
+        try data.write(to: fileURL)
+        
+        return fileURL
     }
 
     private func showToastMessage(_ message: String) {

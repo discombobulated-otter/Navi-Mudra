@@ -7,8 +7,59 @@
 
 import SwiftUI
 
+import UserNotifications
+
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        
+        UNUserNotificationCenter.current().delegate = self
+        
+        // Request authorization
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            print("Push notification authorization granted: \(granted)")
+            if granted {
+                DispatchQueue.main.async {
+                    application.registerForRemoteNotifications()
+                }
+            }
+        }
+        
+        return true
+    }
+    
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
+        print("Device Token: \(token)")
+        
+        // Send to backend
+        Task {
+            do {
+                struct TokenBody: Codable { let token: String }
+                let body = TokenBody(token: token)
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "notifications/device-token",
+                    method: "POST",
+                    body: body,
+                    requiresAuth: true
+                )
+                print("Device token registered with backend successfully.")
+            } catch {
+                print("Failed to register device token: \(error)")
+            }
+        }
+    }
+    
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("Failed to register for remote notifications: \(error)")
+    }
+}
+
 @main
 struct lmsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     @State private var dataStore = BorrowerDataStore()
     @State private var viewModel: BorrowerViewModel
@@ -73,6 +124,15 @@ struct lmsApp: App {
     
     private func restoreSession() async {
         guard TokenManager.shared.hasTokens else { return }
+        
+        if UserDefaults.standard.bool(forKey: "isBiometricEnabled") {
+            let success = await BiometricAuthManager.shared.authenticateUser(reason: "Unlock Navi Mudra")
+            if !success {
+                // If biometric fails, clear tokens so they have to manually log in
+                TokenManager.shared.clearTokens()
+                return
+            }
+        }
         
         // Mock Session Interceptor
         if TokenManager.shared.accessToken == "demo_access_token" {
@@ -159,6 +219,8 @@ struct lmsApp: App {
                 await vm.fetchProducts()
                 await vm.fetchApplications()
                 await vm.fetchActiveLoans()
+                await vm.fetchSanctionLetters()
+                await vm.fetchNotifications()
                 withAnimation(.easeInOut(duration: 0.4)) {
                     vm.session.isLoggedIn = true
                     viewModel = vm

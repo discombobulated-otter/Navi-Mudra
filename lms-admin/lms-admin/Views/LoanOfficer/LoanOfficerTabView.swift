@@ -2,20 +2,13 @@ import SwiftUI
 
 // MARK: - Loan Officer Tab View
 // The main tab-based navigation root for the Loan Officer.
-// 4 tabs: Home, Applications, KYC, Profile.
+// 4 tabs: Home, Applications, KYC, Chats.
 
 struct LoanOfficerTabView: View {
     @State private var selectedTab = 0
+    @State private var notificationViewModel = LONotificationAPIViewModel()
 
     init(officer: BankEmployee) {
-        // Find the injected global environment object or pass it?
-        // Wait, lms_adminApp already sets .environment(dataStore) on the root view.
-        // We can't access it in `init`, so we'll have to initialize it dynamically or via @Environment.
-        // Let's change the init.
-        // Actually, LoanOfficerTabView is called from `roleBasedRootView` where we CAN pass it!
-        // We should just pass officer and let it pull dataStore from environment? 
-        // Or in roleBasedRootView: `LoanOfficerTabView(officer: employee)`
-        // Let's define the var officer and use @Environment
         self.officer = officer
     }
     
@@ -32,12 +25,12 @@ struct LoanOfficerTabView: View {
         TabView(selection: $selectedTab) {
 
             // Tab 1: Home Dashboard
-            LoanOfficerDashboardView(viewModel: computedViewModel)
+            LoanOfficerDashboardView(viewModel: computedViewModel, notificationViewModel: notificationViewModel)
                 .tabItem {
                     Label("Dashboard", systemImage: "square.grid.2x2.fill")
                 }
                 .tag(0)
-                .badge(computedViewModel.unreadNotificationCount > 0 ? computedViewModel.unreadNotificationCount : 0)
+                .badge(notificationViewModel.unreadCount > 0 ? notificationViewModel.unreadCount : 0)
 
             // Tab 2: Applications
             NavigationStack {
@@ -56,15 +49,22 @@ struct LoanOfficerTabView: View {
                 Label("KYC", systemImage: "checkmark.shield.fill")
             }
             .tag(2)
-            
-            ChatSupportScreen()
-                .tabItem {
-                    Label("Chats", systemImage: "message.fill")
-                }
-                .tag(3)
+
+            // Tab 4: Chats
+            NavigationStack {
+                ChatSupportScreen()
+            }
+            .tabItem {
+                Label("Chats", systemImage: "message.fill")
+            }
+            .tag(3)
 
         }
         .tint(AppTheme.Colors.primary)
+        .task {
+            // Fetch unread count on launch
+            await notificationViewModel.refreshUnreadCount()
+        }
     }
 }
 

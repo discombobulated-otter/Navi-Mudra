@@ -26,7 +26,14 @@ struct HomeView: View {
     private var kycStatus:  KYCProfileStatus { session.kycProfile?.overallStatus ?? .pending }
 
     private var underReviewApplication: LoanApplication? {
-        session.applications.first { $0.status == .underReview }
+        session.applications.first {
+            $0.status == .underReview ||
+            $0.status == .submitted ||
+            $0.status == .escalated ||
+            $0.status == .approved ||
+            $0.status == .rejected ||
+            ($0.status == .draft && !($0.officerRemarks ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
     }
 
     var body: some View {
@@ -69,7 +76,7 @@ struct HomeView: View {
                             
                             // ── Next EMI due card (primary loan)
                             if let loan = activeLoan, let next = loan.nextDueEMI {
-                                NextEMICard(emi: next)
+                                NextEMICard(emi: next, loanId: loan.id, viewModel: viewModel)
                             }
                             
                             // ── EMIPills progress section (overall)
@@ -90,7 +97,10 @@ struct HomeView: View {
 
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel) {
+                            selectedAppToCorrect = underReviewApp
+                            showCorrectApplication = true
+                        }
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
@@ -135,7 +145,7 @@ struct HomeView: View {
 
                     // ── In-progress application status cards
                     VStack(spacing: 12) {
-                        ForEach(session.currentApplications) { app in
+                        ForEach(session.currentApplications.filter { $0.id != underReviewApplication?.id }) { app in
                             if app.status == .draft {
                                 Button {
                                     selectedAppToCorrect = app
@@ -191,22 +201,42 @@ struct HomeView: View {
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
             .fullScreenCover(isPresented: $showCorrectApplication) {
-                if let app = selectedAppToCorrect ?? session.currentApplication,
-                   let product = viewModel.dataStore.products.first(where: { $0.id == app.loanProductId }) {
-                    NavigationStack {
-                        LoanApplicationFlowView(product: product, existingApplication: app)
+                if let app = selectedAppToCorrect ?? session.currentApplication {
+                    // Look in both the network-fetched list and the datastore
+                    let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
+                        ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
+                    if let product = product {
+                        NavigationStack {
+                            if app.status == .rejected {
+                                LoanApplicationFlowView(product: product)
+                            } else {
+                                LoanApplicationFlowView(product: product, existingApplication: app)
+                            }
+                        }
+                        .environment(viewModel)
+                    } else {
+                        // Product not loaded yet — show a loading state and fetch
+                        VStack(spacing: 16) {
+                            ProgressView()
+                            Text("Loading application…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .task {
+                            await viewModel.fetchLoanProducts()
+                        }
                     }
-                    .environment(viewModel)
-                } else {
-                    Text("Error loading application").padding()
                 }
             }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
-                await viewModel.refreshProfile()
-                await viewModel.fetchApplications()
-                await viewModel.fetchActiveLoans()
+                guard !viewModel.hasLoadedHome else { return }
+                await viewModel.refreshHome()
+            }
+            .refreshable {
+                await viewModel.refreshHome()
             }
         }
     }

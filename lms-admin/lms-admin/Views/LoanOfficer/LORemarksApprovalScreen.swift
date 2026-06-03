@@ -15,7 +15,6 @@ struct LORemarksApprovalScreen: View {
     
     @State private var recommendation: RecommendationType = .escalate
     @State private var remarks                = ""
-    @State private var recommendedRate        = ""
     @State private var showSubmitConfirmation = false
     @State private var showSuccessAlert       = false
     @State private var isSubmitting           = false
@@ -53,20 +52,6 @@ struct LORemarksApprovalScreen: View {
                 }
                 .cardStyle()
 
-                // Interest rate recommendation
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Interest Rate Recommendation").font(.headline)
-                    LOInfoRow(label: "Current Rate", value: application.interestRate)
-                    HStack {
-                        Text("Recommended Rate").foregroundColor(.gray)
-                        Spacer()
-                        TextField("e.g. 9.5%", text: $recommendedRate)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 100)
-                            .keyboardType(.decimalPad)
-                    }
-                }
-                .cardStyle()
 
                 // Checklist
                 VStack(alignment: .leading, spacing: 14) {
@@ -152,7 +137,6 @@ struct LORemarksApprovalScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             remarks          = application.officerRemarks
-            recommendedRate  = application.recommendedRate ?? ""
         }
         .alert("Confirm Submission", isPresented: $showSubmitConfirmation) {
             Button("Submit") {
@@ -198,8 +182,7 @@ struct LORemarksApprovalScreen: View {
             viewModel.submitOfficerReview(
                 applicationIdCode: application.id,
                 isApproved: recommendation == .escalate,
-                remarks: remarks,
-                recommendedRate: Double(recommendedRate) ?? 9.5
+                remarks: remarks
             )
             showSuccessAlert = true
         }

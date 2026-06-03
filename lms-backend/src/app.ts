@@ -57,6 +57,33 @@ app.get('/health', (req: Request, res: Response) => {
   res.status(200).json({ status: 'OK', message: 'Server is healthy' });
 });
 
+import { prisma } from './config/prisma';
+
+// Debug route to see database contents and URL
+app.get('/api/v1/debug', async (req: Request, res: Response) => {
+  try {
+    const userCount = await prisma.user.count();
+    const loanCount = await prisma.activeLoan.count();
+    const letterCount = await prisma.sanctionLetter.count();
+    const loans = await prisma.activeLoan.findMany({
+      include: {
+        emiSchedule: true,
+        application: true,
+      }
+    });
+    res.status(200).json({
+      databaseUrl: process.env.DATABASE_URL,
+      envDatabaseUrl: env.DATABASE_URL,
+      userCount,
+      loanCount,
+      letterCount,
+      loans,
+    });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // API Routes
 app.use('/api/v1', routes);
 

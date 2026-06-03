@@ -118,7 +118,11 @@ struct ApprovalCardView: View {
     
     private var officerDateRow: some View {
         HStack {
-            Text("Officer: \(item.officerName)")
+            let label = (item.status == "disbursed" || item.status == "approved") 
+                ? "Approved by" 
+                : "Officer"
+            
+            Text("\(label): \(item.officerName)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             
@@ -134,46 +138,80 @@ struct ApprovalCardView: View {
     // Reject (outlined) and Approve (filled) buttons side by side
     
     private var actionButtons: some View {
-        HStack(spacing: 14) {
-            
-            // Reject button — outlined in purple
-            Button(action: { showingRejectAlert = true }) {
-                Text("Reject")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 25)
-                            .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
-                    )
-            }
-            .alert("Reject Application", isPresented: $showingRejectAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Reject", role: .destructive) { onReject() }
-            } message: {
-                Text("Are you sure you want to reject this application? This action cannot be undone.")
-            }
-            
-            // Approve button — filled purple
-            Button(action: { showingApproveAlert = true }) {
-                Text("Approve")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 25)
-                            .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
-                    )
-            }
-            .alert("Approve Application", isPresented: $showingApproveAlert) {
-                Button("Cancel", role: .cancel) { }
-                Button("Approve") { onApprove() }
-            } message: {
-                Text("Are you sure you want to approve this application?")
+        Group {
+            if item.status == "disbursed" || item.status == "approved" {
+                // Disbursed/Approved — green badge
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                    Text("Approved")
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color(red: 0.13, green: 0.7, blue: 0.45))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 25)
+                        .fill(Color(red: 0.13, green: 0.7, blue: 0.45).opacity(0.1))
+                )
+
+            } else if item.status == "rejected" {
+                // Rejected — red badge
+                HStack {
+                    Image(systemName: "xmark.circle.fill")
+                    Text("Rejected")
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+                .foregroundStyle(Color.red)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 25)
+                        .fill(Color.red.opacity(0.08))
+                )
+
+            } else {
+                // Pending / submitted / escalated / under_review — show Reject + Approve
+                HStack(spacing: 14) {
+                    Button(action: { showingRejectAlert = true }) {
+                        Text("Reject")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 25)
+                                    .stroke(Color(red: 0.48, green: 0.18, blue: 0.95), lineWidth: 1.5)
+                            )
+                    }
+                    .alert("Reject Application", isPresented: $showingRejectAlert) {
+                        Button("Cancel", role: .cancel) { }
+                        Button("Reject", role: .destructive) { onReject() }
+                    } message: {
+                        Text("Are you sure you want to reject this application? This action cannot be undone.")
+                    }
+
+                    Button(action: { showingApproveAlert = true }) {
+                        Text("Approve")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 25)
+                                    .fill(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
+                            )
+                    }
+                    .alert("Approve Application", isPresented: $showingApproveAlert) {
+                        Button("Cancel", role: .cancel) { }
+                        Button("Approve") { onApprove() }
+                    } message: {
+                        Text("Are you sure you want to approve this application?")
+                    }
+                }
             }
         }
     }

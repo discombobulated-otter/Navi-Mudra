@@ -42,9 +42,11 @@ struct AdminDashboardView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .task {
-                await viewModel.loadStats()
-                await viewModel.loadEmployees()
-                await viewModel.loadBranches()
+                guard !viewModel.hasLoadedDashboard else { return }
+                await viewModel.refreshDashboard()
+            }
+            .refreshable {
+                await viewModel.refreshDashboard()
             }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -169,7 +171,7 @@ struct AdminProfileView: View {
             }
         }
         .navigationTitle("Profile")
-        .navigationBarTitleDisplayMode(.large)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .background(AppTheme.Colors.background.ignoresSafeArea())
     }
 }

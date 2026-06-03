@@ -83,6 +83,9 @@ struct NotificationsView: View {
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            // Fetch fresh notifications from server
+            await viewModel.fetchNotifications()
+            
             // Auto mark-all-read on view appear
             for notif in notifications where !notif.isRead {
                 try? await viewModel.markNotificationAsRead(notif.id)

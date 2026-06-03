@@ -7,6 +7,7 @@ import { prisma } from '../../config/prisma';
 import { logger } from '../../config/logger';
 import { sendOtp } from '../../services/email.service';
 import { otpCache as redisOtpCache } from '../../config/redis';
+import { auditService } from '../audit/audit.service';
 
 // OTP persistence using Prisma Otp model with TTL
 interface OtpCache {
@@ -211,6 +212,18 @@ export class AuthService {
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
 
+    // Audit: borrower registered
+    auditService.log({
+      action: 'user_registered',
+      actorId: result.user.id,
+      actorName: result.user.name ?? email,
+      actorRole: 'borrower',
+      entityType: 'user',
+      entityId: result.user.id,
+      entityRef: email,
+      details: `New borrower account created: ${result.user.name ?? email}`,
+    });
+
     return {
       user: {
         id: result.user.id,
@@ -227,6 +240,20 @@ export class AuthService {
     const user = await authRepository.findUserWithBorrowerProfile(data.email);
     if (!user || !user.borrowerProfile) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid credentials');
+    }
+
+    // Block deleted accounts from logging in
+    if (user.isDeleted) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Account has been permanently deleted.');
+    }
+
+    // Block suspended or deactivated borrowers with specific messages
+    const borrowerStatus = user.borrowerProfile.status;
+    if (borrowerStatus === 'suspended') {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Account Suspended. Please contact support.');
+    }
+    if (borrowerStatus === 'deactivation_pending' || borrowerStatus === 'deactivated') {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Account is deactivated. Contact support if you believe this is an error.');
     }
 
     const isPasswordValid = await bcrypt.compare(data.passwordHash, user.password);
@@ -266,6 +293,11 @@ export class AuthService {
     const user = await authRepository.findUserByEmail(data.email);
     if (!user) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid credentials');
+    }
+
+    // Block permanently deleted accounts
+    if (user.isDeleted) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Account has been permanently deleted.');
     }
 
     const employee = await authRepository.findBankEmployeeByEmail(data.email);

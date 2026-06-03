@@ -454,7 +454,7 @@ struct LOPrimaryActionButton: View {
         .frame(maxWidth: .infinity)
         .padding()
         .background(color)
-        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.button))
     }
 }
 
@@ -543,6 +543,7 @@ struct LONavigationTopBarActions: View {
 struct LOTopBarActionsModifier: ViewModifier {
     let enabled: Bool
     let officer: BankEmployee?
+    var notificationViewModel: LONotificationAPIViewModel?
     @State private var showNotifications = false
     @State private var showProfile = false
 
@@ -552,16 +553,24 @@ struct LOTopBarActionsModifier: ViewModifier {
                 if enabled {
                     ToolbarItem(placement: .navigationBarTrailing) {
                         LONavigationTopBarActions(
-                            unreadCount: 3,
+                            unreadCount: notificationViewModel?.unreadCount ?? 0,
                             onBell: { showNotifications = true },
                             onProfile: { showProfile = true }
                         )
                     }
                 }
             }
-            .sheet(isPresented: $showNotifications) {
-                LONotificationsScreen()
-                    .presentationDragIndicator(.visible)
+            .sheet(isPresented: $showNotifications, onDismiss: {
+                // Refresh unread count after dismissing notification sheet
+                // in case new notifications arrived while viewing
+                Task {
+                    await notificationViewModel?.refreshUnreadCount()
+                }
+            }) {
+                if let vm = notificationViewModel {
+                    LONotificationsScreen(notificationViewModel: vm)
+                        .presentationDragIndicator(.visible)
+                }
             }
             .navigationDestination(isPresented: $showProfile) {
                 if let officer = officer {
@@ -572,7 +581,7 @@ struct LOTopBarActionsModifier: ViewModifier {
 }
 
 extension View {
-    func withTopBarActions(enabled: Bool = true, officer: BankEmployee? = nil) -> some View {
-        modifier(LOTopBarActionsModifier(enabled: enabled, officer: officer))
+    func withTopBarActions(enabled: Bool = true, officer: BankEmployee? = nil, notificationViewModel: LONotificationAPIViewModel? = nil) -> some View {
+        modifier(LOTopBarActionsModifier(enabled: enabled, officer: officer, notificationViewModel: notificationViewModel))
     }
 }

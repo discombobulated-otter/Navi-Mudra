@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { uploadService } from '../upload/upload.service';
 import { KYCProfileStatus, KYCDocumentStatus } from '@prisma/client';
+import { auditService } from '../audit/audit.service';
 
 export class KycOfficerController {
   
@@ -140,14 +141,32 @@ export class KycOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
-    // Ensure the document belongs to a KYC profile assigned to this officer
+    // Ensure the document belongs to a KYC profile assigned to this officer (by ID or IFSC)
     const document = await prisma.kYCDocument.findFirst({
       where: { id: documentId },
-      include: { kycProfile: true }
+      include: { 
+        kycProfile: {
+          include: { borrower: { include: { user: true } } }
+        } 
+      }
     });
 
-    if (!document || document.kycProfile.officerAssignedId !== officer.id) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found or not assigned to you');
+    if (!document) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+    }
+
+    const isAssigned = document.kycProfile.officerAssignedId === officer.id;
+    const isSameBranch = document.kycProfile.ifscCode && document.kycProfile.ifscCode === officer.ifscCode;
+    if (!isAssigned && !isSameBranch) {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to update this document');
+    }
+
+    // Auto-assign officer if not yet assigned
+    if (!document.kycProfile.officerAssignedId && isSameBranch) {
+      await prisma.kYCProfile.update({
+        where: { id: document.kycProfileId },
+        data: { officerAssignedId: officer.id },
+      });
     }
 
     const updatedDocument = await prisma.kYCDocument.update({
@@ -166,7 +185,31 @@ export class KycOfficerController {
         where: { id: document.kycProfileId },
         data: { overallStatus: 'reupload_required' },
       });
+
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: document.kycProfile.borrower.userId,
+        type: 'general',
+        title: 'Document Re-upload Required',
+        message: `Your document (${document.documentType}) was rejected. Notes: ${officerNotes || 'Please upload a clearer version.'}`,
+        recipientEmail: (document as any).kycProfile.borrower.user.email,
+        recipientName: (document as any).kycProfile.borrower.user.name || (document as any).kycProfile.borrower.firstName,
+      });
     }
+
+    // Audit
+    const auditAction = verificationStatus === 'approved' ? 'kyc_document_verified' : 'kyc_document_rejected';
+    auditService.log({
+      action: auditAction,
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'kyc',
+      entityId: document.kycProfileId,
+      entityRef: `KYC-DOC-${documentId.slice(0, 8).toUpperCase()}`,
+      details: `Document type: ${document.documentType}. Status set to: ${verificationStatus}${officerNotes ? `. Notes: ${officerNotes}` : ''}`,
+      req,
+    });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument));
   });
@@ -188,12 +231,26 @@ export class KycOfficerController {
     const profile = await prisma.kYCProfile.findFirst({
       where: { 
         id: kycId,
-        officerAssignedId: officer.id 
+        OR: [
+          { officerAssignedId: officer.id },
+          { ifscCode: officer.ifscCode }
+        ]
+      },
+      include: {
+        borrower: { include: { user: true } }
       }
     });
 
     if (!profile) {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'KYC Profile not found or not assigned to you');
+    }
+
+    // Auto-assign officer if not yet assigned
+    if (!profile.officerAssignedId) {
+      await prisma.kYCProfile.update({
+        where: { id: kycId },
+        data: { officerAssignedId: officer.id },
+      });
     }
 
     const updatedProfile = await prisma.kYCProfile.update({
@@ -202,6 +259,56 @@ export class KycOfficerController {
         overallStatus: status as KYCProfileStatus,
         verifiedAt: status === 'verified' ? new Date() : null,
       },
+    });
+
+    const { createNotification } = require('../../services/notification.service');
+
+    if (status === 'verified') {
+      // Auto-approve any documents that were left pending when the whole profile is approved
+      await prisma.kYCDocument.updateMany({
+        where: { kycProfileId: kycId, verificationStatus: 'pending' },
+        data: { verificationStatus: 'approved', verifiedAt: new Date(), verifiedBy: officer.id },
+      });
+
+      await createNotification({
+        recipientId: profile.borrower.userId,
+        type: 'general',
+        title: 'KYC Approved',
+        message: 'Your KYC documents have been successfully verified.',
+        recipientEmail: (profile as any).borrower.user.email,
+        recipientName: (profile as any).borrower.user.name || (profile as any).borrower.firstName,
+      });
+    } else if (status === 'reupload_required') {
+      // Notify borrower that documents need re-upload
+      const rejectedDocs = await prisma.kYCDocument.findMany({
+        where: { kycProfileId: kycId, verificationStatus: 'rejected' },
+      });
+      const docNames = rejectedDocs.map(d => d.documentType).join(', ');
+
+      await createNotification({
+        recipientId: profile.borrower.userId,
+        type: 'general',
+        title: 'KYC Documents Need Re-upload',
+        message: `Some of your KYC documents require re-upload: ${docNames || 'Please check your KYC status.'}`,
+        recipientEmail: (profile as any).borrower.user.email,
+        recipientName: (profile as any).borrower.user.name || (profile as any).borrower.firstName,
+      });
+    }
+
+    // Audit
+    const kycAuditAction =
+      status === 'verified' ? 'kyc_approved' :
+      status === 'rejected' ? 'kyc_rejected' : 'kyc_reupload_required';
+    auditService.log({
+      action: kycAuditAction,
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'kyc',
+      entityId: kycId,
+      entityRef: `KYC-${kycId.slice(0, 8).toUpperCase()}`,
+      details: `KYC profile status set to: ${status}`,
+      req,
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'KYC Profile status updated', updatedProfile));

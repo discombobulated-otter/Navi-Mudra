@@ -9,16 +9,49 @@ public final class BorrowerViewModel {
     public var session: BorrowerSession
     public var isLoading: Bool = false
     public var error: BorrowerError?
-    
-    public struct Branch: Codable, Hashable {
+
+
+
+      public struct Branch: Codable, Hashable {
         public let name: String
         public let ifscCode: String
         public let city: String?
         public let state: String?
     }
-    public var availableBranches: [Branch] = []
+
+    public struct RazorpayOrderResponse: Codable {
+        public let order: RazorpayOrder
+        public let key: RazorpayKeyConfig
+        public let amount: Double
+        public let emi: EMIEntry
+    }
+
+    public struct RazorpayOrder: Codable {
+        public let id: String
+        public let amount: Int
+        public let currency: String
+        public let receipt: String?
+    }
+
+    public struct RazorpayKeyConfig: Codable {
+        public let keyId: String?
+        public let enabled: Bool
+    }
+
+    public struct RazorpayVerificationPayload: Codable {
+        public let loanId: String
+        public let emiNumber: Int
+        public let razorpay_order_id: String
+        public let razorpay_payment_id: String
+        public let razorpay_signature: String
+        public let amount: Double
+        public let paymentMethod: String?
+    }
+    
+    
     
     public let dataStore: BorrowerDataStore
+    public var availableBranches: [Branch] = []
     public var loanProducts: [LoanProduct] = []
     public var isLoadingProducts: Bool = false
     
@@ -185,6 +218,45 @@ public final class BorrowerViewModel {
         
         try await saveSession()
     }
+
+
+    public func createRazorpayOrder(loanId: UUID, emiNumber: Int, amount: Double) async throws -> RazorpayOrderResponse {
+        struct CreateOrderBody: Codable {
+            let loanId: String
+            let emiNumber: Int
+            let amount: Double
+        }
+
+        let body = CreateOrderBody(loanId: loanId.uuidString, emiNumber: emiNumber, amount: amount)
+        return try await NetworkService.shared.request(
+            path: "loans/create-razorpay-order",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+    }
+
+    public func verifyRazorpayPayment(orderId: String, paymentId: String, signature: String, loanId: UUID, emiNumber: Int, amount: Double, paymentMethod: String?) async throws {
+        let body = RazorpayVerificationPayload(
+            loanId: loanId.uuidString,
+            emiNumber: emiNumber,
+            razorpay_order_id: orderId,
+            razorpay_payment_id: paymentId,
+            razorpay_signature: signature,
+            amount: amount,
+            paymentMethod: paymentMethod
+        )
+
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "loans/verify-razorpay-payment",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+
+        await fetchActiveLoans()
+    }
+
     
     // MARK: - Loan Application Flow
     
@@ -387,6 +459,35 @@ public final class BorrowerViewModel {
             print("Failed to fetch active loans: \(error)")
         }
     }
+
+    // MARK: - Load Once Flag
+    /// Set to true after the first successful home dashboard load.
+    /// Prevents re-fetching when switching tabs.
+    public var hasLoadedHome = false
+
+    /// Convenience wrapper called by .refreshable and the initial .task.
+    public func refreshHome() async {
+        await refreshProfile()
+        await fetchApplications()
+        await fetchActiveLoans()
+        await fetchLoanProducts()
+        hasLoadedHome = true
+    }
+    
+    public func fetchSanctionLetters() async {
+        do {
+            let fetchedLetters: [SanctionLetter] = try await NetworkService.shared.request(
+                path: "letters",
+                method: "GET",
+                requiresAuth: true
+            )
+            await MainActor.run {
+                self.dataStore.sanctionLetters = fetchedLetters
+            }
+        } catch {
+            print("Failed to fetch sanction letters: \(error)")
+        }
+    }
     
     // MARK: - EMI Management
     
@@ -464,15 +565,83 @@ public final class BorrowerViewModel {
     
     // MARK: - Notification Management
     
-    public func markNotificationAsRead(_ notificationId: UUID) async throws {
-        session.markNotificationRead(notificationId)
-        dataStore.syncSession()
-        try await saveSession()
+    public func fetchNotifications() async {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                let fetched: [BorrowerNotification] = try await NetworkService.shared.request(
+                    path: "notifications",
+                    method: "GET",
+                    requiresAuth: true
+                )
+                session.notifications = fetched
+                
+                // Initialize WebSocket after fetching notifications
+                setupWebSocket()
+            } catch {
+                print("Failed to fetch notifications: \(error)")
+            }
+        } else {
+            session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
+        }
     }
     
-    public func clearAllNotifications() {
-        session.notifications.removeAll()
-        dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
+    private func setupWebSocket() {
+        WebSocketManager.shared.onNewNotification = { [weak self] payload in
+            // Parse payload into BorrowerNotification
+            if let data = try? JSONSerialization.data(withJSONObject: payload),
+               let newNotif = try? JSONDecoder().decode(BorrowerNotification.self, from: data) {
+                
+                // Avoid duplicates
+                if !(self?.session.notifications.contains(where: { $0.id == newNotif.id }) ?? false) {
+                    // Prepend new notification
+                    self?.session.notifications.insert(newNotif, at: 0)
+                }
+            }
+        }
+        WebSocketManager.shared.connect()
+    }
+    
+    public func markNotificationAsRead(_ notificationId: UUID) async throws {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                // The server returns the updated notification which we can ignore, we'll just update locally to be snappy
+                struct NotifResponse: Codable { }
+                let _: NotifResponse = try await NetworkService.shared.request(
+                    path: "notifications/\(notificationId.uuidString)/read",
+                    method: "PUT",
+                    requiresAuth: true
+                )
+                await MainActor.run { session.markNotificationRead(notificationId) }
+            } catch {
+                print("Failed to mark notification read: \(error)")
+                throw error
+            }
+        } else {
+            session.markNotificationRead(notificationId)
+            dataStore.syncSession()
+            try await saveSession()
+        }
+    }
+    
+    public func clearAllNotifications() async {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        if !isDemo {
+            do {
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "notifications",
+                    method: "DELETE",
+                    requiresAuth: true
+                )
+                await MainActor.run { session.notifications.removeAll() }
+            } catch {
+                print("Failed to clear notifications: \(error)")
+            }
+        } else {
+            session.notifications.removeAll()
+            dataStore.notifications.removeAll(where: { $0.recipientId == session.profile?.userId })
+        }
     }
 
     // MARK: - Profile Management
@@ -552,6 +721,7 @@ public final class BorrowerViewModel {
         session.isLoggedIn = false
         let token = TokenManager.shared.accessToken
         TokenManager.shared.clearTokens()
+        WebSocketManager.shared.disconnect()
         
         if token != nil {
             Task {
@@ -567,6 +737,39 @@ public final class BorrowerViewModel {
             }
         }
     }
+
+    /// Requests account deactivation from the backend.
+    /// Throws `DeactivationError` if blocked due to active loans / pending applications.
+    public func requestDeactivation() async throws {
+        isLoading = true
+        defer { Task { @MainActor in isLoading = false } }
+
+        struct DeactivationResponse: Codable {
+            let status: String?
+        }
+
+        do {
+            let _: DeactivationResponse = try await NetworkService.shared.request(
+                path: "user/deactivate-request",
+                method: "POST",
+                requiresAuth: true
+            )
+        } catch let networkError as NetworkService.NetworkError {
+            // Map server error messages to typed DeactivationError
+            if case .apiError(let message) = networkError {
+                let lower = message.lowercased()
+                if lower.contains("active") && lower.contains("loan") {
+                    throw DeactivationError.activeLoans
+                } else if lower.contains("pending") || lower.contains("application") {
+                    throw DeactivationError.pendingApplications
+                }
+                throw DeactivationError.serverError(message)
+            }
+            throw DeactivationError.serverError(networkError.localizedDescription)
+        }
+    }
+
+
     
     
     // MARK: - Data Persistence

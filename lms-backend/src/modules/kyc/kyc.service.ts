@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { uploadService } from '../upload/upload.service';
+import { encrypt, decrypt } from '../../utils/crypto';
 
 export class KycService {
   private async getSignedUrlSafe(key: string | null): Promise<string | null> {
@@ -38,6 +39,9 @@ export class KycService {
     const email = profile.user.email;
     
     if (profile.kycProfile) {
+      if (profile.kycProfile.panNumber) profile.kycProfile.panNumber = decrypt(profile.kycProfile.panNumber) as string;
+      if (profile.kycProfile.aadharNumber) profile.kycProfile.aadharNumber = decrypt(profile.kycProfile.aadharNumber) as string;
+
       if (profile.kycProfile.userPhotoUrl) {
         profile.kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(profile.kycProfile.userPhotoUrl)) || profile.kycProfile.userPhotoUrl;
       }
@@ -127,6 +131,9 @@ export class KycService {
       userData.name = `${fn} ${ln}`.trim();
     }
 
+    if (kycData.panNumber) kycData.panNumber = encrypt(kycData.panNumber);
+    if (kycData.aadharNumber) kycData.aadharNumber = encrypt(kycData.aadharNumber);
+
     // Update User table if email or name changed
     if (Object.keys(userData).length > 0) {
       if (userData.email) {
@@ -160,10 +167,12 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Live Photograph' }
       });
       if (existing) {
-        await prisma.kYCDocument.update({
-          where: { id: existing.id },
-          data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
-        });
+        if (existing.documentUrl !== kycProfile.userPhotoUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
       } else {
         await prisma.kYCDocument.create({
           data: { kycProfileId: kycProfile.id, documentType: 'Live Photograph', documentUrl: kycProfile.userPhotoUrl, filename: 'photo.jpg' }
@@ -177,10 +186,12 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Digital Signature' }
       });
       if (existing) {
-        await prisma.kYCDocument.update({
-          where: { id: existing.id },
-          data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
-        });
+        if (existing.documentUrl !== kycProfile.digitalSignatureUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
       } else {
         await prisma.kYCDocument.create({
           data: { kycProfileId: kycProfile.id, documentType: 'Digital Signature', documentUrl: kycProfile.digitalSignatureUrl, filename: 'signature.png' }
@@ -198,7 +209,66 @@ export class KycService {
       kycProfile.ifscCode = data.ifscCode;
     }
 
-    return { ...profile, kycProfile };
+    if (kycProfile) {
+      await this.checkAndSetKycSubmittedStatus(kycProfile.id);
+    }
+
+    const updatedKycProfile = kycProfile
+      ? await prisma.kYCProfile.findUnique({ where: { id: kycProfile.id } })
+      : null;
+
+    return { ...profile, kycProfile: updatedKycProfile || kycProfile };
+  }
+
+  async checkAndSetKycSubmittedStatus(kycProfileId: string): Promise<boolean> {
+    const kyc = await prisma.kYCProfile.findUnique({
+      where: { id: kycProfileId },
+      include: { documents: true },
+    });
+
+    if (!kyc) return false;
+
+    // Check all required profile fields are present and non-empty
+    const hasRequiredFields = !!(
+      kyc.occupation && kyc.occupation.trim() !== '' &&
+      kyc.ifscCode && kyc.ifscCode.trim() !== '' &&
+      kyc.permanentAddressLine1 && kyc.permanentAddressLine1.trim() !== '' &&
+      kyc.permanentCity && kyc.permanentCity.trim() !== '' &&
+      kyc.permanentState && kyc.permanentState.trim() !== '' &&
+      kyc.permanentPincode && kyc.permanentPincode.trim() !== '' &&
+      kyc.currentAddressLine1 && kyc.currentAddressLine1.trim() !== '' &&
+      kyc.currentCity && kyc.currentCity.trim() !== '' &&
+      kyc.currentState && kyc.currentState.trim() !== '' &&
+      kyc.currentPincode && kyc.currentPincode.trim() !== ''
+    );
+
+    if (!hasRequiredFields) {
+      return false;
+    }
+
+    // Check all 5 required documents
+    const requiredTypes = [
+      'Aadhaar Card Front',
+      'Aadhaar Card Back',
+      'PAN Card',
+      'Live Photograph',
+      'Digital Signature'
+    ];
+
+    const hasAllDocs = requiredTypes.every(type => {
+      const doc = kyc.documents.find(d => d.documentType === type);
+      return doc && !doc.reuploadRequired;
+    });
+
+    if (hasAllDocs) {
+      await prisma.kYCProfile.update({
+        where: { id: kycProfileId },
+        data: { overallStatus: 'submitted' },
+      });
+      await this.assignLoanOfficerIfNone(kycProfileId);
+      return true;
+    }
+    return false;
   }
 
   async uploadDocument(userId: string, documentType: string, documentUrl: string, filename?: string) {
@@ -247,13 +317,8 @@ export class KycService {
       });
     }
 
-    // Update KYC Profile status to submitted
-    await prisma.kYCProfile.update({
-      where: { id: kycProfileId },
-      data: { overallStatus: 'submitted' },
-    });
-
-    await this.assignLoanOfficerIfNone(kycProfileId);
+    // Check completeness and update status
+    await this.checkAndSetKycSubmittedStatus(kycProfileId);
 
     if (document.documentUrl) {
       document.documentUrl = (await this.getSignedUrlSafe(document.documentUrl)) || document.documentUrl;
@@ -295,13 +360,8 @@ export class KycService {
       },
     });
 
-    // Update KYC Profile status to submitted
-    await prisma.kYCProfile.update({
-      where: { id: profile.kycProfile.id },
-      data: { overallStatus: 'submitted' },
-    });
-
-    await this.assignLoanOfficerIfNone(profile.kycProfile.id);
+    // Check completeness and update status
+    await this.checkAndSetKycSubmittedStatus(profile.kycProfile.id);
 
     if (updatedDocument.documentUrl) {
       updatedDocument.documentUrl = (await this.getSignedUrlSafe(updatedDocument.documentUrl)) || updatedDocument.documentUrl;
@@ -361,6 +421,19 @@ export class KycService {
         where: { id: kyc.borrowerId },
         data: { assignedLoanOfficerId: officer.id },
       });
+
+      const officerUser = await prisma.user.findUnique({ where: { id: officer.userId } });
+      if (officerUser) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: officerUser.id,
+          type: 'general',
+          title: 'New KYC Assigned',
+          message: `A new KYC profile has been assigned to you for review.`,
+          recipientEmail: officerUser.email,
+          recipientName: officer.name,
+        });
+      }
     }
   }
 
