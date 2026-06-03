@@ -62,56 +62,53 @@ extension ChatSupportScreen {
     }
 
     var conversationListView: some View {
-        VStack(spacing: 0) {
-            // Search bar
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(AppTheme.Colors.textSecondary)
-                TextField("Search by name or loan ID…", text: $searchText)
-                    .autocorrectionDisabled()
-                    .autocapitalization(.none)
-                if !searchText.isEmpty {
-                    Button { searchText = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                // Search bar
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                    TextField("Search by name or ID", text: $searchText)
+                        .font(AppTheme.Font.body)
+
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(AppTheme.Colors.textSecondary)
+                        }
                     }
                 }
-            }
-            .padding(12)
-            .background(AppTheme.Colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.04), radius: 6)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+                .padding()
+                .background(AppTheme.Colors.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 50))
+                .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
 
-            ScrollView {
-                VStack(spacing: 12) {
-                    if chatViewModel.isLoading && chatViewModel.conversations.isEmpty {
-                        VStack(spacing: 16) {
-                            ProgressView()
-                                .padding(.top, 60)
-                            Text("Loading conversations…")
-                                .font(AppTheme.Font.subhead)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                    } else if filteredConversations.isEmpty {
-                        VStack(spacing: 16) {
-                            Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.system(size: 48))
-                                .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.5))
-                            Text(searchText.isEmpty ? "No Conversations" : "No Results")
-                                .font(AppTheme.Font.title3)
-                                .foregroundColor(AppTheme.Colors.textPrimary)
-                            Text(searchText.isEmpty ? "Chats with borrowers will appear here." : "Try a different search term.")
-                                .font(AppTheme.Font.body)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else {
+                if chatViewModel.isLoading && chatViewModel.conversations.isEmpty {
+                    VStack(spacing: 16) {
+                        ProgressView()
+                            .padding(.top, 60)
+                        Text("Loading conversations…")
+                            .font(AppTheme.Font.subhead)
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if filteredConversations.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.system(size: 48))
+                            .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.5))
+                        Text(searchText.isEmpty ? "No Conversations" : "No Results")
+                            .font(AppTheme.Font.title3)
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Text(searchText.isEmpty ? "Chats with borrowers will appear here." : "Try a different search term.")
+                            .font(AppTheme.Font.body)
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 60)
+                } else {
+                    VStack(spacing: 14) {
                         ForEach(filteredConversations) { conversation in
                             Button {
                                 selectedConversation = conversation
@@ -121,8 +118,8 @@ extension ChatSupportScreen {
                         }
                     }
                 }
-                .padding()
             }
+            .padding()
         }
         .task {
             await chatViewModel.loadConversations()
