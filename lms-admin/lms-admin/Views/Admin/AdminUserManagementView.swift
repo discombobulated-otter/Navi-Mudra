@@ -206,6 +206,12 @@ struct AdminUserManagementView: View {
         .navigationTitle("User Management")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
+            guard !viewModel.hasLoadedUserManagement else { return }
+            await viewModel.loadEmployees()
+            await viewModel.loadBranches()
+            viewModel.hasLoadedUserManagement = true
+        }
+        .refreshable {
             await viewModel.loadEmployees()
             await viewModel.loadBranches()
         }
