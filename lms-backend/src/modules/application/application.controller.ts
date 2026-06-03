@@ -6,6 +6,97 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus } from '@prisma/client';
 import { auditService } from '../audit/audit.service';
+import { randomUUID } from 'crypto';
+
+// Helper function to build tracking steps dynamically based on status
+const getTrackingSteps = (app: any) => {
+  const { status, requestedAmount, loanType, applicationDate, approvalDate, disbursementDate, updatedAt } = app;
+  
+  const steps: any[] = [];
+  const reqAmount = requestedAmount || 0;
+  
+  // Format loan type name nicely (e.g. "home" -> "Home")
+  const typeStr = (loanType || 'Home').charAt(0).toUpperCase() + (loanType || 'Home').slice(1).toLowerCase();
+
+  // Step 1: Application submitted
+  const step1Status = status === 'draft' ? 'pending' : 'completed';
+  const step1Date = status === 'draft' ? null : (applicationDate || app.createdAt);
+  steps.push({
+    id: randomUUID(),
+    title: 'Application submitted',
+    description: `Your application for a ₹${reqAmount.toLocaleString('en-IN')} ${typeStr} Loan has been received successfully.`,
+    status: step1Status,
+    date: step1Date
+  });
+
+  // Step 2: Document verification by loan officer
+  let step2Status = 'pending';
+  let step2Date = null;
+  let step2Desc = 'Pending document upload and verification.';
+  if (status !== 'draft') {
+    if (status === 'submitted') {
+      step2Status = 'inProgress';
+      step2Desc = 'Loan officer is verifying your uploaded documents.';
+    } else {
+      step2Status = 'completed';
+      // Verification date (updatedAt or 1 day after submission)
+      const baseDate = step1Date ? new Date(step1Date) : new Date();
+      step2Date = status === 'under_review' ? updatedAt : new Date(baseDate.getTime() + 24 * 60 * 60 * 1000);
+      step2Desc = 'Verification of your identity proofs, income proofs, and bank statements is complete.';
+    }
+  }
+  steps.push({
+    id: randomUUID(),
+    title: 'Document verification by loan officer',
+    description: step2Desc,
+    status: step2Status,
+    date: step2Date
+  });
+
+  // Step 3: Loan sanction
+  let step3Status = 'pending';
+  let step3Date = null;
+  let step3Desc = 'Credit underwriting and loan approval will start after document verification.';
+  if (status !== 'draft' && status !== 'submitted') {
+    if (status === 'under_review' || status === 'escalated') {
+      step3Status = 'inProgress';
+      step3Desc = 'Credit underwriting and loan approval checks are in progress.';
+    } else if (status === 'approved' || status === 'disbursed') {
+      step3Status = 'completed';
+      step3Date = approvalDate || updatedAt;
+      step3Desc = 'Credit underwriting is complete and loan has been approved and sanctioned.';
+    }
+  }
+  steps.push({
+    id: randomUUID(),
+    title: 'Loan sanction',
+    description: step3Desc,
+    status: step3Status,
+    date: step3Date
+  });
+
+  // Step 4: Loan Disbursal
+  let step4Status = 'pending';
+  let step4Date = null;
+  let step4Desc = 'Direct bank transfer of approved funds to your registered account.';
+  if (status === 'approved') {
+    step4Status = 'inProgress';
+    step4Desc = 'Direct bank transfer of approved funds is in progress.';
+  } else if (status === 'disbursed') {
+    step4Status = 'completed';
+    step4Date = disbursementDate || updatedAt;
+    step4Desc = 'Direct bank transfer of approved funds to your registered account is complete.';
+  }
+  steps.push({
+    id: randomUUID(),
+    title: 'Loan Disbursal',
+    description: step4Desc,
+    status: step4Status,
+    date: step4Date
+  });
+
+  return steps;
+};
 
 export class ApplicationController {
   getApplications = asyncHandler(async (req: Request, res: Response) => {
@@ -42,7 +133,7 @@ export class ApplicationController {
 
     const applicationsWithTracking = applications.map(app => ({
       ...app,
-      trackingSteps: []
+      trackingSteps: getTrackingSteps(app)
     }));
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Applications retrieved successfully', applicationsWithTracking));
@@ -105,7 +196,7 @@ export class ApplicationController {
 
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Application created successfully', {
       ...application,
-      trackingSteps: []
+      trackingSteps: getTrackingSteps(application)
     }));
   });
 
@@ -225,7 +316,7 @@ export class ApplicationController {
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application updated successfully', {
       ...updated,
-      trackingSteps: []
+      trackingSteps: getTrackingSteps(updated)
     }));
   });
 
