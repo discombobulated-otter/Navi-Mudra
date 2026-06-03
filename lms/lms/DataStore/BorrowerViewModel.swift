@@ -399,6 +399,7 @@ public final class BorrowerViewModel {
         await fetchApplications()
         await fetchActiveLoans()
         await fetchLoanProducts()
+        await fetchProducts()
         hasLoadedHome = true
     }
     
