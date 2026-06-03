@@ -209,7 +209,66 @@ export class KycService {
       kycProfile.ifscCode = data.ifscCode;
     }
 
-    return { ...profile, kycProfile };
+    if (kycProfile) {
+      await this.checkAndSetKycSubmittedStatus(kycProfile.id);
+    }
+
+    const updatedKycProfile = kycProfile
+      ? await prisma.kYCProfile.findUnique({ where: { id: kycProfile.id } })
+      : null;
+
+    return { ...profile, kycProfile: updatedKycProfile || kycProfile };
+  }
+
+  async checkAndSetKycSubmittedStatus(kycProfileId: string): Promise<boolean> {
+    const kyc = await prisma.kYCProfile.findUnique({
+      where: { id: kycProfileId },
+      include: { documents: true },
+    });
+
+    if (!kyc) return false;
+
+    // Check all required profile fields are present and non-empty
+    const hasRequiredFields = !!(
+      kyc.occupation && kyc.occupation.trim() !== '' &&
+      kyc.ifscCode && kyc.ifscCode.trim() !== '' &&
+      kyc.permanentAddressLine1 && kyc.permanentAddressLine1.trim() !== '' &&
+      kyc.permanentCity && kyc.permanentCity.trim() !== '' &&
+      kyc.permanentState && kyc.permanentState.trim() !== '' &&
+      kyc.permanentPincode && kyc.permanentPincode.trim() !== '' &&
+      kyc.currentAddressLine1 && kyc.currentAddressLine1.trim() !== '' &&
+      kyc.currentCity && kyc.currentCity.trim() !== '' &&
+      kyc.currentState && kyc.currentState.trim() !== '' &&
+      kyc.currentPincode && kyc.currentPincode.trim() !== ''
+    );
+
+    if (!hasRequiredFields) {
+      return false;
+    }
+
+    // Check all 5 required documents
+    const requiredTypes = [
+      'Aadhaar Card Front',
+      'Aadhaar Card Back',
+      'PAN Card',
+      'Live Photograph',
+      'Digital Signature'
+    ];
+
+    const hasAllDocs = requiredTypes.every(type => {
+      const doc = kyc.documents.find(d => d.documentType === type);
+      return doc && !doc.reuploadRequired;
+    });
+
+    if (hasAllDocs) {
+      await prisma.kYCProfile.update({
+        where: { id: kycProfileId },
+        data: { overallStatus: 'submitted' },
+      });
+      await this.assignLoanOfficerIfNone(kycProfileId);
+      return true;
+    }
+    return false;
   }
 
   async uploadDocument(userId: string, documentType: string, documentUrl: string, filename?: string) {
@@ -258,13 +317,8 @@ export class KycService {
       });
     }
 
-    // Update KYC Profile status to submitted
-    await prisma.kYCProfile.update({
-      where: { id: kycProfileId },
-      data: { overallStatus: 'submitted' },
-    });
-
-    await this.assignLoanOfficerIfNone(kycProfileId);
+    // Check completeness and update status
+    await this.checkAndSetKycSubmittedStatus(kycProfileId);
 
     if (document.documentUrl) {
       document.documentUrl = (await this.getSignedUrlSafe(document.documentUrl)) || document.documentUrl;
@@ -306,13 +360,8 @@ export class KycService {
       },
     });
 
-    // Update KYC Profile status to submitted
-    await prisma.kYCProfile.update({
-      where: { id: profile.kycProfile.id },
-      data: { overallStatus: 'submitted' },
-    });
-
-    await this.assignLoanOfficerIfNone(profile.kycProfile.id);
+    // Check completeness and update status
+    await this.checkAndSetKycSubmittedStatus(profile.kycProfile.id);
 
     if (updatedDocument.documentUrl) {
       updatedDocument.documentUrl = (await this.getSignedUrlSafe(updatedDocument.documentUrl)) || updatedDocument.documentUrl;
