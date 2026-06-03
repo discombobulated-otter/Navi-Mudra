@@ -394,6 +394,30 @@ export class ApplicationOfficerController {
       },
     });
 
+    if (verified === false) {
+      const updatedApp = await prisma.loanApplication.update({
+        where: { id: document.applicationId },
+        data: {
+          status: 'draft',
+          officerRemarks: `Please resubmit document: ${document.documentType}. Remarks: ${remarks || ''}`,
+        },
+        include: { borrower: { include: { user: true } } },
+      });
+
+      if (updatedApp.borrower) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: updatedApp.borrower.userId,
+          type: 'loan_update',
+          title: 'Action Required: Document Resubmission',
+          message: `Your loan application requires attention. Please resubmit your ${document.documentType}. Remarks: ${remarks || 'Review required.'}`,
+          metadata: { applicationId: updatedApp.id } as any,
+          recipientEmail: updatedApp.borrower.user.email,
+          recipientName: updatedApp.borrower.user.name || updatedApp.borrower.firstName,
+        });
+      }
+    }
+
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument)
     );

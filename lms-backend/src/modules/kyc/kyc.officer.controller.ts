@@ -141,7 +141,7 @@ export class KycOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
-    // Ensure the document belongs to a KYC profile assigned to this officer
+    // Ensure the document belongs to a KYC profile assigned to this officer (by ID or IFSC)
     const document = await prisma.kYCDocument.findFirst({
       where: { id: documentId },
       include: { 
@@ -151,8 +151,22 @@ export class KycOfficerController {
       }
     });
 
-    if (!document || document.kycProfile.officerAssignedId !== officer.id) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found or not assigned to you');
+    if (!document) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+    }
+
+    const isAssigned = document.kycProfile.officerAssignedId === officer.id;
+    const isSameBranch = document.kycProfile.ifscCode && document.kycProfile.ifscCode === officer.ifscCode;
+    if (!isAssigned && !isSameBranch) {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to update this document');
+    }
+
+    // Auto-assign officer if not yet assigned
+    if (!document.kycProfile.officerAssignedId && isSameBranch) {
+      await prisma.kYCProfile.update({
+        where: { id: document.kycProfileId },
+        data: { officerAssignedId: officer.id },
+      });
     }
 
     const updatedDocument = await prisma.kYCDocument.update({
@@ -217,7 +231,10 @@ export class KycOfficerController {
     const profile = await prisma.kYCProfile.findFirst({
       where: { 
         id: kycId,
-        officerAssignedId: officer.id 
+        OR: [
+          { officerAssignedId: officer.id },
+          { ifscCode: officer.ifscCode }
+        ]
       },
       include: {
         borrower: { include: { user: true } }
@@ -228,6 +245,14 @@ export class KycOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'KYC Profile not found or not assigned to you');
     }
 
+    // Auto-assign officer if not yet assigned
+    if (!profile.officerAssignedId) {
+      await prisma.kYCProfile.update({
+        where: { id: kycId },
+        data: { officerAssignedId: officer.id },
+      });
+    }
+
     const updatedProfile = await prisma.kYCProfile.update({
       where: { id: kycId },
       data: {
@@ -236,6 +261,8 @@ export class KycOfficerController {
       },
     });
 
+    const { createNotification } = require('../../services/notification.service');
+
     if (status === 'verified') {
       // Auto-approve any documents that were left pending when the whole profile is approved
       await prisma.kYCDocument.updateMany({
@@ -243,13 +270,26 @@ export class KycOfficerController {
         data: { verificationStatus: 'approved', verifiedAt: new Date(), verifiedBy: officer.id },
       });
 
-
-      const { createNotification } = require('../../services/notification.service');
       await createNotification({
         recipientId: profile.borrower.userId,
         type: 'general',
         title: 'KYC Approved',
         message: 'Your KYC documents have been successfully verified.',
+        recipientEmail: (profile as any).borrower.user.email,
+        recipientName: (profile as any).borrower.user.name || (profile as any).borrower.firstName,
+      });
+    } else if (status === 'reupload_required') {
+      // Notify borrower that documents need re-upload
+      const rejectedDocs = await prisma.kYCDocument.findMany({
+        where: { kycProfileId: kycId, verificationStatus: 'rejected' },
+      });
+      const docNames = rejectedDocs.map(d => d.documentType).join(', ');
+
+      await createNotification({
+        recipientId: profile.borrower.userId,
+        type: 'general',
+        title: 'KYC Documents Need Re-upload',
+        message: `Some of your KYC documents require re-upload: ${docNames || 'Please check your KYC status.'}`,
         recipientEmail: (profile as any).borrower.user.email,
         recipientName: (profile as any).borrower.user.name || (profile as any).borrower.firstName,
       });
