@@ -508,8 +508,9 @@ struct KYCFormView: View {
             }
         }
         .onAppear {
-            prefillFromSession()
             Task {
+                await viewModel.refreshProfile()
+                prefillFromSession()
                 await viewModel.fetchBranches()
             }
         }
