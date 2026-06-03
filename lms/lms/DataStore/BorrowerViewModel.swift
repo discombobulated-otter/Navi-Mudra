@@ -555,6 +555,30 @@ public final class BorrowerViewModel {
         }
     }
     
+    @MainActor
+    public func downloadEmiReceipt(loanId: UUID, emiId: UUID) async throws -> URL {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        
+        if isDemo {
+            // Generate a dummy PDF file for demo purposes
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("EMI_Receipt_Demo.pdf")
+            let pdfData = "Dummy PDF Content".data(using: .utf8)!
+            try pdfData.write(to: url)
+            return url
+        }
+        
+        let pdfData: Data = try await NetworkService.shared.downloadData(
+            path: "loans/\(loanId.uuidString.lowercased())/emi/\(emiId.uuidString.lowercased())/receipt",
+            requiresAuth: true
+        )
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileURL = tempDir.appendingPathComponent("EMI_Receipt_\(emiId.uuidString.prefix(8)).pdf")
+        try pdfData.write(to: fileURL)
+        
+        return fileURL
+    }
+    
     public func getEMISchedule(loanId: UUID) -> [EMIEntry]? {
         session.activeLoans.first(where: { $0.id == loanId })?.emiSchedule
     }
