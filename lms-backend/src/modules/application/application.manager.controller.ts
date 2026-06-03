@@ -244,9 +244,33 @@ export class ApplicationManagerController {
 
       if (kyc.userPhotoUrl) {
         kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
+        application.documents.push({
+          id: `photo-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'live_photo',
+          name: 'Live Photo',
+          documentUrl: kyc.userPhotoUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
       }
       if (kyc.digitalSignatureUrl) {
         kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
+        application.documents.push({
+          id: `sig-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'signature',
+          name: 'Digital Signature',
+          documentUrl: kyc.digitalSignatureUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
       }
       if (kyc.documents) {
         for (const doc of kyc.documents) {
