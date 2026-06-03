@@ -232,10 +232,11 @@ struct HomeView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
-                await viewModel.refreshProfile()
-                await viewModel.fetchApplications()
-                await viewModel.fetchActiveLoans()
-                await viewModel.fetchLoanProducts()
+                guard !viewModel.hasLoadedHome else { return }
+                await viewModel.refreshHome()
+            }
+            .refreshable {
+                await viewModel.refreshHome()
             }
         }
     }

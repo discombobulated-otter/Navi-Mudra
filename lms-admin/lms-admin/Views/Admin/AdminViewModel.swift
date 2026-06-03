@@ -360,8 +360,23 @@ public final class AdminViewModel {
     }
 
     public var isLoadingUsers = false
-    
-    // MARK: - Actions
+
+    // MARK: - Load Once Flag
+    /// Set to true after the first successful dashboard load.
+    /// Used by the dashboard view to skip re-fetching on tab switches.
+    public var hasLoadedDashboard = false
+    /// True after the User Management tab's first load.
+    public var hasLoadedUserManagement = false
+    /// True after the Loan Config tab's first load.
+    public var hasLoadedLoanConfig = false
+
+    /// Convenience wrapper called by pull-to-refresh and the initial .task.
+    public func refreshDashboard() async {
+        await loadStats()
+        await loadEmployees()
+        await loadBranches()
+        hasLoadedDashboard = true
+    }
 
     /// Loads bank-wide aggregate stats from /admin/stats
     public func loadStats() async {

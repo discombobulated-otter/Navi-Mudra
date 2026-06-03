@@ -74,6 +74,10 @@ struct HistoryView: View {
                     .padding(.horizontal, 16)
                     .padding(.bottom, 32)
                 }
+                .refreshable {
+                    await viewModel.fetchActiveLoans()
+                    await viewModel.fetchApplications()
+                }
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("History")

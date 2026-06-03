@@ -161,6 +161,13 @@ struct ManagerHomeScreen: View {
                 .padding(.bottom, 30)
             }
             .task {
+                guard !apiViewModel.hasLoadedOnce else { return }
+                await apiViewModel.loadAllApplications()
+                await apiViewModel.loadEscalatedApplications()
+                await viewModel.fetchOfficersFromAPI()
+                await notificationViewModel.refreshUnreadCount()
+            }
+            .refreshable {
                 await apiViewModel.loadAllApplications()
                 await apiViewModel.loadEscalatedApplications()
                 await viewModel.fetchOfficersFromAPI()
