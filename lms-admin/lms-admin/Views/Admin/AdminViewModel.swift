@@ -19,6 +19,12 @@ public struct AdminUser: Identifiable {
     public let joinedDate: Date
     public var branch: String
     public var employeeCode: String?
+    /// True when this record represents a BorrowerProfile (not an employee)
+    public var isBorrower: Bool
+    /// The BorrowerProfile.id string — used for borrower-specific status endpoints
+    public var borrowerProfileId: String?
+    /// The User.id string — used for the delete endpoint
+    public var userId: String?
 }
 
 public struct AdminBranch: Identifiable, Codable {
@@ -197,31 +203,39 @@ public enum AuditActionFilter: String, CaseIterable {
     case branchCreated           = "branch_created"
     case branchUpdated           = "branch_updated"
     case branchDeleted           = "branch_deleted"
-    case loanConfigUpdated       = "loan_config_updated"
+    case userSuspended          = "user_suspended"
+    case userReactivated        = "user_reactivated"
+    case userDeactivationRequested = "user_deactivation_requested"
+    case userDeleted            = "user_deleted"
+    case loanConfigUpdated      = "loan_config_updated"
 
     var displayName: String {
         switch self {
-        case .all:                    return "All Actions"
-        case .userRegistered:         return "User Registered"
-        case .kycSubmitted:           return "KYC Submitted"
-        case .kycDocumentVerified:    return "KYC Doc Verified"
-        case .kycDocumentRejected:    return "KYC Doc Rejected"
-        case .kycApproved:            return "KYC Approved"
-        case .kycRejected:            return "KYC Rejected"
-        case .loanApplicationCreated: return "Loan Created"
-        case .loanDocumentUploaded:   return "Document Uploaded"
-        case .loanEscalated:          return "Escalated to Manager"
-        case .loanSentBackToBorrower: return "Returned to Borrower"
-        case .loanSentBackToOfficer:  return "Returned to Officer"
-        case .loanApproved:           return "Loan Approved"
-        case .loanRejected:           return "Loan Rejected"
-        case .emiPaid:                return "EMI Paid"
-        case .employeeInvited:        return "Employee Invited"
-        case .employeeStatusChanged:  return "Status Changed"
-        case .branchCreated:          return "Branch Created"
-        case .branchUpdated:          return "Branch Updated"
-        case .branchDeleted:          return "Branch Deleted"
-        case .loanConfigUpdated:      return "Config Updated"
+        case .all:                          return "All Actions"
+        case .userRegistered:              return "User Registered"
+        case .kycSubmitted:               return "KYC Submitted"
+        case .kycDocumentVerified:        return "KYC Doc Verified"
+        case .kycDocumentRejected:        return "KYC Doc Rejected"
+        case .kycApproved:                return "KYC Approved"
+        case .kycRejected:                return "KYC Rejected"
+        case .loanApplicationCreated:     return "Loan Created"
+        case .loanDocumentUploaded:       return "Document Uploaded"
+        case .loanEscalated:              return "Escalated to Manager"
+        case .loanSentBackToBorrower:     return "Returned to Borrower"
+        case .loanSentBackToOfficer:      return "Returned to Officer"
+        case .loanApproved:               return "Loan Approved"
+        case .loanRejected:               return "Loan Rejected"
+        case .emiPaid:                    return "EMI Paid"
+        case .employeeInvited:            return "Employee Invited"
+        case .employeeStatusChanged:      return "Status Changed"
+        case .branchCreated:              return "Branch Created"
+        case .branchUpdated:              return "Branch Updated"
+        case .branchDeleted:              return "Branch Deleted"
+        case .userSuspended:              return "User Suspended"
+        case .userReactivated:            return "User Reactivated"
+        case .userDeactivationRequested:  return "Deactivation Requested"
+        case .userDeleted:                return "User Deleted"
+        case .loanConfigUpdated:          return "Config Updated"
         }
     }
 }
@@ -495,10 +509,12 @@ public final class AdminViewModel {
                 let id: String
                 let firstName: String
                 let lastName: String
+                let status: String?
                 let createdAt: Date
                 let user: BorrowerUserInfo
                 
                 struct BorrowerUserInfo: Codable {
+                    let id: String
                     let email: String
                 }
             }
@@ -531,21 +547,38 @@ public final class AdminViewModel {
                         status: mappedStatus,
                         joinedDate: emp.createdAt,
                         branch: emp.branch ?? "Head Office",
-                        employeeCode: emp.employeeCode
+                        employeeCode: emp.employeeCode,
+                        isBorrower: false,
+                        borrowerProfileId: nil,
+                        userId: nil
                     )
                 }
                 
                 // Map borrowers
-                let borrowerUsers = borrowers.map { b -> AdminUser in
-                    AdminUser(
+                let borrowerUsers = borrowers.compactMap { b -> AdminUser? in
+                    // Skip fully-anonymized/deleted accounts
+                    guard !b.user.email.hasSuffix("@deleted.lms") else { return nil }
+                    
+                    let mappedStatus: AdminUserStatus
+                    switch b.status ?? "active" {
+                    case "suspended":           mappedStatus = .suspended
+                    case "deactivated",
+                         "deactivation_pending": mappedStatus = .deactivated
+                    default:                    mappedStatus = .active
+                    }
+                    
+                    return AdminUser(
                         id: UUID(uuidString: b.id) ?? UUID(),
                         name: "\(b.firstName) \(b.lastName)",
                         email: b.user.email,
                         role: .borrower,
-                        status: .active,
+                        status: mappedStatus,
                         joinedDate: b.createdAt,
                         branch: "Self-Registered",
-                        employeeCode: nil
+                        employeeCode: nil,
+                        isBorrower: true,
+                        borrowerProfileId: b.id,
+                        userId: b.user.id
                     )
                 }
                 
@@ -713,6 +746,7 @@ public final class AdminViewModel {
     }
 
     public func updateUserStatus(id: UUID, status: AdminUserStatus) async {
+        guard let user = users.first(where: { $0.id == id }) else { return }
         do {
             struct StatusBody: Codable {
                 let status: String
@@ -720,8 +754,16 @@ public final class AdminViewModel {
             let apiStatus = status == .active ? "active" : (status == .suspended ? "suspended" : "deactivated")
             let body = StatusBody(status: apiStatus)
             
+            // Route to the correct endpoint based on whether the user is a borrower or employee
+            let path: String
+            if user.isBorrower, let profileId = user.borrowerProfileId {
+                path = "admin/borrowers/\(profileId)/status"
+            } else {
+                path = "admin/employees/\(id.uuidString.lowercased())/status"
+            }
+
             let _: NetworkService.EmptyData = try await NetworkService.shared.request(
-                path: "admin/employees/\(id.uuidString.lowercased())/status",
+                path: path,
                 method: "PATCH",
                 body: body
             )
@@ -734,6 +776,31 @@ public final class AdminViewModel {
             }
         } catch {
             print("Failed to update status: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to update status: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Permanently anonymizes a user account (removes PII, retains loan records).
+    public func deleteUser(id: UUID) async {
+        guard let user = users.first(where: { $0.id == id }) else { return }
+        // Prefer userId (for borrowers with a separate userId). For employees, use the employee id mapped to user
+        let userIdString = user.userId ?? id.uuidString.lowercased()
+        do {
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/users/\(userIdString)",
+                method: "DELETE"
+            )
+            DispatchQueue.main.async {
+                self.users.removeAll { $0.id == id }
+                self.showToastMessage("✅ Account permanently deleted")
+            }
+        } catch {
+            print("Failed to delete user: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Delete failed: \(error.localizedDescription)")
+            }
         }
     }
 

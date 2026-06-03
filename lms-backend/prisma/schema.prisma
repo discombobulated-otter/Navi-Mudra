@@ -128,6 +128,8 @@ model User {
   password        String
   name            String?
   fcmToken        String?
+  isDeleted       Boolean          @default(false)
+  deletedAt       DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   
@@ -173,6 +175,8 @@ model BorrowerProfile {
   userId                String            @unique @db.Uuid
   user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   
+  status                String            @default("active") // "active" | "suspended" | "deactivation_pending" | "deactivated"
+
   firstName             String
   middleName            String?
   lastName              String
@@ -402,8 +406,8 @@ model LoanFormField {
 
 model LoanApplication {
   id                 String            @id @default(uuid()) @db.Uuid
-  borrowerId         String            @db.Uuid
-  borrower           BorrowerProfile   @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  borrowerId         String?           @db.Uuid
+  borrower           BorrowerProfile?  @relation(fields: [borrowerId], references: [id], onDelete: SetNull)
   
   loanProductId      String            @db.Uuid
   loanProduct        LoanProduct       @relation(fields: [loanProductId], references: [id], onDelete: Cascade)
@@ -540,8 +544,8 @@ model ActiveLoan {
   applicationId       String           @db.Uuid
   application         LoanApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   
-  borrowerId          String           @db.Uuid
-  borrower            BorrowerProfile  @relation(fields: [borrowerId], references: [id], onDelete: Cascade)
+  borrowerId          String?          @db.Uuid
+  borrower            BorrowerProfile? @relation(fields: [borrowerId], references: [id], onDelete: SetNull)
   
   loanStatus          ActiveLoanStatus @default(active)
   disbursedAmount     Float
@@ -647,6 +651,10 @@ enum AuditAction {
   branch_updated
   branch_deleted
   loan_config_updated
+  user_suspended
+  user_reactivated
+  user_deactivation_requested
+  user_deleted
 }
 
 model AuditLog {

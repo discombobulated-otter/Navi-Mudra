@@ -242,6 +242,20 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid credentials');
     }
 
+    // Block deleted accounts from logging in
+    if (user.isDeleted) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Account has been permanently deleted.');
+    }
+
+    // Block suspended or deactivated borrowers with specific messages
+    const borrowerStatus = user.borrowerProfile.status;
+    if (borrowerStatus === 'suspended') {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Account Suspended. Please contact support.');
+    }
+    if (borrowerStatus === 'deactivation_pending' || borrowerStatus === 'deactivated') {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Account is deactivated. Contact support if you believe this is an error.');
+    }
+
     const isPasswordValid = await bcrypt.compare(data.passwordHash, user.password);
     if (!isPasswordValid) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid credentials');
@@ -279,6 +293,11 @@ export class AuthService {
     const user = await authRepository.findUserByEmail(data.email);
     if (!user) {
       throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Invalid credentials');
+    }
+
+    // Block permanently deleted accounts
+    if (user.isDeleted) {
+      throw new ApiError(HTTP_CODES.UNAUTHORIZED, 'Account has been permanently deleted.');
     }
 
     const employee = await authRepository.findBankEmployeeByEmail(data.email);

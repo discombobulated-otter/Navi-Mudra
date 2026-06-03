@@ -412,15 +412,17 @@ export class ApplicationManagerController {
 
     // Notify the borrower
     const { createNotification } = require('../../services/notification.service');
-    await createNotification({
-      recipientId: application.borrower.userId,
-      type: 'disbursement',
-      title: 'Loan Disbursed! 🎉',
-      message: `Your loan of ₹${amount.toLocaleString('en-IN')} has been disbursed. Monthly EMI: ₹${Math.round(emiAmount).toLocaleString('en-IN')}.`,
-      metadata: { applicationId: id, loanId: activeLoan.id } as any,
-      recipientEmail: application.borrower.user.email,
-      recipientName: application.borrower.user.name || application.borrower.firstName,
-    });
+    if (application.borrower) {
+      await createNotification({
+        recipientId: application.borrower.userId,
+        type: 'disbursement',
+        title: 'Loan Disbursed! 🎉',
+        message: `Your loan of ₹${amount.toLocaleString('en-IN')} has been disbursed. Monthly EMI: ₹${Math.round(emiAmount).toLocaleString('en-IN')}.`,
+        metadata: { applicationId: id, loanId: activeLoan.id } as any,
+        recipientEmail: application.borrower.user.email,
+        recipientName: application.borrower.user.name || application.borrower.firstName,
+      });
+    }
 
     const result = await prisma.activeLoan.findUnique({
       where: { id: activeLoan.id },
@@ -491,15 +493,17 @@ export class ApplicationManagerController {
 
     // Notify the borrower
     const { createNotification } = require('../../services/notification.service');
-    await createNotification({
-      recipientId: application.borrower.userId,
-      type: 'rejection',
-      title: 'Loan Application Rejected',
-      message: `Your loan application has been rejected. ${managerRemarks ? `Reason: ${managerRemarks}` : ''}`,
-      metadata: { applicationId: id } as any,
-      recipientEmail: application.borrower.user.email,
-      recipientName: application.borrower.user.name || application.borrower.firstName,
-    });
+    if (application.borrower) {
+      await createNotification({
+        recipientId: application.borrower.userId,
+        type: 'rejection',
+        title: 'Loan Application Rejected',
+        message: `Your loan application has been rejected. ${managerRemarks ? `Reason: ${managerRemarks}` : ''}`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: application.borrower.user.email,
+        recipientName: application.borrower.user.name || application.borrower.firstName,
+      });
+    }
 
     // Audit
     auditService.log({

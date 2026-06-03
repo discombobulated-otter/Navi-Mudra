@@ -651,6 +651,39 @@ public final class BorrowerViewModel {
             }
         }
     }
+
+    /// Requests account deactivation from the backend.
+    /// Throws `DeactivationError` if blocked due to active loans / pending applications.
+    public func requestDeactivation() async throws {
+        isLoading = true
+        defer { Task { @MainActor in isLoading = false } }
+
+        struct DeactivationResponse: Codable {
+            let status: String?
+        }
+
+        do {
+            let _: DeactivationResponse = try await NetworkService.shared.request(
+                path: "user/deactivate-request",
+                method: "POST",
+                requiresAuth: true
+            )
+        } catch let networkError as NetworkService.NetworkError {
+            // Map server error messages to typed DeactivationError
+            if case .apiError(let message) = networkError {
+                let lower = message.lowercased()
+                if lower.contains("active") && lower.contains("loan") {
+                    throw DeactivationError.activeLoans
+                } else if lower.contains("pending") || lower.contains("application") {
+                    throw DeactivationError.pendingApplications
+                }
+                throw DeactivationError.serverError(message)
+            }
+            throw DeactivationError.serverError(networkError.localizedDescription)
+        }
+    }
+
+
     
     
     // MARK: - Data Persistence
