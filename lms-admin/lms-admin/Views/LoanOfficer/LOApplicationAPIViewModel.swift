@@ -134,6 +134,7 @@ class LOApplicationAPIViewModel {
             return true
         } catch {
             self.errorMessage = "Failed to generate sanction letter: \(error.localizedDescription)"
+            return false
         }
     }
 }
