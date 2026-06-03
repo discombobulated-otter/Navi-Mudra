@@ -152,6 +152,22 @@ export class ApplicationController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Loan product not found');
     }
 
+    const existingApp = await prisma.loanApplication.findFirst({
+      where: {
+        borrowerId: borrower.id,
+        loanType: product.loanType,
+        status: { notIn: ['rejected', 'closed'] },
+        OR: [
+          { activeLoans: { none: {} } },
+          { activeLoans: { some: { loanStatus: { notIn: ['closed', 'prepaid'] } } } }
+        ]
+      }
+    });
+
+    if (existingApp) {
+      throw new ApiError(HTTP_CODES.CONFLICT, `You already have an active or pending application for a ${product.loanType} loan.`);
+    }
+
     const application = await prisma.loanApplication.create({
       data: {
         borrowerId: borrower.id,
