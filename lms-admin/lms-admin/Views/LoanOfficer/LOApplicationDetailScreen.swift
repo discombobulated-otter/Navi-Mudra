@@ -361,7 +361,9 @@ extension LOApplicationDetailScreen {
     var actionButtonsSection: some View {
         VStack(spacing: 12) {
             let status = currentApplication.backendStatus.lowercased()
-            if status != "escalated" && status != "approved" && status != "rejected" && status != "disbursed" && status != "active" {
+            let hasResubmit = documents.contains(where: { $0.status == .resubmit })
+            
+            if status != "escalated" && status != "approved" && status != "rejected" && status != "disbursed" && status != "active" && !hasResubmit {
                 NavigationLink {
                     LORemarksApprovalScreen(
                         viewModel: viewModel,
