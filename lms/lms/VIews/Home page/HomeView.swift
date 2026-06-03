@@ -30,7 +30,9 @@ struct HomeView: View {
             $0.status == .underReview ||
             $0.status == .submitted ||
             $0.status == .escalated ||
-            $0.status == .approved
+            $0.status == .approved ||
+            $0.status == .rejected ||
+            ($0.status == .draft && !($0.officerRemarks ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
@@ -95,7 +97,10 @@ struct HomeView: View {
 
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel) {
+                            selectedAppToCorrect = underReviewApp
+                            showCorrectApplication = true
+                        }
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
@@ -202,7 +207,11 @@ struct HomeView: View {
                         ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
                     if let product = product {
                         NavigationStack {
-                            LoanApplicationFlowView(product: product, existingApplication: app)
+                            if app.status == .rejected {
+                                LoanApplicationFlowView(product: product)
+                            } else {
+                                LoanApplicationFlowView(product: product, existingApplication: app)
+                            }
                         }
                         .environment(viewModel)
                     } else {

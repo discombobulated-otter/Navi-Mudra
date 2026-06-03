@@ -10,7 +10,7 @@ import { randomUUID } from 'crypto';
 
 // Helper function to build tracking steps dynamically based on status
 const getTrackingSteps = (app: any) => {
-  const { status, requestedAmount, loanType, applicationDate, approvalDate, disbursementDate, updatedAt } = app;
+  const { status, requestedAmount, loanType, applicationDate, approvalDate, disbursementDate, updatedAt, officerRemarks, managerRemarks, rejectionReason } = app;
   
   const steps: any[] = [];
   const reqAmount = requestedAmount || 0;
@@ -18,9 +18,11 @@ const getTrackingSteps = (app: any) => {
   // Format loan type name nicely (e.g. "home" -> "Home")
   const typeStr = (loanType || 'Home').charAt(0).toUpperCase() + (loanType || 'Home').slice(1).toLowerCase();
 
+  const wasSubmitted = status !== 'draft' || applicationDate !== null;
+
   // Step 1: Application submitted
-  const step1Status = status === 'draft' ? 'pending' : 'completed';
-  const step1Date = status === 'draft' ? null : (applicationDate || app.createdAt);
+  const step1Status = wasSubmitted ? 'completed' : 'pending';
+  const step1Date = wasSubmitted ? (applicationDate || app.createdAt) : null;
   steps.push({
     id: randomUUID(),
     title: 'Application submitted',
@@ -33,8 +35,13 @@ const getTrackingSteps = (app: any) => {
   let step2Status = 'pending';
   let step2Date = null;
   let step2Desc = 'Pending document upload and verification.';
-  if (status !== 'draft') {
-    if (status === 'submitted') {
+  if (wasSubmitted) {
+    if (status === 'draft') {
+      // Returned to borrower for corrections
+      step2Status = 'inProgress';
+      step2Desc = `Corrections required by officer: ${officerRemarks || 'Please edit the form and resubmit.'}`;
+      step2Date = updatedAt;
+    } else if (status === 'submitted') {
       step2Status = 'inProgress';
       step2Desc = 'Loan officer is verifying your uploaded documents.';
     } else {
@@ -53,28 +60,6 @@ const getTrackingSteps = (app: any) => {
     date: step2Date
   });
 
-  // Step 3: Loan sanction
-  let step3Status = 'pending';
-  let step3Date = null;
-  let step3Desc = 'Credit underwriting and loan approval will start after document verification.';
-  if (status !== 'draft' && status !== 'submitted') {
-    if (status === 'under_review' || status === 'escalated') {
-      step3Status = 'inProgress';
-      step3Desc = 'Credit underwriting and loan approval checks are in progress.';
-    } else if (status === 'approved' || status === 'disbursed') {
-      step3Status = 'completed';
-      step3Date = approvalDate || updatedAt;
-      step3Desc = 'Credit underwriting is complete and loan has been approved and sanctioned.';
-    }
-  }
-  steps.push({
-    id: randomUUID(),
-    title: 'Loan sanction',
-    description: step3Desc,
-    status: step3Status,
-    date: step3Date
-  });
-
   // Step 4: Loan Disbursal
   let step4Status = 'pending';
   let step4Date = null;
@@ -86,6 +71,8 @@ const getTrackingSteps = (app: any) => {
     step4Status = 'completed';
     step4Date = disbursementDate || updatedAt;
     step4Desc = 'Direct bank transfer of approved funds to your registered account is complete.';
+  } else if (status === 'rejected') {
+    step4Desc = 'Disbursal cancelled due to application rejection.';
   }
   steps.push({
     id: randomUUID(),
