@@ -60,32 +60,6 @@ const getTrackingSteps = (app: any) => {
     date: step2Date
   });
 
-  // Step 3: Loan sanction
-  let step3Status = 'pending';
-  let step3Date = null;
-  let step3Desc = 'Credit underwriting and loan approval will start after document verification.';
-  if (wasSubmitted && status !== 'draft' && status !== 'submitted') {
-    if (status === 'under_review' || status === 'escalated') {
-      step3Status = 'inProgress';
-      step3Desc = 'Credit underwriting and loan approval checks are in progress.';
-    } else if (status === 'approved' || status === 'disbursed') {
-      step3Status = 'completed';
-      step3Date = approvalDate || updatedAt;
-      step3Desc = 'Credit underwriting is complete and loan has been approved and sanctioned.';
-    } else if (status === 'rejected') {
-      step3Status = 'inProgress';
-      step3Desc = `Application rejected: ${rejectionReason || managerRemarks || 'Failed to meet lending criteria.'}`;
-      step3Date = updatedAt;
-    }
-  }
-  steps.push({
-    id: randomUUID(),
-    title: 'Loan sanction',
-    description: step3Desc,
-    status: step3Status,
-    date: step3Date
-  });
-
   // Step 4: Loan Disbursal
   let step4Status = 'pending';
   let step4Date = null;

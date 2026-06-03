@@ -345,12 +345,18 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Create application on server
-            var app = try await vm.createLoanApplicationOnServer(
-                productId: product.id,
-                requestedAmount: requestedAmount,
-                tenureMonths: tenureMonths
-            )
+            // 1. Get or create application on server
+            var app: LoanApplication
+            if let existingId = existingApplicationId,
+               let existingApp = vm.session.applications.first(where: { $0.id == existingId }) {
+                app = existingApp
+            } else {
+                app = try await vm.createLoanApplicationOnServer(
+                    productId: product.id,
+                    requestedAmount: requestedAmount,
+                    tenureMonths: tenureMonths
+                )
+            }
 
             // 2. Persist any edits the user made in Step 2 back to the KYC profile
             if var updatedProfile = vm.session.profile {
@@ -393,7 +399,11 @@ final class LoanApplicationFlowViewModel {
             }
 
             // 4. Submit
-            try await vm.submitLoanApplicationOnServer(app.id)
+            try await vm.submitLoanApplicationOnServer(
+                app.id,
+                requestedAmount: requestedAmount,
+                tenureMonths: tenureMonths
+            )
 
             submittedApplication = vm.session.applications.first(where: { $0.id == app.id })
             isSubmitted = true
