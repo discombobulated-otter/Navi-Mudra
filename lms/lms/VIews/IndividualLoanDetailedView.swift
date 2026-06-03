@@ -182,6 +182,7 @@ struct IndividualLoanDetailedView: View {
         .task {
             await viewModel.fetchSanctionLetters()
         }
+        .toolbar(.hidden, for: .tabBar)
     }
 
     // MARK: - Header Card
