@@ -129,6 +129,7 @@ import messageRouter from '../modules/message/message.routes';
 import borrowerMessageRouter from '../modules/message/borrower-message.routes';
 import notificationRouter from '../modules/notification/notification.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+import userRouter from '../modules/auth/user.routes';
 
 // Employee authenticated routes (e.g., change password)
 employeeRouter.post(
@@ -164,5 +165,8 @@ router.use('/borrower/messages', authenticate, authorize(['borrower']), borrower
 
 // Notification routes (authenticated, all roles)
 router.use('/notifications', authenticate, notificationRouter);
+
+// Borrower self-service account routes
+router.use('/user', userRouter);
 
 export default router;

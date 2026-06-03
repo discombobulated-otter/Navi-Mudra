@@ -198,3 +198,101 @@ body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;paddin
 
   await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
 };
+
+export const sendAccountSuspensionEmail = async (to: string, name: string) => {
+  const subject = 'Your Account Has Been Suspended — LMS';
+  const text = `Hello ${name},\n\nYour account has been temporarily suspended by an administrator. You cannot log in while your account is suspended.\n\nIf you believe this is an error, please contact our support team immediately.\n\nThank you,\nTeam-06 LMS`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#f59e0b;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.badge {display:inline-block;background:#fef3c7;color:#92400e;font-weight:bold;padding:10px 20px;border-radius:6px;margin:20px 0;font-size:14px;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>⚠️ Account Suspended</h2></div>
+<p>Hello <strong>${name}</strong>,</p>
+<p>Your LMS account has been <strong>temporarily suspended</strong> by an administrator.</p>
+<div class="badge">Status: Account Suspended</div>
+<p>While suspended, you will not be able to log in to your account or access any services.</p>
+<p>If you believe this action was taken in error, please contact our support team immediately for assistance.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};
+
+export const sendAccountReactivationEmail = async (to: string, name: string) => {
+  const subject = 'Your Account Has Been Reactivated — LMS';
+  const text = `Hello ${name},\n\nGreat news! Your account has been reactivated by an administrator. You can now log in and access all LMS services as usual.\n\nThank you,\nTeam-06 LMS`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#10b981;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.badge {display:inline-block;background:#d1fae5;color:#065f46;font-weight:bold;padding:10px 20px;border-radius:6px;margin:20px 0;font-size:14px;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>✅ Account Reactivated</h2></div>
+<p>Hello <strong>${name}</strong>,</p>
+<p>Your LMS account has been <strong>reactivated</strong>. You can now log in and access all platform services.</p>
+<div class="badge">Status: Active</div>
+<p>Welcome back! If you have any questions or need assistance, please contact our support team.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};
+
+export const sendDeactivationRequestConfirmationEmail = async (to: string, name: string) => {
+  const subject = 'Account Deactivation Request Received — LMS';
+  const text = `Hello ${name},\n\nWe have received your request to deactivate your LMS account.\n\nYour account status is now set to "Deactivation Pending". Our team will process your request, and your personal data will be removed in accordance with our data retention policy.\n\nPlease note: Your loan records will be retained for regulatory compliance purposes.\n\nIf you did not request this, please contact support immediately.\n\nThank you,\nTeam-06 LMS`;
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>${subject}</title>
+<style>
+body {font-family:Arial,sans-serif;background:#f4f7f9;color:#333;margin:0;padding:0;}
+.container {max-width:600px;margin:40px auto;background:#fff;padding:30px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);}
+.header {background:#6366f1;color:#fff;padding:20px;text-align:center;border-radius:8px 8px 0 0;}
+.badge {display:inline-block;background:#ede9fe;color:#4c1d95;font-weight:bold;padding:10px 20px;border-radius:6px;margin:20px 0;font-size:14px;}
+.info-box {background:#f3f4f6;border-left:4px solid #6366f1;padding:14px;margin:16px 0;border-radius:4px;font-size:13px;}
+.footer {font-size:12px;color:#777;text-align:center;margin-top:30px;}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header"><h2>Account Deactivation Request</h2></div>
+<p>Hello <strong>${name}</strong>,</p>
+<p>We have received your request to <strong>deactivate your LMS account</strong>.</p>
+<div class="badge">Status: Deactivation Pending</div>
+<div class="info-box">
+  <strong>What happens next:</strong><br/>
+  • Your personal data (name, contact details, identity documents) will be securely removed.<br/>
+  • Your loan records will be retained as required by banking regulations.<br/>
+  • Your account access has been immediately revoked.
+</div>
+<p>If you did not initiate this request, please contact our support team immediately.</p>
+<div class="footer">© ${new Date().getFullYear()} Team-06 LMS</div>
+</div>
+</body>
+</html>`;
+  await transporter.sendMail({ from: env.EMAIL_USER, to, subject, text, html });
+};

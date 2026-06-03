@@ -150,8 +150,16 @@ export class AdminController {
     const { id } = req.params;
     const { status } = req.body;
     const employee = await adminService.setEmployeeStatus(id, status);
+
+    // Also send email notification for suspend / reactivate
+    if (status === 'suspended') {
+      adminService.suspendEmployee(id, req.user!.userId).catch(() => {});
+    } else if (status === 'active') {
+      adminService.reactivateEmployee(id, req.user!.userId).catch(() => {});
+    }
+
     auditService.log({
-      action: 'employee_status_changed',
+      action: status === 'suspended' ? 'user_suspended' : status === 'active' ? 'user_reactivated' : 'employee_status_changed',
       actorId: req.user!.userId,
       actorName: req.user!.name ?? 'Admin',
       actorRole: 'admin',
@@ -164,7 +172,94 @@ export class AdminController {
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Employee status updated', employee));
   });
 
-  // ── NEW: Bank-wide aggregate stats ──────────────────────────────────────────
+  // ── Borrower status (suspend / reactivate) ─────────────────────────────────
+
+  updateBorrowerStatus = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params; // borrowerProfileId
+    const { status } = req.body;
+
+    const validStatuses = ['active', 'suspended', 'deactivated'];
+    if (!validStatuses.includes(status)) {
+      res.status(HTTP_CODES.BAD_REQUEST).json(new ApiResponse(HTTP_CODES.BAD_REQUEST, 'Invalid status', null));
+      return;
+    }
+
+    let result: { email: string; name: string };
+    if (status === 'suspended') {
+      result = await adminService.suspendBorrower(id);
+    } else if (status === 'active') {
+      result = await adminService.reactivateBorrower(id);
+    } else {
+      // deactivated — just update status
+      const profile = await prisma.borrowerProfile.update({
+        where: { id },
+        data: { status: 'deactivated' },
+        include: { user: true },
+      });
+      result = { email: profile.user.email, name: `${profile.firstName} ${profile.lastName}` };
+    }
+
+    auditService.log({
+      action: status === 'suspended' ? 'user_suspended' : status === 'active' ? 'user_reactivated' : 'employee_status_changed',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'user',
+      entityId: id,
+      entityRef: result.name,
+      details: `Borrower status changed to: ${status}`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, `Borrower status updated to ${status}`, result));
+  });
+
+  // ── User search ────────────────────────────────────────────────────────────
+
+  searchUsers = asyncHandler(async (req: Request, res: Response) => {
+    const query = (req.query.q as string) ?? '';
+    if (!query.trim()) {
+      res.status(HTTP_CODES.BAD_REQUEST).json(new ApiResponse(HTTP_CODES.BAD_REQUEST, 'Search query required', null));
+      return;
+    }
+    const results = await adminService.searchUsers(query);
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Search results', results));
+  });
+
+  // ── Permanently delete (anonymize) a user account ─────────────────────────
+
+  deleteUser = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params; // userId
+    const adminId = req.user!.userId;
+
+    // Fetch user info for audit log before anonymizing
+    const targetUser = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, name: true },
+    });
+    if (!targetUser) {
+      res.status(HTTP_CODES.NOT_FOUND).json(new ApiResponse(HTTP_CODES.NOT_FOUND, 'User not found', null));
+      return;
+    }
+
+    await adminService.anonymizeAndDeleteUser(id, adminId);
+
+    auditService.log({
+      action: 'user_deleted',
+      actorId: adminId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'user',
+      entityId: id,
+      entityRef: targetUser.email,
+      details: `User account permanently anonymized: ${targetUser.name ?? targetUser.email} (${targetUser.email}). PII removed; loan records retained.`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'User account permanently deleted', null));
+  });
+
+  // ── Bank-wide aggregate stats ──────────────────────────────────────────────
   getStats = asyncHandler(async (_req: Request, res: Response) => {
     const [
       totalApplications,
@@ -178,17 +273,11 @@ export class AdminController {
       npaLoansCount,
     ] = await Promise.all([
       prisma.loanApplication.count(),
-      prisma.borrowerProfile.count(),
+      prisma.borrowerProfile.count({ where: { user: { isDeleted: false } } }),
       prisma.branch.count(),
       prisma.bankEmployee.findMany({ select: { role: true, status: true } }),
-      prisma.loanApplication.groupBy({
-        by: ['status'],
-        _count: { status: true },
-      }),
-      prisma.loanApplication.groupBy({
-        by: ['loanType'],
-        _count: { loanType: true },
-      }),
+      prisma.loanApplication.groupBy({ by: ['status'], _count: { status: true } }),
+      prisma.loanApplication.groupBy({ by: ['loanType'], _count: { loanType: true } }),
       prisma.loanApplication.aggregate({
         where: { status: { in: ['disbursed', 'active', 'closed'] } },
         _sum: { disbursedAmount: true },
@@ -199,23 +288,13 @@ export class AdminController {
 
     const totalEmployees = employees.filter((e) => e.role !== 'admin').length;
 
-    // Build per-status counts
     const statusMap: Record<string, number> = {};
-    for (const g of statusGroups) {
-      statusMap[g.status] = g._count.status;
-    }
+    for (const g of statusGroups) { statusMap[g.status] = g._count.status; }
 
-    // Loan-type distribution
-    const loanTypeCounts = loanTypeGroups.map((g) => ({
-      loanType: g.loanType,
-      count: g._count.loanType,
-    }));
+    const loanTypeCounts = loanTypeGroups.map((g) => ({ loanType: g.loanType, count: g._count.loanType }));
 
-    // NPA ratio = npa active loans / all active loans
     const totalActiveForRatio = activeLoansCount + npaLoansCount;
-    const npaRatio = totalActiveForRatio > 0
-      ? (npaLoansCount / totalActiveForRatio) * 100
-      : 0;
+    const npaRatio = totalActiveForRatio > 0 ? (npaLoansCount / totalActiveForRatio) * 100 : 0;
 
     const stats = {
       totalApplications,
@@ -235,46 +314,26 @@ export class AdminController {
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Stats retrieved', stats));
   });
 
-  // ── NEW: List all loan products ──────────────────────────────────────────────
+  // ── List all loan products ─────────────────────────────────────────────────
   listLoanProducts = asyncHandler(async (_req: Request, res: Response) => {
     const products = await prisma.loanProduct.findMany({
       orderBy: { createdAt: 'asc' },
       select: {
-        id: true,
-        name: true,
-        loanType: true,
-        interestRate: true,
-        processingFee: true,
-        penaltyRate: true,
-        minimumAmount: true,
-        maximumAmount: true,
-        minimumTenure: true,
-        maximumTenure: true,
-        minimumSalary: true,
-        minimumCreditScore: true,
-        isActive: true,
-        isClosed: true,
-        createdAt: true,
-        updatedAt: true,
+        id: true, name: true, loanType: true, interestRate: true, processingFee: true,
+        penaltyRate: true, minimumAmount: true, maximumAmount: true, minimumTenure: true,
+        maximumTenure: true, minimumSalary: true, minimumCreditScore: true,
+        isActive: true, isClosed: true, createdAt: true, updatedAt: true,
       },
     });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan products retrieved', products));
   });
 
-  // ── NEW: Update a loan product's configurable fields ────────────────────────
+  // ── Update a loan product's configurable fields ────────────────────────────
   updateLoanProduct = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;
     const {
-      interestRate,
-      processingFee,
-      penaltyRate,
-      minimumAmount,
-      maximumAmount,
-      minimumTenure,
-      maximumTenure,
-      minimumSalary,
-      minimumCreditScore,
-      isActive,
+      interestRate, processingFee, penaltyRate, minimumAmount, maximumAmount,
+      minimumTenure, maximumTenure, minimumSalary, minimumCreditScore, isActive,
     } = req.body;
 
     const product = await prisma.loanProduct.update({
@@ -292,20 +351,9 @@ export class AdminController {
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
       },
       select: {
-        id: true,
-        name: true,
-        loanType: true,
-        interestRate: true,
-        processingFee: true,
-        penaltyRate: true,
-        minimumAmount: true,
-        maximumAmount: true,
-        minimumTenure: true,
-        maximumTenure: true,
-        minimumSalary: true,
-        minimumCreditScore: true,
-        isActive: true,
-        updatedAt: true,
+        id: true, name: true, loanType: true, interestRate: true, processingFee: true,
+        penaltyRate: true, minimumAmount: true, maximumAmount: true, minimumTenure: true,
+        maximumTenure: true, minimumSalary: true, minimumCreditScore: true, isActive: true, updatedAt: true,
       },
     });
 
