@@ -597,19 +597,63 @@ struct LOFilterSheetView: View {
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
 
+//            .toolbar {
+//                ToolbarItem(placement: .cancellationAction) {
+//                    Button(action: {
+//                        dismiss()
+//                    }) {
+//                        Image(systemName: "xmark")
+//                            .font(.system(size: 15, weight: .bold))
+//                            .foregroundStyle(AppTheme.Colors.textSecondary)
+//                            .padding(8)
+//                            .background(Color.black.opacity(0.04))
+//                            .clipShape(Circle())
+//                    }
+//                    .buttonStyle(.plain)
+//                }
+//
+//                ToolbarItem(placement: .confirmationAction) {
+//
+//                    Button(action: {
+//                        dismiss()
+//                    }) {
+//
+//                        Image(systemName: "arrow.up")
+//                            .font(.system(size: 15, weight: .bold))
+//                            .foregroundStyle(.white)
+//                            .padding(8)
+//                            .background(.blue)
+//                            .clipShape(Circle())
+//                    }
+//                    .buttonStyle(.plain)
+//                }
+//            }
+            
             .toolbar {
-
-                ToolbarItem(placement: .confirmationAction) {
-
-                    Button(action: {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
                         dismiss()
-                    }) {
-
+                    } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppTheme.Colors.textSecondary)
                             .padding(8)
                             .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+//                            .background(.blue)
+                            .background(AppTheme.Colors.primary)
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -674,6 +718,7 @@ struct LOFilterSheetView: View {
                 x: 0,
                 y: 1.5
             )
+            .animation(.none, value: isSelected)
         }
         .buttonStyle(.plain)
     }
