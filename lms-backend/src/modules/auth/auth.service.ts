@@ -7,6 +7,7 @@ import { prisma } from '../../config/prisma';
 import { logger } from '../../config/logger';
 import { sendOtp } from '../../services/email.service';
 import { otpCache as redisOtpCache } from '../../config/redis';
+import { auditService } from '../audit/audit.service';
 
 // OTP persistence using Prisma Otp model with TTL
 interface OtpCache {
@@ -124,6 +125,15 @@ export class AuthService {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
     }
 
+    if (data.phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone: data.phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
+    }
+
     const otp = this.generateNumericOtp();
     const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
@@ -152,6 +162,15 @@ export class AuthService {
     }
 
     const { passwordHash, name, firstName, middleName, lastName, dateOfBirth, gender, educationQualification, nationality, phone } = cache.data;
+
+    if (phone) {
+      const existingPhone = await prisma.borrowerProfile.findUnique({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'User with this phone number already exists');
+      }
+    }
 
     // Transaction to create User and BorrowerProfile
     const result = await prisma.$transaction(async (tx:any) => {
@@ -192,6 +211,18 @@ export class AuthService {
 
     const accessToken = generateAccessToken(payload);
     const refreshToken = generateRefreshToken(payload);
+
+    // Audit: borrower registered
+    auditService.log({
+      action: 'user_registered',
+      actorId: result.user.id,
+      actorName: result.user.name ?? email,
+      actorRole: 'borrower',
+      entityType: 'user',
+      entityId: result.user.id,
+      entityRef: email,
+      details: `New borrower account created: ${result.user.name ?? email}`,
+    });
 
     return {
       user: {

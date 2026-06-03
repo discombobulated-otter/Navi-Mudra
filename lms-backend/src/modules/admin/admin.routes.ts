@@ -3,6 +3,7 @@ import { adminController, inviteEmployeeSchema, inviteBorrowerSchema, updateStat
 import { authenticate } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { requireRole } from '../../middlewares/requireRole.middleware';
+import auditRouter from '../audit/audit.routes';
 
 const router = Router();
 
@@ -14,5 +15,19 @@ router.get('/employees', adminController.listEmployees);
 router.patch('/employees/:id/status', validate(updateStatusSchema), adminController.updateEmployeeStatus);
 router.post('/borrowers', validate(inviteBorrowerSchema), adminController.createBorrower);
 router.get('/borrowers', adminController.listBorrowers);
+
+// Branch management routes
+router.post('/branches', validate(adminController.createBranchSchema), adminController.createBranch);
+router.get('/branches', adminController.listBranches);
+router.put('/branches/:id', validate(adminController.updateBranchSchema), adminController.updateBranch);
+router.delete('/branches/:id', adminController.deleteBranch);
+
+// Stats & loan product configuration
+router.get('/stats', adminController.getStats);
+router.get('/loan-products', adminController.listLoanProducts);
+router.patch('/loan-products/:id', adminController.updateLoanProduct);
+
+// Audit logs
+router.use('/audit-logs', auditRouter);
 
 export default router;

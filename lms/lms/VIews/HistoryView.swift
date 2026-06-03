@@ -11,6 +11,7 @@ struct HistoryView: View {
 
     var viewModel: BorrowerViewModel
     @State private var selectedSegment: HistorySegment = .payment
+    @State private var selectedApplication: LoanApplication?
 
     enum HistorySegment: String, CaseIterable {
         case payment = "Payments"
@@ -31,9 +32,9 @@ struct HistoryView: View {
         }
     }
 
-    // All applications that are disbursed/active/approved/closed + active loans
+    // All applications that are disbursed/active/approved/closed/draft/submitted/rejected + active loans
     private var loanHistory: [(application: LoanApplication, activeLoan: ActiveLoan?)] {
-        let relevantStatuses: Set<ApplicationStatus> = [.disbursed, .active, .approved, .closed, .rejected]
+        let relevantStatuses: Set<ApplicationStatus> = [.draft, .submitted, .disbursed, .active, .approved, .closed, .rejected]
         return viewModel.session.applications
             .filter { relevantStatuses.contains($0.status) }
             .sorted { $0.applicationDate > $1.applicationDate }
@@ -65,7 +66,9 @@ struct HistoryView: View {
                         case .payment:
                             PaymentHistorySection(items: allEMIHistory)
                         case .loan:
-                            LoanHistorySection(items: loanHistory)
+                            LoanHistorySection(items: loanHistory) { app in
+                                selectedApplication = app
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -75,6 +78,14 @@ struct HistoryView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("History")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .navigationDestination(for: UUID.self) { loanId in
+                IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
+            }
+            .sheet(item: $selectedApplication) { app in
+                ApplicationDetailsSheet(application: app) {
+                    selectedApplication = nil
+                }
+            }
         }
     }
 }
@@ -177,6 +188,7 @@ private struct PaymentRow: View {
 // MARK: - Loan History Section
 private struct LoanHistorySection: View {
     let items: [(application: LoanApplication, activeLoan: ActiveLoan?)]
+    let onSelectApp: (LoanApplication) -> Void
 
     var body: some View {
         if items.isEmpty {
@@ -194,7 +206,19 @@ private struct LoanHistorySection: View {
             )
 
             ForEach(items, id: \.application.id) { item in
-                LoanRow(application: item.application, activeLoan: item.activeLoan)
+                if let activeLoan = item.activeLoan {
+                    NavigationLink(value: activeLoan.id) {
+                        LoanRow(application: item.application, activeLoan: item.activeLoan)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        onSelectApp(item.application)
+                    } label: {
+                        LoanRow(application: item.application, activeLoan: item.activeLoan)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
@@ -376,6 +400,6 @@ private struct EmptyHistoryView: View {
 
 #Preview("Loan Tab — Active Loan") {
     let vm = BorrowerViewModel.previewActiveLoanUser
-    return HistoryView(viewModel: vm)
+    HistoryView(viewModel: vm)
         .onAppear { }
 }

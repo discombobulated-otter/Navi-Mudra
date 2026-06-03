@@ -17,6 +17,8 @@ struct HomeView: View {
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
+    @State private var showCorrectApplication = false
+    @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
     private var profile:    BorrowerProfile? { session.profile }
@@ -24,7 +26,14 @@ struct HomeView: View {
     private var kycStatus:  KYCProfileStatus { session.kycProfile?.overallStatus ?? .pending }
 
     private var underReviewApplication: LoanApplication? {
-        session.applications.first { $0.status == .underReview }
+        session.applications.first {
+            $0.status == .underReview ||
+            $0.status == .submitted ||
+            $0.status == .escalated ||
+            $0.status == .approved ||
+            $0.status == .rejected ||
+            ($0.status == .draft && !($0.officerRemarks ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
     }
 
     var body: some View {
@@ -46,11 +55,8 @@ struct HomeView: View {
                     .padding(.top, 16)
                     .padding(.bottom, 4)
 
-                    // ── Hero card — tappable, opens LoanDetailView
-                    Button { showLoanDetail = true } label: {
-                        HeroCard(session: session)
-                    }
-                    .buttonStyle(.plain)
+                    // ── Hero card
+                    HeroCard(session: session)
 
                     // ── Consolidated EMI & Payments Section
                     if !session.activeLoans.filter({ $0.loanStatus == .active }).isEmpty {
@@ -91,24 +97,35 @@ struct HomeView: View {
 
                     // ── Application under review tracker
                     if let underReviewApp = underReviewApplication {
-                        ApplicationTrackerCard(application: underReviewApp)
+                        ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel) {
+                            selectedAppToCorrect = underReviewApp
+                            showCorrectApplication = true
+                        }
                     }
 
                     // ── Setup progress (new user, onboarding incomplete)
                     if !session.isOnboardingComplete {
-                        Button { showKYCForm = true } label: {
+                        if kycStatus == .submitted {
                             SetupProgressCard(session: session)
+                        } else {
+                            Button { showKYCForm = true } label: {
+                                SetupProgressCard(session: session)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
 
                     // ── KYC status banners
                     switch kycStatus {
-                    case .pending, .submitted:
+                    case .pending:
                         Button { showKYCForm = true } label: {
                             KYCStatusBanner(status: .pending)
                         }
                         .buttonStyle(.plain)
+
+                    case .submitted:
+                        // Static banner, no Button wrapper to prevent reopening KYCFormView
+                        KYCStatusBanner(status: .submitted)
 
                     case .reuploadRequired:
                         Button { showKYCForm = true } label: {
@@ -126,9 +143,21 @@ struct HomeView: View {
                         EmptyView()
                     }
 
-                    // ── In-progress application status card
-                    if let app = session.currentApplication {
-                        ApplicationStatusCard(application: app)
+                    // ── In-progress application status cards
+                    VStack(spacing: 12) {
+                        ForEach(session.currentApplications.filter { $0.id != underReviewApplication?.id }) { app in
+                            if app.status == .draft {
+                                Button {
+                                    selectedAppToCorrect = app
+                                    showCorrectApplication = true
+                                } label: {
+                                    ApplicationStatusCard(application: app)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                ApplicationStatusCard(application: app)
+                            }
+                        }
                     }
 
                     // NOTE: FeaturesGrid removed as requested.
@@ -171,8 +200,43 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
+            .fullScreenCover(isPresented: $showCorrectApplication) {
+                if let app = selectedAppToCorrect ?? session.currentApplication {
+                    // Look in both the network-fetched list and the datastore
+                    let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
+                        ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
+                    if let product = product {
+                        NavigationStack {
+                            if app.status == .rejected {
+                                LoanApplicationFlowView(product: product)
+                            } else {
+                                LoanApplicationFlowView(product: product, existingApplication: app)
+                            }
+                        }
+                        .environment(viewModel)
+                    } else {
+                        // Product not loaded yet — show a loading state and fetch
+                        VStack(spacing: 16) {
+                            ProgressView()
+                            Text("Loading application…")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .task {
+                            await viewModel.fetchLoanProducts()
+                        }
+                    }
+                }
+            }
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .task {
+                await viewModel.refreshProfile()
+                await viewModel.fetchApplications()
+                await viewModel.fetchActiveLoans()
+                await viewModel.fetchLoanProducts()
+            }
         }
     }
 
@@ -186,9 +250,9 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Previews
-#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
-#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
-#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
-#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
-#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }
+//// MARK: - Previews
+//#Preview("New User — KYC Pending")   { HomeView(viewModel: .previewNewUser) }
+//#Preview("Active Loan User")         { HomeView(viewModel: .previewActiveLoanUser) }
+//#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
+//#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
+//#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }

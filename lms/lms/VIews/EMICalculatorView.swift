@@ -64,6 +64,7 @@ struct EMICalculatorView: View {
     @State private var showLoanTypePicker = false
     @State private var loanAmountText: String = "500000"
     @FocusState private var amountFocused: Bool
+    @State private var showingScheduleSheet = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -78,10 +79,25 @@ struct EMICalculatorView: View {
                 loanAmountSection
                 sectionDivider
                 tenureSection
+                
                 sectionDivider
-                marginSection
-                sectionDivider
-                interestTypeSection
+                
+                Button {
+                    showingScheduleSheet = true
+                } label: {
+                    Text("View Repayment Schedule")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(cPurple)
+                        .cornerRadius(12)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .sheet(isPresented: $showingScheduleSheet) {
+                    EMIScheduleView(calcVM: calcVM)
+                }
             }
             .background(Color.white)
         }
@@ -218,9 +234,11 @@ struct EMICalculatorView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("Done") { showLoanTypePicker = false }
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(cPurple)
+							Button { showLoanTypePicker = false
+							} label: {
+								Image(systemName: "checkmark")
+							}
+								.buttonStyle(.glassProminent)
                         }
                     }
                 }
@@ -319,100 +337,6 @@ struct EMICalculatorView: View {
         .padding(.vertical, 16)
     }
 
-    // MARK: - 2. Controls — Interest Type
-
-    private var interestTypeSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Interest Type")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundColor(.secondary)
-
-            HStack(spacing: 0) {
-                ForEach(InterestType.allCases, id: \.self) { type in
-                    Button {
-                        withAnimation(.spring(duration: 0.25)) {
-                            calcVM.interestType = type
-                        }
-                    } label: {
-                        Text(type.rawValue)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(calcVM.interestType == type ? .white : cPurple)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(calcVM.interestType == type ? cPurple : cBgTint)
-                            .cornerRadius(10)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .cornerRadius(12)
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(cBorder, lineWidth: 1))
-
-            // Info note
-            Label {
-                Text(interestTypeNote)
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-            } icon: {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 11))
-                    .foregroundColor(cPurple)
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-    }
-
-    // MARK: - 2. Controls — Margin Adjustment
-
-    private var marginSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-
-            // Header
-            HStack {
-                Text("Margin Adjustment")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(.secondary)
-                Spacer()
-                Text(marginSignedText(calcVM.customMargin))
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundColor(cPurple)
-                    .contentTransition(.numericText())
-                    .animation(.spring(duration: 0.3), value: calcVM.customMargin)
-            }
-
-            // Slider (purple)
-            Slider(value: $calcVM.customMargin, in: calcVM.marginRange, step: 0.05)
-                .tint(cPurple)
-
-            // Range labels
-            HStack {
-                Text(String(format: "%.2f%%", calcVM.marginRange.lowerBound))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.gray.opacity(0.5))
-                Spacer()
-                Text(String(format: "%.2f%%", calcVM.marginRange.upperBound))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.gray.opacity(0.5))
-            }
-
-            // Effective rate chip
-            HStack(spacing: 6) {
-                Image(systemName: "percent")
-                    .font(.system(size: 11, weight: .bold))
-                Text("BLR \(BLRConfig.baseRate.percentFormatted) \(marginSignedText(calcVM.customMargin)) = Effective \(calcVM.effectiveRate.percentFormatted) p.a.")
-                    .font(.system(size: 12, weight: .medium))
-            }
-            .foregroundColor(cDeepText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(cIconBg)
-            .cornerRadius(8)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-    }
 
 
     // MARK: - Small Helpers
@@ -461,11 +385,6 @@ struct EMICalculatorView: View {
         Rectangle().fill(.white.opacity(0.3)).frame(width: 1, height: 44)
     }
 
-    private var interestTypeNote: String {
-        calcVM.interestType == .reducingBalance
-            ? "Reducing balance = lower total interest. Recommended for most loans."
-            : "Flat interest = same interest on full principal. Common in vehicle loans."
-    }
 
     private func tenureChipLabel(_ months: Int) -> String {
         months >= 12 ? "\(months / 12)yr" : "\(months)mo"

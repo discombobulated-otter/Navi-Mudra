@@ -10,7 +10,8 @@ public final class NetworkService {
     private init() {}
     
     public let baseURL = URL(string: "http://localhost:3000/api/v1")!
-    
+
+
     // Custom Error Types
     public enum NetworkError: Error, LocalizedError {
         case invalidURL
@@ -54,7 +55,13 @@ public final class NetworkService {
         headers: [String: String]? = nil,
         requiresAuth: Bool = true
     ) async throws -> T {
-        let url = baseURL.appendingPathComponent(path)
+        let urlString = baseURL.absoluteString.hasSuffix("/") ? 
+            baseURL.absoluteString + path : 
+            baseURL.absoluteString + "/" + path
+            
+        guard let url = URL(string: urlString) else {
+            throw NetworkError.invalidURL
+        }
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")

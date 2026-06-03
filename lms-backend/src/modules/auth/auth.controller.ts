@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { authService } from './auth.service';
+import { authRepository } from './auth.repository';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { ApiResponse } from '../../utils/ApiResponse';
 import { HTTP_CODES } from '../../constants/http-codes';
@@ -12,11 +13,11 @@ export class AuthController {
   // ==========================================
 
   borrowerRegisterInitiate = asyncHandler(async (req: Request, res: Response) => {
-    const { 
+    const {
       email, password, name, firstName, lastName,
       middleName, dateOfBirth, gender, educationQualification, nationality, phone
     } = req.body;
-    
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const result = await authService.initiateBorrowerRegister({
@@ -127,7 +128,30 @@ export class AuthController {
   });
 
   me = asyncHandler(async (req: Request, res: Response) => {
-    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Profile retrieved successfully', req.user));
+    if (req.user?.role === 'manager' || req.user?.role === 'officer' || req.user?.role === 'admin') {
+      const employee = await authRepository.findBankEmployeeByUserId(req.user.id);
+      if (employee) {
+        return res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Profile retrieved successfully', {
+          id: employee.id,
+          userId: req.user.id,
+          email: employee.email,
+          name: employee.name,
+          role: employee.role,
+          employeeCode: employee.employeeCode,
+          branchName: employee.branch || 'Head Office',
+          branchId: employee.ifscCode || 'BR001',
+          region: 'National',
+          phone: employee.phone || 'N/A'
+        }));
+      }
+    }
+    
+    // Default fallback
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Profile retrieved successfully', {
+      userId: req.user?.id,
+      id: req.user?.id,
+      ...req.user
+    }));
   });
 }
 

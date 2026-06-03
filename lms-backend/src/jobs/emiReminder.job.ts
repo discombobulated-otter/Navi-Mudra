@@ -86,7 +86,6 @@ export const initEmiReminderJob = () => {
             maskedId
           );
           
-          // Create in-app notification
           await createNotification({
             recipientId: user.id,
             type: 'emi_reminder',
@@ -124,12 +123,12 @@ export const initEmiReminderJob = () => {
             maskedId
           );
           
-          // Create in-app notification
           await createNotification({
             recipientId: user.id,
             type: 'general',
             title: 'URGENT: EMI Overdue',
             message: `Your EMI of ₹${emi.amount.toFixed(2)} is overdue! A late fee of ₹${lateFee.toFixed(2)} has been applied.`
+
           });
           
           console.log(`Sent EMI OVERDUE escalation to ${user.email} for loan ${maskedId}`);

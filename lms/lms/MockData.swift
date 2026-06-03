@@ -53,7 +53,7 @@ enum MockData {
 
     // MARK: - Loan Type Display Items (bound to LoanType enum)
     struct LoanTypeItem: Identifiable, Equatable, Hashable{
-        let id = UUID()
+        let id = UUID().uuidString
         let systemImage: String
         let name: String
         let subtitle: String
@@ -245,7 +245,7 @@ enum MockData {
 
         var app1 = LoanApplication(
             borrowerId: profile.id,
-            loanProductId: UUID(),
+            loanProductId: UUID().uuidString,
             loanType: .personal,
             requestedAmount: 300_000,
             tenureMonths: 42
@@ -268,7 +268,7 @@ enum MockData {
 
         var app2 = LoanApplication(
             borrowerId: profile.id,
-            loanProductId: UUID(),
+            loanProductId: UUID().uuidString,
             loanType: .vehicle,
             requestedAmount: 400_000,
             tenureMonths: 36
@@ -304,7 +304,7 @@ enum MockData {
 
         var app = LoanApplication(
             borrowerId: profile.id,
-            loanProductId: UUID(),
+            loanProductId: UUID().uuidString,
             loanType: .home,
             requestedAmount: 2_500_000,
             tenureMonths: 120
@@ -359,7 +359,7 @@ enum MockData {
         // Closed auto loan
         var closedApp = LoanApplication(
             borrowerId: profile.id,
-            loanProductId: UUID(),
+            loanProductId: UUID().uuidString,
             loanType: .vehicle,
             requestedAmount: 500_000,
             tenureMonths: 36
@@ -384,7 +384,7 @@ enum MockData {
         // Active personal loan
         var activeApp = LoanApplication(
             borrowerId: profile.id,
-            loanProductId: UUID(),
+            loanProductId: UUID().uuidString,
             loanType: .personal,
             requestedAmount: 150_000,
             tenureMonths: 12
@@ -541,8 +541,34 @@ extension BorrowerViewModel {
     }
 
     static var previewActiveLoanUser: BorrowerViewModel {
-        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: BorrowerDataStore())
+        let store = BorrowerDataStore()
+        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: store)
         vm.session = MockData.activeLoanSession
+        
+        // Seed mock sanction letters matching the active loans
+        for loan in vm.session.activeLoans {
+            let app = vm.session.applications.first { $0.id == loan.applicationId }
+            let letter = SanctionLetter(
+                id: UUID(),
+                applicationId: loan.applicationId,
+                borrowerId: loan.borrowerId,
+                sanctionAmount: loan.disbursedAmount,
+                sanctionInterestRate: app?.interestRate ?? 10.0,
+                tenureMonths: app?.tenureMonths ?? loan.emiSchedule.count,
+                monthlyEmi: app?.emiAmount ?? (loan.emiSchedule.first?.amount ?? (loan.disbursedAmount * 0.046)),
+                totalRepayableAmount: app?.totalRepayment ?? (loan.disbursedAmount * 1.15),
+                processingFee: 999.0,
+                sanctionDate: loan.disbursedDate,
+                validUntilDate: loan.disbursedDate.addingTimeInterval(7 * 24 * 3600),
+                status: .accepted,
+                pdfUrl: nil,
+                sentAt: loan.disbursedDate,
+                acceptedAt: loan.disbursedDate,
+                createdAt: loan.disbursedDate
+            )
+            store.sanctionLetters.append(letter)
+        }
+        
         return vm
     }
 
@@ -559,8 +585,34 @@ extension BorrowerViewModel {
     }
 
     static var previewMultiLoan: BorrowerViewModel {
-        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: BorrowerDataStore())
+        let store = BorrowerDataStore()
+        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: store)
         vm.session = MockData.multiLoanSession
+        
+        // Seed mock sanction letters matching the active loans
+        for loan in vm.session.activeLoans {
+            let app = vm.session.applications.first { $0.id == loan.applicationId }
+            let letter = SanctionLetter(
+                id: UUID(),
+                applicationId: loan.applicationId,
+                borrowerId: loan.borrowerId,
+                sanctionAmount: loan.disbursedAmount,
+                sanctionInterestRate: app?.interestRate ?? 10.0,
+                tenureMonths: app?.tenureMonths ?? loan.emiSchedule.count,
+                monthlyEmi: app?.emiAmount ?? (loan.emiSchedule.first?.amount ?? (loan.disbursedAmount * 0.046)),
+                totalRepayableAmount: app?.totalRepayment ?? (loan.disbursedAmount * 1.15),
+                processingFee: 999.0,
+                sanctionDate: loan.disbursedDate,
+                validUntilDate: loan.disbursedDate.addingTimeInterval(7 * 24 * 3600),
+                status: .accepted,
+                pdfUrl: nil,
+                sentAt: loan.disbursedDate,
+                acceptedAt: loan.disbursedDate,
+                createdAt: loan.disbursedDate
+            )
+            store.sanctionLetters.append(letter)
+        }
+        
         return vm
     }
 }
@@ -570,7 +622,7 @@ extension MockData.LoanTypeItem {
     /// Creates a LoanProduct matching this loan type item's properties.
     var asLoanProduct: LoanProduct {
         LoanProduct(
-            id: UUID(),
+            id: UUID().uuidString,
             name: name,
             loanType: type,
             description: subtitle,

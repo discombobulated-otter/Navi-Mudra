@@ -13,6 +13,8 @@ struct SignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var rememberMe = false
+    @State private var showPassword = false
+    @State private var showBiometricPrompt = false
     @FocusState private var focusedField: Field?
     
     enum Field {
@@ -36,10 +38,6 @@ struct SignInView: View {
                             .fontWeight(.bold)
                             .foregroundStyle(AppTheme.Colors.textPrimary)
                         
-                        Text("Sign in to continue your learning journey")
-                            .font(.subheadline)
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .multilineTextAlignment(.center)
                     }
                     
                     // Form Fields
@@ -92,12 +90,26 @@ struct SignInView: View {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 
-                                SecureField("••••••••", text: $password)
-                                    .focused($focusedField, equals: .password)
-                                    .submitLabel(.done)
-                                    .onSubmit {
-                                        performSignIn()
-                                    }
+                                if showPassword {
+                                    TextField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                } else {
+                                    SecureField("••••••••", text: $password)
+                                        .focused($focusedField, equals: .password)
+                                        .submitLabel(.done)
+                                        .onSubmit {
+                                            performSignIn()
+                                        }
+                                }
+                                
+                                Button(action: { showPassword.toggle() }) {
+                                    Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
+                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -186,13 +198,32 @@ struct SignInView: View {
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .onAppear {
             viewModel.clearError()
+            
+            if viewModel.isBiometricEnabled && !TokenManager.shared.hasTokens {
+                Task {
+                    _ = await viewModel.performBiometricLogin()
+                }
+            }
+        }
+        .alert("Enable Biometric Login", isPresented: $showBiometricPrompt) {
+            Button("Not Now", role: .cancel) {
+                viewModel.hasPromptedForBiometrics = true
+            }
+            Button("Enable") {
+                viewModel.saveBiometricCredentials(email: email, password: password)
+            }
+        } message: {
+            Text("Would you like to use Face ID / Touch ID for faster login next time?")
         }
     }
     
     private func performSignIn() {
         focusedField = nil
         Task {
-            _ = await viewModel.signIn(email: email, password: password)
+            let success = await viewModel.signIn(email: email, password: password)
+            if success && !viewModel.hasPromptedForBiometrics && BiometricAuthManager.shared.canEvaluatePolicy {
+                showBiometricPrompt = true
+            }
         }
     }
 }

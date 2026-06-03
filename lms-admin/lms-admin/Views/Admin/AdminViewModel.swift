@@ -21,6 +21,24 @@ public struct AdminUser: Identifiable {
     public var employeeCode: String?
 }
 
+public struct AdminBranch: Identifiable, Codable {
+    public let id: UUID
+    public var name: String
+    public var ifscCode: String
+    public var city: String?
+    public var state: String?
+    public let createdAt: Date
+    
+    public init(id: UUID = UUID(), name: String, ifscCode: String, city: String? = nil, state: String? = nil, createdAt: Date = Date()) {
+        self.id = id
+        self.name = name
+        self.ifscCode = ifscCode
+        self.city = city
+        self.state = state
+        self.createdAt = createdAt
+    }
+}
+
 public enum AdminUserRole: String, CaseIterable {
     case admin    = "Admin"
     case manager  = "Manager"
@@ -70,12 +88,13 @@ public enum AdminUserStatus: String, CaseIterable {
 
 public struct AdminLoanConfig: Identifiable {
     public let id: UUID
+    public var serverId: String          // real DB UUID string for PATCH
     public var loanType: LoanType
     public var name: String
     public var icon: String
     public var iconColor: Color
     public var interestRate: Double      // annual %
-    public var processingFee: Double     // %
+    public var processingFee: Double     // ₹ flat fee
     public var penaltyRate: Double       // %
     public var minAmount: Double         // ₹
     public var maxAmount: Double         // ₹
@@ -87,10 +106,23 @@ public struct AdminLoanConfig: Identifiable {
 }
 
 public enum AuditEntityType: String, CaseIterable {
-    case application = "Application"
-    case kyc         = "KYC"
-    case user        = "User"
-    case loanConfig  = "Loan Config"
+    case application = "application"
+    case kyc         = "kyc"
+    case user        = "user"
+    case loanConfig  = "loan_config"
+    case branch      = "branch"
+    case loan        = "loan"
+
+    var displayName: String {
+        switch self {
+        case .application: return "Application"
+        case .kyc:         return "KYC"
+        case .user:        return "User"
+        case .loanConfig:  return "Loan Config"
+        case .branch:      return "Branch"
+        case .loan:        return "Loan"
+        }
+    }
 
     var icon: String {
         switch self {
@@ -98,6 +130,8 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return "checkmark.shield.fill"
         case .user:        return "person.fill"
         case .loanConfig:  return "slider.horizontal.3"
+        case .branch:      return "building.2.fill"
+        case .loan:        return "banknote.fill"
         }
     }
 
@@ -107,15 +141,28 @@ public enum AuditEntityType: String, CaseIterable {
         case .kyc:         return AppTheme.Colors.success
         case .user:        return AppTheme.Colors.warning
         case .loanConfig:  return Color(hex: "E05050")
+        case .branch:      return Color(hex: "0891B2")
+        case .loan:        return Color(hex: "7C3AED")
         }
     }
 }
 
 public enum AuditActorRole: String, CaseIterable {
-    case admin    = "Admin"
-    case manager  = "Manager"
-    case officer  = "Officer"
-    case borrower = "Borrower"
+    case admin    = "admin"
+    case manager  = "manager"
+    case officer  = "officer"
+    case borrower = "borrower"
+    case system   = "system"
+
+    var displayName: String {
+        switch self {
+        case .admin:    return "Admin"
+        case .manager:  return "Manager"
+        case .officer:  return "Officer"
+        case .borrower: return "Borrower"
+        case .system:   return "System"
+        }
+    }
 
     var color: Color {
         switch self {
@@ -123,19 +170,81 @@ public enum AuditActorRole: String, CaseIterable {
         case .manager:  return Color(hex: "0891B2")
         case .officer:  return AppTheme.Colors.success
         case .borrower: return AppTheme.Colors.textSecondary
+        case .system:   return Color(hex: "6B7280")
         }
     }
 }
 
-public struct AdminAuditEntry: Identifiable {
-    public let id: UUID
+/// Matches the action enum values from the backend AuditLog model
+public enum AuditActionFilter: String, CaseIterable {
+    case all                     = "all"
+    case userRegistered          = "user_registered"
+    case kycSubmitted            = "kyc_submitted"
+    case kycDocumentVerified     = "kyc_document_verified"
+    case kycDocumentRejected     = "kyc_document_rejected"
+    case kycApproved             = "kyc_approved"
+    case kycRejected             = "kyc_rejected"
+    case loanApplicationCreated  = "loan_application_created"
+    case loanDocumentUploaded    = "loan_document_uploaded"
+    case loanEscalated           = "loan_escalated_to_manager"
+    case loanSentBackToBorrower  = "loan_sent_back_to_borrower"
+    case loanSentBackToOfficer   = "loan_sent_back_to_officer"
+    case loanApproved            = "loan_approved"
+    case loanRejected            = "loan_rejected"
+    case emiPaid                 = "emi_paid"
+    case employeeInvited         = "employee_invited"
+    case employeeStatusChanged   = "employee_status_changed"
+    case branchCreated           = "branch_created"
+    case branchUpdated           = "branch_updated"
+    case branchDeleted           = "branch_deleted"
+    case loanConfigUpdated       = "loan_config_updated"
+
+    var displayName: String {
+        switch self {
+        case .all:                    return "All Actions"
+        case .userRegistered:         return "User Registered"
+        case .kycSubmitted:           return "KYC Submitted"
+        case .kycDocumentVerified:    return "KYC Doc Verified"
+        case .kycDocumentRejected:    return "KYC Doc Rejected"
+        case .kycApproved:            return "KYC Approved"
+        case .kycRejected:            return "KYC Rejected"
+        case .loanApplicationCreated: return "Loan Created"
+        case .loanDocumentUploaded:   return "Document Uploaded"
+        case .loanEscalated:          return "Escalated to Manager"
+        case .loanSentBackToBorrower: return "Returned to Borrower"
+        case .loanSentBackToOfficer:  return "Returned to Officer"
+        case .loanApproved:           return "Loan Approved"
+        case .loanRejected:           return "Loan Rejected"
+        case .emiPaid:                return "EMI Paid"
+        case .employeeInvited:        return "Employee Invited"
+        case .employeeStatusChanged:  return "Status Changed"
+        case .branchCreated:          return "Branch Created"
+        case .branchUpdated:          return "Branch Updated"
+        case .branchDeleted:          return "Branch Deleted"
+        case .loanConfigUpdated:      return "Config Updated"
+        }
+    }
+}
+
+public struct AdminAuditEntry: Identifiable, Codable {
+    public let id: String
     public let actorName: String
-    public let actorRole: AuditActorRole
-    public let action: String
-    public let entityType: AuditEntityType
-    public let entityRef: String
-    public let timestamp: Date
+    public let actorRole: String          // raw string from server
+    public let action: String             // raw string from server
+    public let entityType: String         // raw string from server
+    public let entityId: String?
+    public let entityRef: String?
     public let details: String?
+    public let ipAddress: String?
+    public let createdAt: Date
+
+    // Computed helpers for the UI
+    public var actorRoleEnum: AuditActorRole { AuditActorRole(rawValue: actorRole) ?? .system }
+    public var entityTypeEnum: AuditEntityType { AuditEntityType(rawValue: entityType) ?? .application }
+    public var actionEnum: AuditActionFilter { AuditActionFilter(rawValue: action) ?? .all }
+
+    /// Used by the filter sheet / chips
+    public var actionDisplayName: String { actionEnum.displayName }
 }
 
 public enum AuditDateFilter: String, CaseIterable {
@@ -161,44 +270,47 @@ public enum AuditDateFilter: String, CaseIterable {
 public final class AdminViewModel {
 
     // MARK: Bank-wide Stats
-    public var totalApplications: Int    = 1_284
-    public var totalBorrowers: Int       = 847
-    public var totalEmployees: Int       = 63
-    public var totalBranches: Int        = 12
-    public var totalDisbursedAmount: Double = 284_600_000
-    public var activeLoans: Int          = 612
-    public var npaRatio: Double          = 3.2
+    public var totalApplications: Int    = 0
+    public var totalBorrowers: Int       = 0
+    public var totalEmployees: Int       = 0
+    public var totalBranches: Int        = 0
+    public var totalDisbursedAmount: Double = 0.0
+    public var activeLoans: Int          = 0
+    public var npaRatio: Double          = 0.0
 
     // Application status breakdown
-    public var pendingCount: Int         = 142
-    public var approvedCount: Int        = 891
-    public var rejectedCount: Int        = 187
-    public var disbursedCount: Int       = 64
+    public var pendingCount: Int         = 0
+    public var approvedCount: Int        = 0
+    public var rejectedCount: Int        = 0
+    public var disbursedCount: Int       = 0
 
     // Loan type mini-distribution (dashboard chip row)
-    public let loanTypeCounts: [(name: String, count: Int, icon: String)] = [
-        ("Home",     312, "house.fill"),
-        ("Personal", 287, "person.fill"),
-        ("Business", 198, "briefcase.fill"),
-        ("Vehicle",  156, "car.fill"),
-        ("Education",143, "graduationcap.fill"),
-        ("Gold",      87, "star.fill"),
-        ("Quick",     62, "bolt.fill"),
-        ("Govt",      39, "building.columns.fill"),
-    ]
+    public var loanTypeCounts: [(name: String, count: Int, icon: String)] = []
 
     // MARK: - User Management
     public var users: [AdminUser] = []
+
+    // MARK: - Branch Management
+    public var branches: [AdminBranch] = []
+    public var isLoadingBranches = false
 
     // MARK: - Loan Configuration
     public var loanConfigs: [AdminLoanConfig] = []
 
     // MARK: - Audit Logs
     public var auditLogs: [AdminAuditEntry] = []
+    public var isLoadingAuditLogs: Bool = false
+    public var auditLogsTotal: Int = 0
+    private var auditLogsOffset: Int = 0
+    private let auditPageSize: Int = 50
+    public var hasMoreAuditLogs: Bool = false
 
     // MARK: - Toast
     public var showToast: Bool    = false
     public var toastMessage: String = ""
+
+    // MARK: - Loading states
+    public var isLoadingLoanProducts = false
 
     // MARK: - Admin Identity
     public var adminName: String
@@ -221,13 +333,145 @@ public final class AdminViewModel {
 
     public init(adminName: String = "Raj Kumar") {
         self.adminName = adminName
-        seedLoanConfigs()
-        seedAuditLogs()
+        self.loanTypeCounts = [
+            ("Home",     0, "house.fill"),
+            ("Personal", 0, "person.fill"),
+            ("Business", 0, "briefcase.fill"),
+            ("Vehicle",  0, "car.fill"),
+            ("Education",0, "graduationcap.fill"),
+            ("Gold",      0, "star.fill"),
+            ("Quick",     0, "bolt.fill"),
+            ("Govt",      0, "building.columns.fill"),
+        ]
     }
 
     public var isLoadingUsers = false
     
     // MARK: - Actions
+
+    /// Loads bank-wide aggregate stats from /admin/stats
+    public func loadStats() async {
+        struct StatsLoanType: Codable {
+            let loanType: String
+            let count: Int
+        }
+        struct StatsResponse: Codable {
+            let totalApplications: Int
+            let totalBorrowers: Int
+            let totalEmployees: Int
+            let totalBranches: Int
+            let totalDisbursedAmount: Double
+            let activeLoans: Int
+            let npaRatio: Double
+            let pendingCount: Int
+            let approvedCount: Int
+            let rejectedCount: Int
+            let disbursedCount: Int
+            let loanTypeCounts: [StatsLoanType]
+        }
+
+        do {
+            let stats: StatsResponse = try await NetworkService.shared.request(path: "admin/stats")
+            DispatchQueue.main.async {
+                self.totalApplications    = stats.totalApplications
+                self.totalBorrowers       = stats.totalBorrowers
+                self.totalEmployees       = stats.totalEmployees
+                self.totalBranches        = stats.totalBranches
+                self.totalDisbursedAmount = stats.totalDisbursedAmount
+                self.activeLoans          = stats.activeLoans
+                self.npaRatio             = stats.npaRatio
+                self.pendingCount         = stats.pendingCount
+                self.approvedCount        = stats.approvedCount
+                self.rejectedCount        = stats.rejectedCount
+                self.disbursedCount       = stats.disbursedCount
+
+                // Rebuild loanTypeCounts preserving icons
+                let iconMap: [String: (name: String, icon: String)] = [
+                    "home":       ("Home",      "house.fill"),
+                    "personal":   ("Personal",  "person.fill"),
+                    "business":   ("Business",  "briefcase.fill"),
+                    "vehicle":    ("Vehicle",   "car.fill"),
+                    "education":  ("Education", "graduationcap.fill"),
+                    "gold":       ("Gold",       "star.fill"),
+                    "quick":      ("Quick",      "bolt.fill"),
+                    "government": ("Govt",       "building.columns.fill"),
+                    "insurance":  ("Insurance",  "shield.fill"),
+                    "taxation":   ("Tax",        "doc.plaintext.fill"),
+                ]
+                self.loanTypeCounts = stats.loanTypeCounts.compactMap { item in
+                    guard let meta = iconMap[item.loanType] else { return nil }
+                    return (name: meta.name, count: item.count, icon: meta.icon)
+                }
+            }
+        } catch {
+            print("Failed to load stats: \(error)")
+        }
+    }
+
+    /// Loads all loan products from /admin/loan-products and maps them to AdminLoanConfig
+    public func loadLoanProducts() async {
+        isLoadingLoanProducts = true
+        defer { isLoadingLoanProducts = false }
+
+        struct ProductResponse: Codable {
+            let id: String
+            let name: String
+            let loanType: String
+            let interestRate: Double
+            let processingFee: Double
+            let penaltyRate: Double
+            let minimumAmount: Double
+            let maximumAmount: Double
+            let minimumTenure: Int
+            let maximumTenure: Int
+            let minimumSalary: Double
+            let minimumCreditScore: Int
+            let isActive: Bool
+        }
+
+        do {
+            let products: [ProductResponse] = try await NetworkService.shared.request(path: "admin/loan-products")
+            let iconMap: [String: (icon: String, color: Color)] = [
+                "home":       ("house.fill",              Color(hex: "0891B2")),
+                "personal":   ("person.fill",             AppTheme.Colors.primary),
+                "business":   ("briefcase.fill",          Color(hex: "7C3AED")),
+                "vehicle":    ("car.fill",                AppTheme.Colors.warning),
+                "education":  ("graduationcap.fill",      AppTheme.Colors.success),
+                "gold":       ("star.fill",               Color(hex: "D97706")),
+                "insurance":  ("shield.fill",             Color(hex: "059669")),
+                "taxation":   ("doc.plaintext.fill",      Color(hex: "6B7280")),
+                "quick":      ("bolt.fill",               Color(hex: "DC2626")),
+                "government": ("building.columns.fill",   Color(hex: "1D4ED8")),
+            ]
+            DispatchQueue.main.async {
+                self.loanConfigs = products.map { p in
+                    let meta = iconMap[p.loanType] ?? ("creditcard.fill", AppTheme.Colors.primary)
+                    // Map loanType string to LoanType enum
+                    let loanTypeEnum = LoanType(rawValue: p.loanType) ?? .personal
+                    return AdminLoanConfig(
+                        id: UUID(),
+                        serverId: p.id,
+                        loanType: loanTypeEnum,
+                        name: p.name,
+                        icon: meta.icon,
+                        iconColor: meta.color,
+                        interestRate: p.interestRate,
+                        processingFee: p.processingFee,
+                        penaltyRate: p.penaltyRate,
+                        minAmount: p.minimumAmount,
+                        maxAmount: p.maximumAmount,
+                        minTenureMonths: p.minimumTenure,
+                        maxTenureMonths: p.maximumTenure,
+                        minMonthlySalary: p.minimumSalary,
+                        minCreditScore: p.minimumCreditScore,
+                        isActive: p.isActive
+                    )
+                }
+            }
+        } catch {
+            print("Failed to load loan products: \(error)")
+        }
+    }
 
     public func loadEmployees() async {
         isLoadingUsers = true
@@ -306,25 +550,28 @@ public final class AdminViewModel {
                 }
                 
                 self.users = employeeUsers + borrowerUsers
+                self.totalBorrowers = borrowerUsers.count
+                self.totalEmployees = employeeUsers.count
             }
         } catch {
             print("Failed to load users: \(error)")
         }
     }
 
-    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String) async {
+    public func addEmployee(name: String, email: String, role: AdminUserRole, branch: String, ifscCode: String) async {
         do {
             struct InviteBody: Codable {
                 let name: String
                 let email: String
                 let role: String
                 let branch: String
+                let ifscCode: String
             }
 
             print("adding emp")
             
             let apiRole = role == .manager ? "manager" : "officer"
-            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch)
+            let body = InviteBody(name: name, email: email, role: apiRole, branch: branch, ifscCode: ifscCode)
             
             struct InviteResponse: Codable {
                 let id: String
@@ -344,6 +591,70 @@ public final class AdminViewModel {
             }
         } catch {
             print("Failed to add employee: \(error)")
+        }
+    }
+
+    public func loadBranches() async {
+        isLoadingBranches = true
+        defer { isLoadingBranches = false }
+        
+        do {
+            let fetchedBranches: [AdminBranch] = try await NetworkService.shared.request(path: "admin/branches")
+            DispatchQueue.main.async {
+                self.branches = fetchedBranches
+                self.totalBranches = fetchedBranches.count
+            }
+        } catch {
+            print("Failed to load branches: \(error)")
+        }
+    }
+    
+    public func addBranch(name: String, ifscCode: String, city: String?, state: String?) async {
+        do {
+            struct AddBranchBody: Codable {
+                let name: String
+                let ifscCode: String
+                let city: String?
+                let state: String?
+            }
+            let body = AddBranchBody(name: name, ifscCode: ifscCode, city: city, state: state)
+            
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches",
+                method: "POST",
+                body: body
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch \(name) configured successfully")
+            }
+        } catch {
+            print("Failed to add branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to add branch: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    public func deleteBranch(id: UUID) async {
+        do {
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "admin/branches/\(id.uuidString.lowercased())",
+                method: "DELETE"
+            )
+            
+            await loadBranches()
+            
+            DispatchQueue.main.async {
+                self.showToastMessage("✅ Branch deleted successfully")
+            }
+        } catch {
+            print("Failed to delete branch: \(error)")
+            DispatchQueue.main.async {
+                self.showToastMessage("❌ Failed to delete branch: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -427,10 +738,160 @@ public final class AdminViewModel {
     }
 
     public func updateLoanConfig(_ config: AdminLoanConfig) {
+        // Optimistic local update
         if let idx = loanConfigs.firstIndex(where: { $0.id == config.id }) {
             loanConfigs[idx] = config
         }
-        showToastMessage("✅ \(config.name) configuration saved")
+        // Persist to server
+        Task {
+            do {
+                struct UpdateBody: Codable {
+                    let interestRate: Double
+                    let processingFee: Double
+                    let penaltyRate: Double
+                    let minimumAmount: Double
+                    let maximumAmount: Double
+                    let minimumTenure: Int
+                    let maximumTenure: Int
+                    let minimumSalary: Double
+                    let minimumCreditScore: Int
+                    let isActive: Bool
+                }
+                let body = UpdateBody(
+                    interestRate: config.interestRate,
+                    processingFee: config.processingFee,
+                    penaltyRate: config.penaltyRate,
+                    minimumAmount: config.minAmount,
+                    maximumAmount: config.maxAmount,
+                    minimumTenure: config.minTenureMonths,
+                    maximumTenure: config.maxTenureMonths,
+                    minimumSalary: config.minMonthlySalary,
+                    minimumCreditScore: config.minCreditScore,
+                    isActive: config.isActive
+                )
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "admin/loan-products/\(config.serverId)",
+                    method: "PATCH",
+                    body: body
+                )
+                DispatchQueue.main.async {
+                    self.showToastMessage("✅ \(config.name) configuration saved")
+                }
+            } catch {
+                print("Failed to update loan product: \(error)")
+                // Reload to restore server truth on failure
+                await self.loadLoanProducts()
+                DispatchQueue.main.async {
+                    self.showToastMessage("❌ Failed to save — changes reverted")
+                }
+            }
+        }
+    }
+
+    // MARK: - Audit Log Loading
+
+    /// Struct of active filter state — passed in from the view
+    public struct AuditFilters {
+        public var entityType: AuditEntityType? = nil
+        public var actorRole: AuditActorRole?   = nil
+        public var action: AuditActionFilter?   = nil
+        public var dateFilter: AuditDateFilter  = .allTime
+        public var search: String               = ""
+
+        public init() {}
+
+        /// Build query-string path component
+        func queryString(limit: Int, offset: Int) -> String {
+            var parts = ["limit=\(limit)", "offset=\(offset)"]
+            if let et = entityType { parts.append("entityType=\(et.rawValue)") }
+            if let r  = actorRole  { parts.append("actorRole=\(r.rawValue)") }
+            if let a  = action, a != .all { parts.append("action=\(a.rawValue)") }
+            if let startDate = dateFilter.startDate() {
+                let iso = ISO8601DateFormatter()
+                parts.append("from=\(iso.string(from: startDate))")
+            }
+            if !search.isEmpty, let encoded = search.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+                parts.append("search=\(encoded)")
+            }
+            return parts.joined(separator: "&")
+        }
+    }
+
+    struct AuditLogsResponse: Codable {
+        let logs: [AdminAuditEntry]
+        let total: Int
+        let hasMore: Bool
+    }
+
+    /// Resets and loads first page. Call when filters change or on initial load.
+    public func loadAuditLogs(filters: AuditFilters) async {
+        isLoadingAuditLogs = true
+        auditLogsOffset = 0
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: 0))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs = response.logs
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset = self.auditPageSize
+            }
+        } catch {
+            print("Failed to load audit logs: \(error)")
+        }
+    }
+
+    /// Appends the next page. Call from the Load More button.
+    public func loadMoreAuditLogs(filters: AuditFilters) async {
+        guard !isLoadingAuditLogs, hasMoreAuditLogs else { return }
+        isLoadingAuditLogs = true
+        defer { isLoadingAuditLogs = false }
+
+        let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: auditLogsOffset))"
+        do {
+            let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
+            DispatchQueue.main.async {
+                self.auditLogs.append(contentsOf: response.logs)
+                self.auditLogsTotal = response.total
+                self.hasMoreAuditLogs = response.hasMore
+                self.auditLogsOffset += self.auditPageSize
+            }
+        } catch {
+            print("Failed to load more audit logs: \(error)")
+        }
+    }
+
+    /// Fetches CSV data from the export endpoint using current filters and a specific limit.
+    /// Returns the local URL where the CSV is temporarily saved.
+    public func exportAuditLogsCSV(filters: AuditFilters, limit: Int) async throws -> URL {
+        let path = "admin/audit-logs/export?\(filters.queryString(limit: limit, offset: 0))"
+        let urlString = NetworkService.shared.baseURL.absoluteString.hasSuffix("/") ? 
+            NetworkService.shared.baseURL.absoluteString + path : 
+            NetworkService.shared.baseURL.absoluteString + "/" + path
+            
+        guard let url = URL(string: urlString) else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "GET"
+        if let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw NetworkService.NetworkError.invalidURL
+        }
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileURL = tempDir.appendingPathComponent("audit_logs_export_\(Date().timeIntervalSince1970).csv")
+        try data.write(to: fileURL)
+        
+        return fileURL
     }
 
     private func showToastMessage(_ message: String) {
@@ -447,77 +908,5 @@ public final class AdminViewModel {
         AdminViewModel(adminName: "Raj Kumar")
     }
 
-    // MARK: - Seeding
 
-    private func seedUsers() {
-        func past(_ d: Int) -> Date {
-            Calendar.current.date(byAdding: .day, value: -d, to: Date()) ?? Date()
-        }
-        users = [
-            // Managers
-            AdminUser(id: UUID(), name: "Arjun Mehta",   email: "arjun.mehta@bank.in",   role: .manager,  status: .active,      joinedDate: past(180), branch: "Mumbai HQ",       employeeCode: "MGR-001"),
-            AdminUser(id: UUID(), name: "Priya Singh",   email: "priya.singh@bank.in",    role: .manager,  status: .active,      joinedDate: past(240), branch: "Delhi Central",   employeeCode: "MGR-002"),
-            AdminUser(id: UUID(), name: "Vikram Nair",   email: "vikram.nair@bank.in",    role: .manager,  status: .suspended,   joinedDate: past(300), branch: "Bengaluru South", employeeCode: "MGR-003"),
-            AdminUser(id: UUID(), name: "Kavya Reddy",   email: "kavya.reddy@bank.in",    role: .manager,  status: .active,      joinedDate: past(90),  branch: "Hyderabad",       employeeCode: "MGR-004"),
-            // Officers
-            AdminUser(id: UUID(), name: "Neha Sharma",   email: "neha.sharma@bank.in",    role: .officer,  status: .active,      joinedDate: past(120), branch: "Mumbai HQ",       employeeCode: "LO-001"),
-            AdminUser(id: UUID(), name: "Amit Patel",    email: "amit.patel@bank.in",     role: .officer,  status: .active,      joinedDate: past(150), branch: "Delhi Central",   employeeCode: "LO-002"),
-            AdminUser(id: UUID(), name: "Riya Kapoor",   email: "riya.kapoor@bank.in",    role: .officer,  status: .active,      joinedDate: past(80),  branch: "Mumbai HQ",       employeeCode: "LO-003"),
-            AdminUser(id: UUID(), name: "Rohan Desai",   email: "rohan.desai@bank.in",    role: .officer,  status: .deactivated, joinedDate: past(400), branch: "Pune",            employeeCode: "LO-004"),
-            AdminUser(id: UUID(), name: "Sanya Iyer",    email: "sanya.iyer@bank.in",     role: .officer,  status: .active,      joinedDate: past(60),  branch: "Chennai",         employeeCode: "LO-005"),
-            // Borrowers
-            AdminUser(id: UUID(), name: "Rahul Sharma",  email: "rahul.sharma@email.com", role: .borrower, status: .active,      joinedDate: past(30),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Ananya Singh",  email: "ananya.singh@email.com", role: .borrower, status: .active,      joinedDate: past(45),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Rohit Verma",   email: "rohit.verma@email.com",  role: .borrower, status: .active,      joinedDate: past(20),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Priya Mehta",   email: "priya.mehta@email.com",  role: .borrower, status: .suspended,   joinedDate: past(60),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Karan Patel",   email: "karan.patel@email.com",  role: .borrower, status: .active,      joinedDate: past(10),  branch: "Self-Registered", employeeCode: nil),
-            AdminUser(id: UUID(), name: "Meera Nair",    email: "meera.nair@email.com",   role: .borrower, status: .active,      joinedDate: past(25),  branch: "Self-Registered", employeeCode: nil),
-        ]
-    }
-
-    private func seedLoanConfigs() {
-        loanConfigs = [
-            AdminLoanConfig(id: UUID(), loanType: .personal,   name: "Personal Loan",    icon: "person.fill",           iconColor: AppTheme.Colors.primary,           interestRate: 11.5, processingFee: 2.0,  penaltyRate: 3.0, minAmount: 50_000,      maxAmount: 25_00_000,   minTenureMonths: 12, maxTenureMonths: 60,  minMonthlySalary: 20_000, minCreditScore: 600, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .home,        name: "Home Loan",        icon: "house.fill",            iconColor: AppTheme.Colors.success,           interestRate: 8.5,  processingFee: 0.5,  penaltyRate: 2.0, minAmount: 5_00_000,    maxAmount: 100_00_000,  minTenureMonths: 60, maxTenureMonths: 300, minMonthlySalary: 35_000, minCreditScore: 700, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .vehicle,     name: "Vehicle Loan",     icon: "car.fill",              iconColor: AppTheme.Colors.warning,           interestRate: 9.2,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 84,  minMonthlySalary: 25_000, minCreditScore: 650, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .business,    name: "Business Loan",    icon: "briefcase.fill",        iconColor: AppTheme.Colors.danger,            interestRate: 12.0, processingFee: 1.5,  penaltyRate: 4.0, minAmount: 2_00_000,    maxAmount: 200_00_000,  minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 50_000, minCreditScore: 675, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .education,   name: "Education Loan",   icon: "graduationcap.fill",    iconColor: Color(hex: "0EA5E9"),               interestRate: 7.5,  processingFee: 0.5,  penaltyRate: 1.5, minAmount: 1_00_000,    maxAmount: 30_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 0,      minCreditScore: 550, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .gold,        name: "Gold Loan",        icon: "star.fill",             iconColor: Color(hex: "D97706"),               interestRate: 10.0, processingFee: 0.5,  penaltyRate: 2.0, minAmount: 20_000,      maxAmount: 50_00_000,   minTenureMonths: 3,  maxTenureMonths: 36,  minMonthlySalary: 10_000, minCreditScore: 500, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .insurance,   name: "Insurance Loan",   icon: "shield.fill",           iconColor: Color(hex: "8B5CF6"),               interestRate: 9.0,  processingFee: 1.0,  penaltyRate: 2.5, minAmount: 50_000,      maxAmount: 10_00_000,   minTenureMonths: 6,  maxTenureMonths: 60,  minMonthlySalary: 15_000, minCreditScore: 580, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .taxation,    name: "Taxation Loan",    icon: "doc.text.fill",         iconColor: Color(hex: "059669"),               interestRate: 8.0,  processingFee: 1.0,  penaltyRate: 2.0, minAmount: 50_000,      maxAmount: 20_00_000,   minTenureMonths: 6,  maxTenureMonths: 48,  minMonthlySalary: 30_000, minCreditScore: 620, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .quick,       name: "Quick Loan",       icon: "bolt.fill",             iconColor: Color(hex: "F59E0B"),               interestRate: 14.5, processingFee: 3.0,  penaltyRate: 5.0, minAmount: 10_000,      maxAmount: 5_00_000,    minTenureMonths: 1,  maxTenureMonths: 12,  minMonthlySalary: 15_000, minCreditScore: 550, isActive: true),
-            AdminLoanConfig(id: UUID(), loanType: .government,  name: "Government Loan",  icon: "building.columns.fill", iconColor: Color(hex: "0891B2"),               interestRate: 6.5,  processingFee: 0.25, penaltyRate: 1.0, minAmount: 1_00_000,    maxAmount: 50_00_000,   minTenureMonths: 12, maxTenureMonths: 120, minMonthlySalary: 20_000, minCreditScore: 650, isActive: true),
-        ]
-    }
-
-    private func seedAuditLogs() {
-        func past(_ h: Int) -> Date {
-            Calendar.current.date(byAdding: .hour, value: -h, to: Date()) ?? Date()
-        }
-        auditLogs = [
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0042",   timestamp: past(2),   details: "Home Loan ₹15L approved for Rahul Sharma"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Rahul Sharma",   timestamp: past(3),   details: "All 4 documents verified successfully"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Loan Officer",          entityType: .user,        entityRef: "Sanya Iyer",     timestamp: past(4),   details: "New officer assigned to Chennai branch"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Rejected application",        entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(5),   details: "Business Loan — high debt-to-income ratio"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Requested missing documents", entityType: .kyc,         entityRef: "LN-2025-0051",   timestamp: past(6),   details: "Salary slip and bank statement missing"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Home Loan",      timestamp: past(8),   details: "Interest rate updated from 9.0% → 8.5%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved sanction letter",    entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(24),  details: "Personal Loan ₹4.2L sanctioned for Rohit Verma"),
-            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Verified KYC document",       entityType: .kyc,         entityRef: "Ananya Singh",   timestamp: past(26),  details: "Aadhar Card verified successfully"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Suspended user account",      entityType: .user,        entityRef: "Vikram Nair",    timestamp: past(28),  details: "Account suspended pending HR investigation"),
-            AdminAuditEntry(id: UUID(), actorName: "Meera Nair",   actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0029",   timestamp: past(48),  details: "Education Loan ₹12L application submitted"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Disbursed loan",              entityType: .application, entityRef: "LN-2025-0035",   timestamp: past(72),  details: "₹4.2L transferred to Rohit Verma's account"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Education Loan", timestamp: past(96),  details: "Interest rate updated to 7.5%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved KYC",               entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(100), details: "KYC fully reviewed and approved"),
-            AdminAuditEntry(id: UUID(), actorName: "Amit Patel",   actorRole: .officer,  action: "Sent for re-verification",    entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(120), details: "PAN Card image blurry — sent for re-upload"),
-            AdminAuditEntry(id: UUID(), actorName: "Rahul Sharma", actorRole: .borrower, action: "Updated profile information", entityType: .user,        entityRef: "Rahul Sharma",   timestamp: past(130), details: "Phone number and permanent address updated"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Added Branch Manager",        entityType: .user,        entityRef: "Kavya Reddy",    timestamp: past(144), details: "New manager assigned to Hyderabad branch"),
-            AdminAuditEntry(id: UUID(), actorName: "Arjun Mehta",  actorRole: .manager,  action: "Reviewed risk assessment",    entityType: .application, entityRef: "LN-2025-0047",   timestamp: past(150), details: "Risk score 55 (medium) — forwarded to sanction"),
-            AdminAuditEntry(id: UUID(), actorName: "Neha Sharma",  actorRole: .officer,  action: "Created loan application",    entityType: .application, entityRef: "LN-2025-0051",   timestamp: past(168), details: "Home Loan ₹25L initiated for Priya Mehta"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Deactivated account",         entityType: .user,        entityRef: "Rohan Desai",    timestamp: past(170), details: "Officer account deactivated — resigned"),
-            AdminAuditEntry(id: UUID(), actorName: "Raj Kumar",    actorRole: .admin,    action: "Updated loan configuration",  entityType: .loanConfig,  entityRef: "Quick Loan",     timestamp: past(192), details: "Processing fee updated from 2.5% to 3.0%"),
-            AdminAuditEntry(id: UUID(), actorName: "Priya Singh",  actorRole: .manager,  action: "Approved application",        entityType: .application, entityRef: "LN-2025-0060",   timestamp: past(200), details: "Gold Loan ₹3.5L approved for Meera Nair"),
-            AdminAuditEntry(id: UUID(), actorName: "Sanya Iyer",   actorRole: .officer,  action: "Completed KYC verification",  entityType: .kyc,         entityRef: "Karan Patel",    timestamp: past(210), details: "All documents verified — forwarded to manager"),
-            AdminAuditEntry(id: UUID(), actorName: "Ananya Singh", actorRole: .borrower, action: "Submitted loan application",  entityType: .application, entityRef: "LN-2025-0038",   timestamp: past(216), details: "Business Loan ₹8.5L application submitted"),
-        ]
-    }
 }

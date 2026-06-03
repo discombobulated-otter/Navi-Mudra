@@ -2,15 +2,18 @@
 import { Router } from 'express';
 import { authController } from '../modules/auth/auth.controller';
 import { validate } from '../middlewares/validate.middleware';
-import { authenticate } from '../middlewares/auth.middleware';
+import { authenticate, authorize } from '../middlewares/auth.middleware';
 import {
   borrowerRegisterSchema,
   loginSchema,
   verifyOtpSchema,
   forgetPasswordSchema,
   changePasswordSchema,
+  resetPasswordSchema,
   refreshTokenSchema,
 } from '../modules/auth/auth.schema';
+import { asyncHandler } from '../utils/asyncHandler';
+import { ApiResponse } from '../utils/ApiResponse';
 
 const router = Router();
 
@@ -46,8 +49,19 @@ borrowerRouter.post(
 );
 borrowerRouter.post(
   '/change-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
+);
+
+import { prisma } from '../config/prisma';
+borrowerRouter.get(
+  '/branches',
+  asyncHandler(async (req, res) => {
+    const branches = await prisma.branch.findMany({
+      select: { name: true, ifscCode: true, city: true, state: true }
+    });
+    res.status(200).json(new ApiResponse(200, 'Branches retrieved successfully', branches));
+  })
 );
 
 // ==========================================
@@ -77,7 +91,7 @@ employeeRouter.post(
 );
 employeeRouter.post(
   '/reset-password',
-  validate(changePasswordSchema),
+  validate(resetPasswordSchema),
   authController.resetPassword
 );
 
@@ -106,7 +120,17 @@ import kycRouter from '../modules/kyc/kyc.routes';
 import utilityRouter from '../utils/pincode';
 import uploadRouter from '../modules/upload/upload.routes';
 import adminRouter from '../modules/admin/admin.routes';
+import kycOfficerRouter from '../modules/kyc/kyc.officer.routes';
+import applicationRouter from '../modules/application/application.routes';
+import loanRouter from '../modules/loan/loan.routes';
+import productRouter from '../modules/product/product.routes';
+import officerApplicationRouter from '../modules/application/application.officer.routes';
+import managerApplicationRouter from '../modules/application/application.manager.routes';
+import messageRouter from '../modules/message/message.routes';
+import borrowerMessageRouter from '../modules/message/borrower-message.routes';
+import notificationRouter from '../modules/notification/notification.routes';
 import { employeeChangePasswordSchema } from '../modules/auth/auth.schema';
+import letterRouter from '../modules/letter/letter.routes';
 
 // Employee authenticated routes (e.g., change password)
 employeeRouter.post(
@@ -127,5 +151,24 @@ router.use('/auth', globalAuthRouter);
 router.use('/kyc', kycRouter);
 router.use('/utility', utilityRouter);
 router.use('/upload', uploadRouter);
+router.use('/products', productRouter);
+
+// Borrower application and loan routes
+router.use('/applications', applicationRouter);
+router.use('/loans', loanRouter);
+router.use('/letters', letterRouter);
+// Protected officer routes
+router.use('/officer/kyc', authenticate, authorize(['officer']), kycOfficerRouter);
+router.use('/officer/applications', authenticate, authorize(['officer']), officerApplicationRouter);
+
+// Protected manager routes
+router.use('/manager/applications', authenticate, authorize(['manager']), managerApplicationRouter);
+
+// Officer chat/message routes
+router.use('/officer/messages', authenticate, authorize(['officer']), messageRouter);
+router.use('/borrower/messages', authenticate, authorize(['borrower']), borrowerMessageRouter);
+
+// Notification routes (authenticated, all roles)
+router.use('/notifications', authenticate, notificationRouter);
 
 export default router;

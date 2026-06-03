@@ -9,7 +9,7 @@ public enum DocumentType {
 }
 
 public enum OCRVerificationResult {
-    case valid
+    case valid(extractedText: String? = nil)
     case invalid(reason: String)
 }
 
@@ -70,18 +70,23 @@ public class DocumentOCRVerifier {
                 return .invalid(reason: "This looks like a PAN card. Please upload an Aadhaar card.")
             }
             
-            // Extract all 12-digit numbers
-            let aadhaarRegex = try? NSRegularExpression(pattern: "\\b\\d{4}\\s?\\d{4}\\s?\\d{4}\\b")
+            // Extract sequences of 12 or more digits (ignoring spaces) to avoid capturing 12 digits from a 16-digit VID
+            let aadhaarRegex = try? NSRegularExpression(pattern: "(?<!\\d)(?:\\d[ \\t]*){12,}(?!\\d)")
             let nsRange = NSRange(upperText.startIndex..., in: upperText)
             let matches = aadhaarRegex?.matches(in: upperText, range: nsRange) ?? []
             
             var validAadhaarFound = false
+            var extractedNumber = ""
             for match in matches {
                 if let range = Range(match.range, in: upperText) {
-                    let numberStr = String(upperText[range])
-                    if Verhoeff.validate(number: numberStr) {
-                        validAadhaarFound = true
-                        break
+                    let matchStr = String(upperText[range])
+                    let digitsOnly = matchStr.filter { $0.isNumber }
+                    if digitsOnly.count == 12 {
+                        if Verhoeff.validate(number: digitsOnly) {
+                            validAadhaarFound = true
+                            extractedNumber = digitsOnly
+                            break
+                        }
                     }
                 }
             }
@@ -89,10 +94,10 @@ public class DocumentOCRVerifier {
             let hasAadhaarKeyword = isAadhaarCard || upperText.contains("GOVERNMENT OF INDIA")
             
             if validAadhaarFound && hasAadhaarKeyword {
-                return .valid
+                return .valid(extractedText: extractedNumber)
             } else if validAadhaarFound {
                 // Technically valid Aadhaar number, but no keywords. We'll accept it as sometimes OCR misses small text.
-                return .valid
+                return .valid(extractedText: extractedNumber)
             } else {
                 return .invalid(reason: "Could not find a valid 12-digit Aadhaar number. Please ensure the image is clear and not a fake.")
             }
@@ -103,14 +108,20 @@ public class DocumentOCRVerifier {
             }
             
             // Check for valid Aadhaar number (sometimes printed on the back)
-            let aadhaarRegex = try? NSRegularExpression(pattern: "\\b\\d{4}\\s?\\d{4}\\s?\\d{4}\\b")
+            let aadhaarRegex = try? NSRegularExpression(pattern: "(?<!\\d)(?:\\d[ \\t]*){12,}(?!\\d)")
             let matches = aadhaarRegex?.matches(in: upperText, range: NSRange(upperText.startIndex..., in: upperText)) ?? []
             var validAadhaarFound = false
+            var extractedNumber = ""
             for match in matches {
                 if let range = Range(match.range, in: upperText) {
-                    if Verhoeff.validate(number: String(upperText[range])) {
-                        validAadhaarFound = true
-                        break
+                    let matchStr = String(upperText[range])
+                    let digitsOnly = matchStr.filter { $0.isNumber }
+                    if digitsOnly.count == 12 {
+                        if Verhoeff.validate(number: digitsOnly) {
+                            validAadhaarFound = true
+                            extractedNumber = digitsOnly
+                            break
+                        }
                     }
                 }
             }
@@ -126,11 +137,11 @@ public class DocumentOCRVerifier {
             let hasPincode = pincodeRegex?.firstMatch(in: upperText, range: NSRange(upperText.startIndex..., in: upperText)) != nil
             
             if validAadhaarFound {
-                return .valid
+                return .valid(extractedText: extractedNumber)
             } else if hasStrongKeyword {
-                return .valid
+                return .valid()
             } else if hasAddressKeyword && hasPincode {
-                return .valid
+                return .valid()
             } else {
                 return .invalid(reason: "Could not safely verify Aadhaar back. Please ensure the image clearly shows the address, PIN code, or UIDAI text.")
             }
@@ -142,12 +153,14 @@ public class DocumentOCRVerifier {
             
             // PAN number pattern: 5 letters, 4 digits, 1 letter (e.g., ABCDE1234F)
             let panRegex = try? NSRegularExpression(pattern: "\\b[A-Z]{5}\\d{4}[A-Z]{1}\\b")
-            let hasPanNumber = panRegex?.firstMatch(in: upperText, range: NSRange(upperText.startIndex..., in: upperText)) != nil
+            let match = panRegex?.firstMatch(in: upperText, range: NSRange(upperText.startIndex..., in: upperText))
+            let hasPanNumber = match != nil
+            let extractedPan = match.flatMap { Range($0.range, in: upperText) }.map { String(upperText[$0]) } ?? ""
             
             let hasPanKeyword = isPanCard || upperText.contains("GOVT. OF INDIA") || upperText.contains("GOVT OF INDIA") || upperText.contains("PAN")
             
             if hasPanNumber && hasPanKeyword {
-                return .valid
+                return .valid(extractedText: extractedPan)
             } else if hasPanNumber {
                 return .invalid(reason: "Found a PAN format, but missing keywords like 'Income Tax Department'. Ensure it's a valid PAN card.")
             } else {

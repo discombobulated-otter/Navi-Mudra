@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { uploadService } from '../upload/upload.service';
+import { encrypt, decrypt } from '../../utils/crypto';
 
 export class KycService {
   private async getSignedUrlSafe(key: string | null): Promise<string | null> {
@@ -14,6 +15,65 @@ export class KycService {
     }
   }
 
+  async getBorrowerProfile(userId: string) {
+    const profile = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            email: true,
+          },
+        },
+        kycProfile: {
+          include: {
+            documents: true,
+          },
+        },
+      },
+    });
+
+    if (!profile) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const email = profile.user.email;
+    
+    if (profile.kycProfile) {
+      if (profile.kycProfile.panNumber) profile.kycProfile.panNumber = decrypt(profile.kycProfile.panNumber) as string;
+      if (profile.kycProfile.aadharNumber) profile.kycProfile.aadharNumber = decrypt(profile.kycProfile.aadharNumber) as string;
+
+      if (profile.kycProfile.userPhotoUrl) {
+        profile.kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(profile.kycProfile.userPhotoUrl)) || profile.kycProfile.userPhotoUrl;
+      }
+      if (profile.kycProfile.digitalSignatureUrl) {
+        profile.kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(profile.kycProfile.digitalSignatureUrl)) || profile.kycProfile.digitalSignatureUrl;
+      }
+      
+      if (profile.kycProfile.documents) {
+        for (const doc of profile.kycProfile.documents) {
+          if (doc.documentUrl) {
+            doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+          }
+        }
+      }
+    }
+
+    const { user, kycProfile, ...rest } = profile;
+
+    let flatKycData = {};
+    if (kycProfile) {
+      const { id, borrowerId, createdAt, updatedAt, documents, overallStatus, verifiedAt, officerAssignedId, ...otherKycProps } = kycProfile;
+      flatKycData = otherKycProps;
+    }
+
+    return {
+      ...rest,
+      ...flatKycData,
+      email,
+      kycProfile,
+    };
+  }
+
   async updateBorrowerProfile(userId: string, data: any) {
     // Find BorrowerProfile
     const profile = await prisma.borrowerProfile.findUnique({
@@ -24,10 +84,19 @@ export class KycService {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found. Please complete registration first.');
     }
 
+    if (data.ifscCode) {
+      const branchExists = await prisma.branch.findUnique({
+        where: { ifscCode: data.ifscCode },
+      });
+      if (!branchExists) {
+        throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid Branch/IFSC code. Please select a valid branch configured by your administrator.');
+      }
+    }
+
     // Fields that belong to the BorrowerProfile table
     const borrowerFields = [
       'firstName', 'middleName', 'lastName', 'gender', 'dateOfBirth',
-      'phone', 'educationQualification', 'nationality',
+      'phone', 'educationQualification', 'nationality', 'ifscCode',
     ];
 
     // Fields that belong to the KYCProfile table
@@ -39,15 +108,46 @@ export class KycService {
       'permanentState', 'permanentPincode', 'permanentCountry',
       'currentAddressLine1', 'currentAddressLine2', 'currentCity',
       'currentState', 'currentPincode', 'currentCountry',
-      'userPhotoUrl', 'digitalSignatureUrl',
+      'userPhotoUrl', 'digitalSignatureUrl', 'ifscCode',
     ];
 
     // Bucket incoming fields — silently drop unknown ones (id, userId, createdAt, etc.)
     const borrowerData: Record<string, any> = {};
     const kycData: Record<string, any> = {};
+    const userData: Record<string, any> = {};
+
     for (const key of Object.keys(data)) {
       if (borrowerFields.includes(key)) borrowerData[key] = data[key];
       else if (kycFields.includes(key)) kycData[key] = data[key];
+    }
+
+    if (data.email) userData.email = data.email;
+    
+    if (data.name) {
+      userData.name = data.name;
+    } else if (borrowerData.firstName || borrowerData.lastName) {
+      const fn = borrowerData.firstName || profile.firstName;
+      const ln = borrowerData.lastName || profile.lastName;
+      userData.name = `${fn} ${ln}`.trim();
+    }
+
+    if (kycData.panNumber) kycData.panNumber = encrypt(kycData.panNumber);
+    if (kycData.aadharNumber) kycData.aadharNumber = encrypt(kycData.aadharNumber);
+
+    // Update User table if email or name changed
+    if (Object.keys(userData).length > 0) {
+      if (userData.email) {
+        const existingUser = await prisma.user.findFirst({
+          where: { email: userData.email, id: { not: userId } }
+        });
+        if (existingUser) {
+          throw new ApiError(HTTP_CODES.CONFLICT, 'Email is already in use by another account');
+        }
+      }
+      await prisma.user.update({
+        where: { id: userId },
+        data: userData
+      });
     }
 
     // Update BorrowerProfile only when relevant fields are present
@@ -63,10 +163,50 @@ export class KycService {
     });
 
     if (kycProfile.userPhotoUrl) {
+      const existing = await prisma.kYCDocument.findFirst({
+        where: { kycProfileId: kycProfile.id, documentType: 'Live Photograph' }
+      });
+      if (existing) {
+        if (existing.documentUrl !== kycProfile.userPhotoUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
+      } else {
+        await prisma.kYCDocument.create({
+          data: { kycProfileId: kycProfile.id, documentType: 'Live Photograph', documentUrl: kycProfile.userPhotoUrl, filename: 'photo.jpg' }
+        });
+      }
       kycProfile.userPhotoUrl = (await this.getSignedUrlSafe(kycProfile.userPhotoUrl)) || kycProfile.userPhotoUrl;
     }
+
     if (kycProfile.digitalSignatureUrl) {
+      const existing = await prisma.kYCDocument.findFirst({
+        where: { kycProfileId: kycProfile.id, documentType: 'Digital Signature' }
+      });
+      if (existing) {
+        if (existing.documentUrl !== kycProfile.digitalSignatureUrl) {
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        }
+      } else {
+        await prisma.kYCDocument.create({
+          data: { kycProfileId: kycProfile.id, documentType: 'Digital Signature', documentUrl: kycProfile.digitalSignatureUrl, filename: 'signature.png' }
+        });
+      }
       kycProfile.digitalSignatureUrl = (await this.getSignedUrlSafe(kycProfile.digitalSignatureUrl)) || kycProfile.digitalSignatureUrl;
+    }
+
+    // Ensure KYC profile's ifscCode is synced so officer assignment can use it
+    if (data.ifscCode && kycProfile) {
+      await prisma.kYCProfile.update({
+        where: { id: kycProfile.id },
+        data: { ifscCode: data.ifscCode },
+      });
+      kycProfile.ifscCode = data.ifscCode;
     }
 
     return { ...profile, kycProfile };
@@ -91,14 +231,32 @@ export class KycService {
       kycProfileId = newKyc.id;
     }
 
-    const document = await prisma.kYCDocument.create({
-      data: {
-        kycProfileId,
-        documentType,
-        documentUrl,
-        filename,
-      },
+    const existingDocument = await prisma.kYCDocument.findFirst({
+      where: { kycProfileId, documentType },
     });
+
+    let document;
+    if (existingDocument) {
+      document = await prisma.kYCDocument.update({
+        where: { id: existingDocument.id },
+        data: {
+          documentUrl,
+          filename,
+          verificationStatus: 'pending',
+          reuploadRequired: false,
+          officerNotes: null,
+        },
+      });
+    } else {
+      document = await prisma.kYCDocument.create({
+        data: {
+          kycProfileId,
+          documentType,
+          documentUrl,
+          filename,
+        },
+      });
+    }
 
     // Update KYC Profile status to submitted
     await prisma.kYCProfile.update({
@@ -192,9 +350,11 @@ export class KycService {
     const kyc = await prisma.kYCProfile.findUnique({ where: { id: kycProfileId } });
     if (!kyc || kyc.officerAssignedId) return;
 
-    // Find the loan officer with the fewest assigned KYC applications
+    // Only assign from the borrower's own branch — never cross-branch
+    if (!kyc.ifscCode) return;
+
     const officer = await prisma.bankEmployee.findFirst({
-      where: { role: 'officer' },
+      where: { role: 'officer', ifscCode: kyc.ifscCode, status: 'active' },
       orderBy: {
         kycProfiles: {
           _count: 'asc',
@@ -207,8 +367,47 @@ export class KycService {
         where: { id: kycProfileId },
         data: { officerAssignedId: officer.id },
       });
+      
+      await prisma.borrowerProfile.update({
+        where: { id: kyc.borrowerId },
+        data: { assignedLoanOfficerId: officer.id },
+      });
+
+      const officerUser = await prisma.user.findUnique({ where: { id: officer.userId } });
+      if (officerUser) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: officerUser.id,
+          type: 'general',
+          title: 'New KYC Assigned',
+          message: `A new KYC profile has been assigned to you for review.`,
+          recipientEmail: officerUser.email,
+          recipientName: officer.name,
+        });
+      }
     }
   }
+
+  async listBranches(search?: string) {
+    if (search && search.trim().length > 0) {
+      return prisma.branch.findMany({
+        where: {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { ifscCode: { contains: search, mode: 'insensitive' } },
+            { city: { contains: search, mode: 'insensitive' } },
+            { state: { contains: search, mode: 'insensitive' } },
+          ],
+        },
+        orderBy: { name: 'asc' },
+        take: 10,
+      });
+    }
+    return prisma.branch.findMany({
+      orderBy: { name: 'asc' },
+    });
+  }
 }
+
 
 export const kycService = new KycService();

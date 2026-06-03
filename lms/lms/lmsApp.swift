@@ -7,8 +7,59 @@
 
 import SwiftUI
 
+import UserNotifications
+
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        
+        UNUserNotificationCenter.current().delegate = self
+        
+        // Request authorization
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            print("Push notification authorization granted: \(granted)")
+            if granted {
+                DispatchQueue.main.async {
+                    application.registerForRemoteNotifications()
+                }
+            }
+        }
+        
+        return true
+    }
+    
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
+        print("Device Token: \(token)")
+        
+        // Send to backend
+        Task {
+            do {
+                struct TokenBody: Codable { let token: String }
+                let body = TokenBody(token: token)
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "notifications/device-token",
+                    method: "POST",
+                    body: body,
+                    requiresAuth: true
+                )
+                print("Device token registered with backend successfully.")
+            } catch {
+                print("Failed to register device token: \(error)")
+            }
+        }
+    }
+    
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("Failed to register for remote notifications: \(error)")
+    }
+}
+
 @main
 struct lmsApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     @State private var dataStore = BorrowerDataStore()
     @State private var viewModel: BorrowerViewModel
@@ -74,6 +125,15 @@ struct lmsApp: App {
     private func restoreSession() async {
         guard TokenManager.shared.hasTokens else { return }
         
+        if UserDefaults.standard.bool(forKey: "isBiometricEnabled") {
+            let success = await BiometricAuthManager.shared.authenticateUser(reason: "Unlock Navi Mudra")
+            if !success {
+                // If biometric fails, clear tokens so they have to manually log in
+                TokenManager.shared.clearTokens()
+                return
+            }
+        }
+        
         // Mock Session Interceptor
         if TokenManager.shared.accessToken == "demo_access_token" {
             let userUUID = UUID()
@@ -118,19 +178,50 @@ struct lmsApp: App {
             let profileData: ProfileResponse = try await NetworkService.shared.request(path: "auth/me")
             
             if let userUUID = UUID(uuidString: profileData.userId) {
-                let profile: BorrowerProfile
-                if let existing = dataStore.borrowers.first(where: { $0.userId == userUUID }) {
-                    profile = existing
-                } else {
-                    let nameParts = profileData.name.components(separatedBy: " ")
-                    let firstName = nameParts.first ?? profileData.name
-                    let lastName = nameParts.dropFirst().joined(separator: " ")
-                    let finalLastName = lastName.isEmpty ? "Borrower" : lastName
-                    profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: firstName, lastName: finalLastName)
+                var profile: BorrowerProfile
+                var fetchedKyc: KYCProfile? = nil
+                
+                do {
+                    let dbProfile: BorrowerProfile = try await NetworkService.shared.request(path: "kyc/profile")
+                    profile = dbProfile
+                    fetchedKyc = dbProfile.kycProfile
+                    
+                    // Update local dataStore
+                    if let index = dataStore.borrowers.firstIndex(where: { $0.userId == userUUID }) {
+                        dataStore.borrowers[index] = dbProfile
+                    } else {
+                        dataStore.borrowers.append(dbProfile)
+                    }
+                    if let kyc = dbProfile.kycProfile {
+                        if let kIndex = dataStore.kycProfiles.firstIndex(where: { $0.id == kyc.id }) {
+                            dataStore.kycProfiles[kIndex] = kyc
+                        } else {
+                            dataStore.kycProfiles.append(kyc)
+                        }
+                    }
+                } catch {
+                    print("Failed to fetch full profile from DB: \(error)")
+                    if let existing = dataStore.borrowers.first(where: { $0.userId == userUUID }) {
+                        profile = existing
+                    } else {
+                        let nameParts = profileData.name.components(separatedBy: " ")
+                        let firstName = nameParts.first ?? profileData.name
+                        let lastName = nameParts.dropFirst().joined(separator: " ")
+                        let finalLastName = lastName.isEmpty ? "Borrower" : lastName
+                        profile = dataStore.createBorrowerProfile(userId: userUUID, firstName: firstName, lastName: finalLastName)
+                    }
                 }
                 
+                let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
+                if let kyc = fetchedKyc {
+                    vm.session.kycProfile = kyc
+                }
+                await vm.fetchProducts()
+                await vm.fetchApplications()
+                await vm.fetchActiveLoans()
+                await vm.fetchSanctionLetters()
+                await vm.fetchNotifications()
                 withAnimation(.easeInOut(duration: 0.4)) {
-                    let vm = BorrowerViewModel(borrower: profile, dataStore: dataStore)
                     vm.session.isLoggedIn = true
                     viewModel = vm
                 }

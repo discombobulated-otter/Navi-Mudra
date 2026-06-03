@@ -63,6 +63,7 @@ enum ApplicationStatus {
   draft
   submitted
   under_review
+  escalated
   approved
   rejected
   disbursed
@@ -126,11 +127,8 @@ model User {
   email           String           @unique
   password        String
   name            String?
-<<<<<<< Updated upstream
-=======
   fcmToken        String?
   isDeleted       Boolean          @default(false)
->>>>>>> Stashed changes
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   
@@ -153,6 +151,7 @@ model BankEmployee {
   role                  String            // "officer" | "manager" | "admin"
   employeeCode          String?           @unique
   branch                String?
+  ifscCode              String?
   phone                 String?
   status                String            @default("active") // "active" | "suspended" | "deactivated"
   mustChangePassword    Boolean           @default(false)
@@ -184,6 +183,7 @@ model BorrowerProfile {
   phone                 String?           @unique
   educationQualification String?
   nationality           String?
+  ifscCode              String?
   
   assignedLoanOfficerId String?           @db.Uuid
   assignedLoanOfficer   BankEmployee?     @relation("BorrowerOfficer", fields: [assignedLoanOfficerId], references: [id])
@@ -244,6 +244,8 @@ model KYCProfile {
   overallStatus     KYCProfileStatus  @default(pending)
   verifiedAt        DateTime?
   
+  ifscCode          String?
+
   officerAssignedId String?           @db.Uuid
   officerAssigned   BankEmployee?     @relation("KYCOfficer", fields: [officerAssignedId], references: [id])
   
@@ -413,6 +415,8 @@ model LoanApplication {
   loanType           LoanType
   status             ApplicationStatus @default(draft)
   
+  ifscCode           String?
+
   assignedOfficerId  String?           @db.Uuid
   assignedOfficer    BankEmployee?     @relation("LoanOfficer", fields: [assignedOfficerId], references: [id])
   
@@ -432,6 +436,8 @@ model LoanApplication {
   
   rejectionReason    String?
   remarks            String?
+  officerRemarks     String?
+  managerRemarks     String?
   
   documents          LoanDocument[]
   pageValues         LoanPageValue[]
@@ -612,8 +618,6 @@ model SanctionLetter {
 
   @@map("sanction_letters")
 }
-<<<<<<< Updated upstream
-=======
 
 model Branch {
   id        String   @id @default(uuid()) @db.Uuid
@@ -680,4 +684,3 @@ model AuditLog {
   @@index([createdAt])
   @@map("audit_logs")
 }
->>>>>>> Stashed changes

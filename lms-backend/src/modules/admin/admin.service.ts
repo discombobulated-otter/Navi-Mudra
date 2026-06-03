@@ -7,11 +7,21 @@ import { prisma } from '../../config/prisma';
 import { sendEmployeeCredentials, sendBorrowerCredentials } from '../../services/email.service';
 
 export class AdminService {
-  async inviteEmployee(data: { name: string; email: string; role: string; branch?: string }) {
+  async inviteEmployee(data: { name: string; email: string; role: string; branch?: string; ifscCode?: string }) {
+    console.log('[DEBUG] inviteEmployee payload received:', data);
     // 1. Check if user already exists
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
+    }
+
+    if (data.ifscCode && data.ifscCode.trim().length > 0) {
+      const branchExists = await prisma.branch.findUnique({
+        where: { ifscCode: data.ifscCode },
+      });
+      if (!branchExists) {
+        throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid Branch/IFSC code. Please select a valid branch configured by your administrator.');
+      }
     }
 
     // 2. Generate a random temporary password (e.g., 8 characters)
@@ -41,6 +51,7 @@ export class AdminService {
           role: data.role,
           employeeCode,
           branch: data.branch,
+          ifscCode: data.ifscCode,
           mustChangePassword: true,
           status: 'active',
         },
@@ -159,6 +170,43 @@ export class AdminService {
       message: 'Borrower account created and credentials sent',
       borrower: result.borrowerProfile,
     };
+  }
+
+  async createBranch(data: { name: string; ifscCode: string; city?: string | null; state?: string | null }) {
+    const existing = await prisma.branch.findUnique({
+      where: { ifscCode: data.ifscCode },
+    });
+    if (existing) {
+      throw new ApiError(HTTP_CODES.CONFLICT, 'Branch with this IFSC code already exists');
+    }
+    return prisma.branch.create({ data });
+  }
+
+  async listBranches() {
+    return prisma.branch.findMany({
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  async updateBranch(id: string, data: Partial<{ name: string; ifscCode: string; city?: string | null; state?: string | null }>) {
+    if (data.ifscCode) {
+      const existing = await prisma.branch.findFirst({
+        where: { ifscCode: data.ifscCode, NOT: { id } },
+      });
+      if (existing) {
+        throw new ApiError(HTTP_CODES.CONFLICT, 'Branch with this IFSC code already exists');
+      }
+    }
+    return prisma.branch.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async deleteBranch(id: string) {
+    return prisma.branch.delete({
+      where: { id },
+    });
   }
 }
 

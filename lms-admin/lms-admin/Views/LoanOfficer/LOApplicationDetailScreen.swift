@@ -8,11 +8,17 @@ struct LOApplicationDetailScreen: View {
 
     var viewModel: LoanOfficerViewModel
     let application: LOLoanApplication
+    var apiViewModel: LOApplicationAPIViewModel? = nil
+    var serverApplicationId: String? = nil
     @State private var selectedTab   = 0
     @State private var documents: [LOKYCDocument] = []
-    @State private var recommendedRate = ""
-    @State private var showRateConfirmation = false
     @State private var selectedDocument: LOKYCDocument? = nil
+    @State private var localServerApplication: LOServerApplication? = nil
+    @State private var showingSanctionSheet = false
+    
+    private var currentApplication: LOLoanApplication {
+        localServerApplication?.toDisplayModel() ?? application
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,12 +34,12 @@ struct LOApplicationDetailScreen: View {
                             .font(AppTheme.Font.subhead)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                         HStack(spacing: 16) {
-                            Label(application.loanType.rawValue, systemImage: "building.columns")
-                            Label(application.tenure, systemImage: "calendar")
+                            Label(currentApplication.loanType.rawValue, systemImage: "building.columns")
+                            Label(currentApplication.tenure, systemImage: "calendar")
                         }
                         .font(AppTheme.Font.footnote)
                         .foregroundColor(AppTheme.Colors.textSecondary)
-                        Text(application.amount)
+                        Text(currentApplication.amount)
                             .font(.system(size: 34, weight: .bold))
                             .foregroundColor(AppTheme.Colors.primary)
                     }
@@ -43,6 +49,9 @@ struct LOApplicationDetailScreen: View {
                         Text("Info").tag(0)
                         Text("Documents").tag(1)
                         Text("Risk").tag(2)
+                        if currentApplication.stage.rawValue.lowercased() == "disbursed" {
+                            Text("EMI Schedule").tag(3)
+                        }
                     }
                     .pickerStyle(.segmented)
 
@@ -51,6 +60,7 @@ struct LOApplicationDetailScreen: View {
                     case 0: borrowerInfoSection
                     case 1: documentsSection
                     case 2: riskSummarySection
+                    case 3: emiScheduleSection
                     default: borrowerInfoSection
                     }
                 }
@@ -66,21 +76,49 @@ struct LOApplicationDetailScreen: View {
         .background(AppTheme.Colors.background)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if documents.isEmpty { documents = application.documents }
-            recommendedRate = application.recommendedRate ?? ""
+            if documents.isEmpty { documents = currentApplication.documents }
         }
-        .alert("Confirm Recommendation", isPresented: $showRateConfirmation) {
-            Button("Submit") {}
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Recommend interest rate of \(recommendedRate) for \(application.borrower.name)?")
-        }
-        .sheet(item: $selectedDocument) { doc in
-            if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
-                NavigationStack {
-                    LODocumentViewerScreen(document: $documents[idx])
+        .task {
+            if let id = serverApplicationId ?? localServerApplication?.id ?? application.id.components(separatedBy: "-").last, let vm = apiViewModel {
+                if let detail = await vm.getApplicationDetail(id: id) {
+                    self.localServerApplication = detail
+                    self.documents = detail.toDisplayModel().documents
                 }
             }
+        }
+
+        .sheet(item: $selectedDocument) { doc in
+            if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
+                let binding = $documents[idx]
+                NavigationStack {
+                    LODocumentViewerScreen(
+                        document: binding,
+                        onVerify: {
+                            guard let docId = binding.wrappedValue.networkId, let vm = apiViewModel else { return false }
+                            return await vm.verifyApplicationDocument(documentId: docId, verified: true, remarks: nil)
+                        },
+                        onResubmit: { notes in
+                            guard let docId = binding.wrappedValue.networkId, let vm = apiViewModel else { return false }
+                            return await vm.verifyApplicationDocument(documentId: docId, verified: false, remarks: notes)
+                        }
+                    )
+                }
+            }
+        }
+        .sheet(isPresented: $showingSanctionSheet) {
+            SanctionReviewSheet(
+                application: application,
+                apiViewModel: apiViewModel,
+                serverApplicationId: serverApplicationId,
+                onSuccess: {
+                    showingSanctionSheet = false
+                    if let api = apiViewModel {
+                        Task {
+                            await api.loadApplications()
+                        }
+                    }
+                }
+            )
         }
     }
 }
@@ -93,18 +131,18 @@ extension LOApplicationDetailScreen {
         VStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 16) {
                 SectionLabel(text: "Personal Information")
-                LOInfoRow(label: "Phone",   value: application.borrower.phone)
-                LOInfoRow(label: "Email",   value: application.borrower.email)
-                LOInfoRow(label: "Address", value: application.borrower.address)
+                LOInfoRow(label: "Phone",   value: currentApplication.borrower.phone)
+                LOInfoRow(label: "Email",   value: currentApplication.borrower.email)
+                LOInfoRow(label: "Address", value: currentApplication.borrower.address)
             }
             .cardStyle()
 
             VStack(alignment: .leading, spacing: 16) {
                 SectionLabel(text: "Employment Details")
-                LOInfoRow(label: "Occupation",      value: application.borrower.employment)
-                LOInfoRow(label: "Employer",        value: application.borrower.employer)
-                LOInfoRow(label: "Monthly Income",  value: application.borrower.monthlyIncome)
-                LOInfoRow(label: "Experience",      value: "\(application.borrower.yearsEmployed) Years")
+                LOInfoRow(label: "Occupation",      value: currentApplication.borrower.employment)
+                LOInfoRow(label: "Employer",        value: currentApplication.borrower.employer)
+                LOInfoRow(label: "Monthly Income",  value: currentApplication.borrower.monthlyIncome)
+                LOInfoRow(label: "Experience",      value: "\(currentApplication.borrower.yearsEmployed) Years")
             }
             .cardStyle()
 
@@ -113,8 +151,7 @@ extension LOApplicationDetailScreen {
                 LOInfoRow(label: "Loan Type",   value: application.loanType.rawValue)
                 LOInfoRow(label: "Amount",      value: application.amount)
                 LOInfoRow(label: "Tenure",      value: application.tenure)
-                LOInfoRow(label: "Interest Rate",
-                          value: recommendedRate.isEmpty ? application.interestRate : "\(recommendedRate)% (Recommended)")
+                LOInfoRow(label: "Interest Rate", value: application.interestRate)
                 LOInfoRow(label: "Application Date",
                           value: application.submissionDate.formatted(date: .abbreviated, time: .omitted))
             }
@@ -163,6 +200,52 @@ extension LOApplicationDetailScreen {
             }
         }
     }
+    
+    var emiScheduleSection: some View {
+        VStack(spacing: 16) {
+            if currentApplication.emiRecords.isEmpty {
+                Text("No EMI schedule available.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding()
+            } else {
+                ForEach(currentApplication.emiRecords) { record in
+                    HStack(spacing: 16) {
+                        // Left: Month & Due Date
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(record.month)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundColor(.primary)
+                            if let pd = record.paidDate {
+                                Text("Paid on \(pd)")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text("Due on \(record.dueDate)")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        
+                        Spacer()
+                        
+                        // Right: Amount & Status
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(record.amount)
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(.primary)
+                            
+                            LOStatusBadge(text: record.status.rawValue, color: record.status.color)
+                        }
+                    }
+                    .padding()
+                    .background(AppTheme.Colors.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Risk Summary
@@ -170,16 +253,16 @@ extension LOApplicationDetailScreen {
 extension LOApplicationDetailScreen {
 
     var creditScoreNormalized: Double {
-        Double(application.riskProfile.creditScore - 300) / 600.0
+        Double(currentApplication.riskProfile.creditScore - 300) / 600.0
     }
 
     var creditScoreColor: Color {
-        application.riskProfile.creditScore >= 750 ? AppTheme.Colors.success :
-        application.riskProfile.creditScore >= 650 ? .orange : AppTheme.Colors.danger
+        currentApplication.riskProfile.creditScore >= 750 ? AppTheme.Colors.success :
+        currentApplication.riskProfile.creditScore >= 650 ? .orange : AppTheme.Colors.danger
     }
 
     var incomeStabilityScore: Double {
-        switch application.riskProfile.incomeStability {
+        switch currentApplication.riskProfile.incomeStability {
         case "Very Stable": return 0.95
         case "Stable":      return 0.75
         case "Variable":    return 0.45
@@ -188,7 +271,7 @@ extension LOApplicationDetailScreen {
     }
 
     var loanHistoryScore: Double {
-        switch application.riskProfile.repaymentHistory {
+        switch currentApplication.riskProfile.repaymentHistory {
         case "Excellent": return 0.9
         case "Good":      return 0.7
         case "Fair":      return 0.5
@@ -198,27 +281,27 @@ extension LOApplicationDetailScreen {
 
     var riskSummarySection: some View {
         VStack(spacing: 16) {
-            LORiskScoreGauge(score: application.riskProfile.riskScore, maxScore: 100)
+            LORiskScoreGauge(score: currentApplication.riskProfile.riskScore, maxScore: 100)
                 .cardStyle()
 
             VStack(alignment: .leading, spacing: 16) {
                 SectionLabel(text: "Credit Profile")
                 creditScoreBar
-                LOInfoRow(label: "Income Stability",    value: application.riskProfile.incomeStability)
-                LOInfoRow(label: "Repayment History",   value: application.riskProfile.repaymentHistory)
+                LOInfoRow(label: "Income Stability",    value: currentApplication.riskProfile.incomeStability)
+                LOInfoRow(label: "Repayment History",   value: currentApplication.riskProfile.repaymentHistory)
                 LOInfoRow(label: "Debt-to-Income Ratio",
-                          value: String(format: "%.0f%%", application.riskProfile.debtToIncomeRatio * 100),
-                          valueColor: application.riskProfile.debtToIncomeRatio > 0.4 ? AppTheme.Colors.danger : AppTheme.Colors.success)
-                LOInfoRow(label: "Existing Loans",      value: "\(application.riskProfile.existingLoans)")
+                          value: String(format: "%.0f%%", currentApplication.riskProfile.debtToIncomeRatio * 100),
+                          valueColor: currentApplication.riskProfile.debtToIncomeRatio > 0.4 ? AppTheme.Colors.danger : AppTheme.Colors.success)
+                LOInfoRow(label: "Existing Loans",      value: "\(currentApplication.riskProfile.existingLoans)")
             }
             .cardStyle()
 
             VStack(alignment: .leading, spacing: 16) {
                 SectionLabel(text: "Eligibility")
-                LOInfoRow(label: "Max Eligible Amount",  value: application.riskProfile.maxEligibleAmount, valueColor: AppTheme.Colors.primary)
-                LOInfoRow(label: "Recommended Tenure",   value: application.riskProfile.recommendedTenure)
-                LOInfoRow(label: "Applied Amount",       value: application.amount)
-                LOInfoRow(label: "Applied Tenure",       value: application.tenure)
+                LOInfoRow(label: "Max Eligible Amount",  value: currentApplication.riskProfile.maxEligibleAmount, valueColor: AppTheme.Colors.primary)
+                LOInfoRow(label: "Recommended Tenure",   value: currentApplication.riskProfile.recommendedTenure)
+                LOInfoRow(label: "Applied Amount",       value: currentApplication.amount)
+                LOInfoRow(label: "Applied Tenure",       value: currentApplication.tenure)
             }
             .cardStyle()
 
@@ -227,8 +310,8 @@ extension LOApplicationDetailScreen {
                 LORiskFactorBar(label: "Credit Score",    value: creditScoreNormalized,  color: creditScoreColor)
                 LORiskFactorBar(label: "Income Stability",value: incomeStabilityScore,   color: .green)
                 LORiskFactorBar(label: "Debt Ratio",
-                                value: application.riskProfile.debtToIncomeRatio,
-                                color: application.riskProfile.debtToIncomeRatio > 0.4 ? AppTheme.Colors.danger : AppTheme.Colors.success)
+                                value: currentApplication.riskProfile.debtToIncomeRatio,
+                                color: currentApplication.riskProfile.debtToIncomeRatio > 0.4 ? AppTheme.Colors.danger : AppTheme.Colors.success)
                 LORiskFactorBar(label: "Loan History",    value: loanHistoryScore,        color: .blue)
             }
             .cardStyle()
@@ -240,7 +323,7 @@ extension LOApplicationDetailScreen {
             HStack {
                 Text("Credit Score").foregroundColor(AppTheme.Colors.textSecondary)
                 Spacer()
-                Text("\(application.riskProfile.creditScore)")
+                Text("\(currentApplication.riskProfile.creditScore)")
                     .font(.headline.bold())
                     .foregroundColor(creditScoreColor)
             }
@@ -290,20 +373,49 @@ struct LORiskFactorBar: View {
 // MARK: - Action Buttons
 
 extension LOApplicationDetailScreen {
-
+ 
     var actionButtonsSection: some View {
         VStack(spacing: 12) {
-            NavigationLink {
-                LORemarksApprovalScreen(viewModel: viewModel, application: application)
-            } label: {
-                LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
-            }
-
-            if application.stage == .approved {
-                NavigationLink {
-                    LOSanctionLetterScreen(application: application)
+            let status = currentApplication.backendStatus.lowercased()
+            let hasResubmit = documents.contains(where: { $0.status == .resubmit })
+            
+            if status == "escalated" {
+                VStack(spacing: 6) {
+                    LOPrimaryActionButton("Generate Sanction Letter", color: .gray)
+                        .disabled(true)
+                        .opacity(0.6)
+                    
+                    HStack(spacing: 4) {
+                        Image(systemName: "hourglass")
+                            .font(.caption)
+                        Text("Waiting for manager's final approval...")
+                            .font(.caption)
+                    }
+                    .foregroundColor(.orange)
+                }
+            } else if status == "approved" {
+                Button {
+                    showingSanctionSheet = true
                 } label: {
                     LOPrimaryActionButton("Generate Sanction Letter", color: .teal)
+                }
+            } else if status == "sanctioned" || status == "disbursed" {
+                NavigationLink {
+                    LOSanctionLetterScreen(application: currentApplication)
+                } label: {
+                    LOPrimaryActionButton("View Sanction Letter", color: Color.indigoTwilight)
+                }
+            } else if status != "rejected" && status != "active" && !hasResubmit {
+                NavigationLink {
+                    LORemarksApprovalScreen(
+                        viewModel: viewModel,
+                        application: application,
+                        apiViewModel: apiViewModel,
+                        serverApplicationId: serverApplicationId
+                    )
+                } label: {
+                    LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
+                        .cornerRadius(50)
                 }
             }
         }
@@ -323,4 +435,150 @@ extension LOApplicationDetailScreen {
         region: "West",
         role: .officer
     ), dataStore: BankDataStore()), application: loSampleApplications[0]) }
+}
+
+// MARK: - Sanction Letter Review Sheet
+
+struct SanctionReviewSheet: View {
+    let application: LOLoanApplication
+    let apiViewModel: LOApplicationAPIViewModel?
+    let serverApplicationId: String?
+    let onSuccess: () -> Void
+    
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var sanctionAmount: String = ""
+    @State private var interestRate: String = ""
+    @State private var tenureMonths: String = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String? = nil
+    
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Review and edit terms for the sanction letter before final generation.")
+                        .font(.subheadline)
+                        .foregroundColor(.gray)
+                        .padding(.bottom, 8)
+                    
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Borrower Details").font(.headline)
+                        LOInfoRow(label: "Name", value: application.borrower.name)
+                        LOInfoRow(label: "Application ID", value: application.id)
+                        LOInfoRow(label: "Loan Type", value: application.loanType.rawValue)
+                    }
+                    .cardStyle()
+                    
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Sanction Parameters").font(.headline)
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Sanction Amount (₹)").font(.caption).foregroundColor(.gray)
+                            TextField("Amount", text: $sanctionAmount)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.numberPad)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Interest Rate (%)").font(.caption).foregroundColor(.gray)
+                            TextField("Interest Rate", text: $interestRate)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.decimalPad)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Tenure (Months)").font(.caption).foregroundColor(.gray)
+                            TextField("Tenure in Months", text: $tenureMonths)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.numberPad)
+                        }
+                    }
+                    .cardStyle()
+                    
+                    if let errorMessage = errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                            .padding(.horizontal)
+                    }
+                    
+                    Button {
+                        Task {
+                            await submitSanction()
+                        }
+                    } label: {
+                        if isSubmitting {
+                            HStack {
+                                ProgressView().tint(.white)
+                                Text("Generating...")
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.gray)
+                            .cornerRadius(12)
+                        } else {
+                            Text("Confirm & Generate Letter")
+                                .fontWeight(.bold)
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.teal)
+                                .cornerRadius(12)
+                        }
+                    }
+                    .disabled(isSubmitting || sanctionAmount.isEmpty || interestRate.isEmpty || tenureMonths.isEmpty)
+                    .opacity(sanctionAmount.isEmpty || interestRate.isEmpty || tenureMonths.isEmpty ? 0.6 : 1.0)
+                }
+                .padding()
+            }
+            .background(AppTheme.Colors.background)
+            .navigationTitle("Sanction Review")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                // Initialize default values
+                sanctionAmount = String(Int(application.amountValue))
+                interestRate = application.interestRate.replacingOccurrences(of: "%", with: "")
+                tenureMonths = application.tenure.replacingOccurrences(of: " Months", with: "")
+            }
+        }
+    }
+    
+    private func submitSanction() async {
+        guard let api = apiViewModel, let serverId = serverApplicationId else {
+            errorMessage = "API connection unavailable."
+            return
+        }
+        
+        guard let amtValue = Double(sanctionAmount),
+              let rateValue = Double(interestRate),
+              let tenureValue = Int(tenureMonths) else {
+            errorMessage = "Invalid input values."
+            return
+        }
+        
+        isSubmitting = true
+        errorMessage = nil
+        
+        let success = await api.generateSanctionLetter(
+            applicationId: serverId,
+            sanctionAmount: amtValue,
+            sanctionInterestRate: rateValue,
+            tenureMonths: tenureValue
+        )
+        
+        isSubmitting = false
+        if success {
+            onSuccess()
+        } else {
+            errorMessage = api.errorMessage ?? "Failed to generate sanction letter."
+        }
+    }
 }

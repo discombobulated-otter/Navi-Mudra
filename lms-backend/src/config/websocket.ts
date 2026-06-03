@@ -6,6 +6,7 @@ import { prisma } from './prisma';
 import { logger } from './logger';
 import { createNotification } from '../services/notification.service';
 
+
 // Registry to track which websocket connections are subscribed to which application ID
 // Key: applicationId (UUID string), Value: Set of active WebSocket connections
 const roomRegistry = new Map<string, Set<WebSocket>>();
@@ -147,6 +148,7 @@ export const initWebSocket = (server: Server) => {
               select: { borrower: { select: { userId: true } } }
             });
             if (app?.borrower) {
+
               await createNotification({
                 recipientId: app.borrower.userId,
                 type: 'general',

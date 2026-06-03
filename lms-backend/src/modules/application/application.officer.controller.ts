@@ -1,0 +1,586 @@
+import { Request, Response } from 'express';
+import { prisma } from '../../config/prisma';
+import { asyncHandler } from '../../utils/asyncHandler';
+import { ApiResponse } from '../../utils/ApiResponse';
+import { ApiError } from '../../utils/ApiError';
+import { HTTP_CODES } from '../../constants/http-codes';
+import { ApplicationStatus, SanctionLetterStatus } from '@prisma/client';
+import { uploadService } from '../upload/upload.service';
+import { auditService } from '../audit/audit.service';
+import { sendSanctionLetterEmail } from '../../services/email.service';
+
+export class ApplicationOfficerController {
+
+  private async getSignedUrlSafe(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    if (key.startsWith('http://') || key.startsWith('https://')) return key;
+    try {
+      return await uploadService.getS3SignedUrl(key);
+    } catch (e) {
+      return key;
+    }
+  }
+
+  // GET /api/v1/officer/applications
+  listApplications = asyncHandler(async (req: Request, res: Response) => {
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    // Applications assigned to this officer OR matching their branch
+    const applications = await prisma.loanApplication.findMany({
+      where: {
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+        // Officers see all non-draft applications
+        status: { in: ['submitted', 'under_review', 'escalated', 'approved', 'rejected', 'disbursed'] as ApplicationStatus[] },
+      },
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true } },
+            kycProfile: true,
+          },
+        },
+        loanProduct: true,
+        documents: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    // Resolve document URLs
+    for (const app of applications) {
+      for (const doc of app.documents) {
+        if (doc.documentUrl) {
+          doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+        }
+      }
+    }
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Applications retrieved', applications)
+    );
+  });
+
+  // GET /api/v1/officer/applications/:id
+  getApplicationDetail = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true } },
+            kycProfile: { include: { documents: true } },
+          },
+        },
+        loanProduct: {
+          include: {
+            requiredDocuments: true,
+            formTemplate: {
+              include: {
+                pages: {
+                  include: { fields: true },
+                  orderBy: { pageNumber: 'asc' },
+                },
+              },
+            },
+          },
+        },
+        documents: true,
+        pageValues: {
+          include: { fieldValues: true },
+        },
+        activeLoans: {
+          include: {
+            emiSchedule: { orderBy: { dueDate: 'asc' } }
+          }
+        },
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Resolve document URLs
+    for (const doc of application.documents) {
+      if (doc.documentUrl) {
+        doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+      }
+    }
+    
+    if (application.borrower?.kycProfile) {
+      const kyc = application.borrower.kycProfile;
+      
+      // Decrypt secured fields for the officer to view
+      const { decrypt } = require('../../utils/crypto');
+      if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
+      if (kyc.aadharNumber) kyc.aadharNumber = decrypt(kyc.aadharNumber);
+
+      if (kyc.userPhotoUrl) {
+        kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
+        application.documents.push({
+          id: `photo-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'live_photo',
+          name: 'Live Photo',
+          documentUrl: kyc.userPhotoUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
+      }
+      if (kyc.digitalSignatureUrl) {
+        kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
+        application.documents.push({
+          id: `sig-${kyc.id}`,
+          applicationId: application.id,
+          documentType: 'signature',
+          name: 'Digital Signature',
+          documentUrl: kyc.digitalSignatureUrl,
+          uploadedBy: application.borrower.userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
+      }
+      if (kyc.documents) {
+        for (const doc of kyc.documents) {
+          if (doc.documentUrl) {
+            doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+          }
+          
+          // Map KYCDocument to look like LoanDocument so it appears in the same UI list
+          application.documents.push({
+            id: doc.id,
+            applicationId: application.id,
+            documentType: doc.documentType,
+            name: doc.filename || doc.documentType,
+            documentUrl: doc.documentUrl,
+            uploadedBy: application.borrower.userId,
+            uploadedAt: doc.uploadedAt,
+            verified: doc.verificationStatus === 'approved',
+            verifiedBy: doc.verifiedBy,
+            remarks: doc.officerNotes
+          } as any);
+        }
+      }
+    }
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Application details retrieved', application)
+    );
+  });
+
+  // PATCH /api/v1/officer/applications/:id/escalate
+  escalateToManager = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { officerRemarks } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Find a manager from the same branch
+    const appIfsc = application.ifscCode || officer.ifscCode;
+    let manager = null;
+    if (appIfsc) {
+      manager = await prisma.bankEmployee.findFirst({
+        where: { role: 'manager', ifscCode: appIfsc },
+        orderBy: { managerApplications: { _count: 'asc' } },
+        include: { user: true },
+      });
+    }
+    if (!manager) {
+      manager = await prisma.bankEmployee.findFirst({
+        where: { role: 'manager' },
+        orderBy: { managerApplications: { _count: 'asc' } },
+        include: { user: true },
+      });
+    }
+
+    const updated = await prisma.loanApplication.update({
+      where: { id },
+      data: {
+        status: 'escalated' as ApplicationStatus,
+        assignedOfficerId: officer.id,
+        assignedManagerId: manager?.id || null,
+        officerRemarks: officerRemarks || null,
+      },
+      include: {
+        borrower: {
+          include: {
+            user: { select: { email: true, name: true } },
+            kycProfile: true,
+          },
+        },
+        loanProduct: true,
+        documents: true,
+      },
+    });
+
+    // Notify the borrower
+    if (updated.borrower) {
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: updated.borrower.userId,
+        type: 'loan_update',
+        title: 'Application Under Review',
+        message: `Your loan application has been escalated for final approval.`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: (updated.borrower.user as any).email,
+        recipientName: (updated.borrower.user as any).name || updated.borrower.firstName,
+      });
+    }
+
+    if (manager && (manager as any).user) {
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: manager.userId,
+        type: 'loan_update',
+        title: 'Application Escalated',
+        message: `Application (APP-${id.slice(0, 8).toUpperCase()}) has been escalated to you for final approval.`,
+        metadata: { applicationId: id },
+        recipientEmail: (manager as any).user.email,
+        recipientName: manager.name,
+      });
+    }
+
+    // Audit
+    auditService.log({
+      action: 'loan_escalated_to_manager',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application escalated to manager${officerRemarks ? `. Remarks: ${officerRemarks}` : ''}`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Application escalated to manager', updated)
+    );
+  });
+
+  // PATCH /api/v1/officer/applications/:id/send-back
+  sendBackToBorrower = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { officerRemarks } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Send back to draft so borrower can edit and resubmit
+    const updated = await prisma.loanApplication.update({
+      where: { id },
+      data: {
+        status: 'draft' as ApplicationStatus,
+        officerRemarks: officerRemarks || null,
+      },
+      include: {
+        borrower: { include: { user: true } },
+        loanProduct: true,
+      },
+    });
+
+    // Notify the borrower
+    if (updated.borrower) {
+      const { createNotification } = require('../../services/notification.service');
+      await createNotification({
+        recipientId: updated.borrower.userId,
+        type: 'loan_update',
+        title: 'Application Returned',
+        message: `Your loan application has been sent back for corrections. Remarks: ${officerRemarks || 'Please review and resubmit.'}`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: updated.borrower.user.email,
+        recipientName: updated.borrower.user.name || updated.borrower.firstName,
+      });
+    }
+
+    // Audit
+    auditService.log({
+      action: 'loan_sent_back_to_borrower',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: `Application returned to borrower${officerRemarks ? `. Remarks: ${officerRemarks}` : ''}`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Application sent back to borrower', updated)
+    );
+  });
+
+  // PATCH /api/v1/officer/applications/document/:id
+  verifyApplicationDocument = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { verified, remarks } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const document = await prisma.loanDocument.findUnique({
+      where: { id },
+      include: { application: true },
+    });
+
+    if (!document) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+    }
+
+    if (document.application.assignedOfficerId !== officer.id && document.application.ifscCode !== officer.ifscCode) {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
+    }
+
+    const updatedDocument = await prisma.loanDocument.update({
+      where: { id },
+      data: {
+        verified: verified === true,
+        remarks: remarks || null,
+      },
+    });
+
+    if (verified === false) {
+      const updatedApp = await prisma.loanApplication.update({
+        where: { id: document.applicationId },
+        data: {
+          status: 'draft',
+          officerRemarks: `Please resubmit document: ${document.documentType}. Remarks: ${remarks || ''}`,
+        },
+        include: { borrower: { include: { user: true } } },
+      });
+
+      if (updatedApp.borrower) {
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: updatedApp.borrower.userId,
+          type: 'loan_update',
+          title: 'Action Required: Document Resubmission',
+          message: `Your loan application requires attention. Please resubmit your ${document.documentType}. Remarks: ${remarks || 'Review required.'}`,
+          metadata: { applicationId: updatedApp.id } as any,
+          recipientEmail: updatedApp.borrower.user.email,
+          recipientName: updatedApp.borrower.user.name || updatedApp.borrower.firstName,
+        });
+      }
+    }
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Document status updated', updatedDocument)
+    );
+  });
+
+  // POST /api/v1/officer/applications/:id/sanction
+  generateSanctionLetter = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { sanctionAmount, sanctionInterestRate, tenureMonths } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+      include: {
+        borrower: {
+          include: {
+            user: true,
+          }
+        },
+        loanProduct: true,
+      }
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Verify application status is approved
+    if (application.status !== 'approved') {
+      throw new ApiError(
+        HTTP_CODES.BAD_REQUEST,
+        'Sanction letter cannot be generated until the manager approves the application'
+      );
+    }
+
+    // Calculate EMI, total repayable, etc.
+    const amount = Number(sanctionAmount || application.requestedAmount);
+    const rate = Number(sanctionInterestRate || application.loanProduct.interestRate);
+    const tenure = Number(tenureMonths || application.tenureMonths);
+
+    const r = (rate / 100.0) / 12.0;
+    const emi = r > 0 
+      ? (amount * r * Math.pow(1 + r, tenure)) / (Math.pow(1 + r, tenure) - 1)
+      : amount / tenure;
+
+    const totalRepayable = emi * tenure;
+    const fee = application.loanProduct.processingFee 
+      ? (application.loanProduct.processingFee / 100.0) * amount 
+      : 0.01 * amount;
+
+    // Create SanctionLetter
+    const sanctionLetter = await prisma.sanctionLetter.create({
+      data: {
+        applicationId: application.id,
+        borrowerId: application.borrowerId,
+        sanctionAmount: amount,
+        sanctionInterestRate: rate,
+        tenureMonths: tenure,
+        monthlyEmi: emi,
+        totalRepayableAmount: totalRepayable,
+        processingFee: fee,
+        sanctionDate: new Date(),
+        validUntilDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        status: 'sent' as SanctionLetterStatus,
+        sentAt: new Date(),
+        pdfUrl: `https://lms-files-bucket.s3.amazonaws.com/letters/sanction-${application.id}.pdf`
+      }
+    });
+
+    // Transit application status to 'sanctioned'
+    await prisma.loanApplication.update({
+      where: { id: application.id },
+      data: {
+        status: 'sanctioned' as ApplicationStatus,
+      }
+    });
+
+    // Notify borrower
+    await prisma.notification.create({
+      data: {
+        recipientId: application.borrower.userId,
+        type: 'loan_update',
+        title: 'Sanction Letter Generated',
+        message: `Your sanction letter for the ${application.loanType} loan is ready. Please review and accept.`,
+        metadata: { sanctionLetterId: sanctionLetter.id, applicationId: id } as any,
+      }
+    });
+
+    // Audit Log
+    auditService.log({
+      action: 'loan_approved',
+      actorId: req.user!.userId,
+      actorName: officer.name,
+      actorRole: 'officer',
+      entityType: 'sanction_letter',
+      entityId: sanctionLetter.id,
+      entityRef: `SL-${application.id.slice(0, 8).toUpperCase()}`,
+      details: `Sanction letter generated by officer ${officer.name}. Amount: ₹${amount}, Rate: ${rate}%, Tenure: ${tenure} months.`,
+      req
+    });
+
+    // Send email to borrower
+    if (application.borrower && application.borrower.user) {
+      try {
+        await sendSanctionLetterEmail(
+          application.borrower.user.email,
+          `${application.borrower.firstName} ${application.borrower.lastName}`,
+          application.loanType,
+          amount,
+          rate,
+          tenure,
+          emi,
+          fee,
+          sanctionLetter.pdfUrl || undefined
+        );
+      } catch (emailErr) {
+        console.error('Failed to send sanction letter email:', emailErr);
+      }
+    }
+
+    res.status(HTTP_CODES.CREATED).json(
+      new ApiResponse(HTTP_CODES.CREATED, 'Sanction letter generated successfully', sanctionLetter)
+    );
+  });
+}
+
+export const applicationOfficerController = new ApplicationOfficerController();

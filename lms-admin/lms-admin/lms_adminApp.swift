@@ -7,8 +7,56 @@
 
 import SwiftUI
 
+import UserNotifications
+
+class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        
+        UNUserNotificationCenter.current().delegate = self
+        
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+            print("Push notification authorization granted: \(granted)")
+            if granted {
+                DispatchQueue.main.async {
+                    application.registerForRemoteNotifications()
+                }
+            }
+        }
+        
+        return true
+    }
+    
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02.2hhx", $0) }.joined()
+        print("Admin Device Token: \(token)")
+        
+        Task {
+            do {
+                struct TokenBody: Codable { let token: String }
+                let body = TokenBody(token: token)
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "notifications/device-token",
+                    method: "POST",
+                    body: body,
+                    requiresAuth: true
+                )
+            } catch {
+                print("Failed to register device token: \(error)")
+            }
+        }
+    }
+    
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        print("Failed to register for remote notifications: \(error)")
+    }
+}
+
 @main
 struct lms_adminApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @State private var dataStore     = BankDataStore()
     @State private var authViewModel = AdminAuthViewModel()
     
@@ -72,11 +120,16 @@ struct lms_adminApp: App {
         guard TokenManager.shared.hasTokens else { return }
         do {
             struct ProfileResponse: Codable {
-                let userId: String
                 let id: String
+                let userId: String
                 let email: String
                 let name: String
                 let role: String
+                let employeeCode: String?
+                let branchName: String?
+                let branchId: String?
+                let region: String?
+                let phone: String?
             }
             
             let profileData: ProfileResponse = try await NetworkService.shared.request(path: "auth/me")
@@ -85,8 +138,7 @@ struct lms_adminApp: App {
             
             let nameParts  = profileData.name.components(separatedBy: " ")
             let firstName  = nameParts.first ?? profileData.name
-            let lastName   = nameParts.dropFirst().joined(separator: " ")
-            let finalLast  = lastName.isEmpty ? "Employee" : lastName
+            let finalLast  = nameParts.dropFirst().joined(separator: " ")
             
             let employeeRole: EmployeeRole
             switch profileData.role.lowercased() {
@@ -97,14 +149,14 @@ struct lms_adminApp: App {
             
             let employee = BankEmployee(
                 userId: userUUID,
-                employeeCode: "EMP-\(profileData.id.prefix(6).uppercased())",
+                employeeCode: profileData.employeeCode ?? "EMP-\(profileData.id.prefix(6).uppercased())",
                 firstName: firstName,
                 lastName: finalLast,
                 email: profileData.email,
-                phoneNumber: "1234567890",
-                branchName: "Head Office",
-                branchId: "BR001",
-                region: "National",
+                phoneNumber: profileData.phone ?? "N/A",
+                branchName: profileData.branchName ?? "Head Office",
+                branchId: profileData.branchId ?? "BR001",
+                region: profileData.region ?? "National",
                 role: employeeRole
             )
             

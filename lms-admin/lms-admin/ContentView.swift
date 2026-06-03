@@ -190,3 +190,19 @@ struct AnalyticsBlock: View {
 #Preview {
     ContentView(dataStore: BankDataStore())
 }
+
+// MARK: - Title Bar Mode Extension
+public enum TitleBarMode {
+    case inlineLarge
+}
+
+public extension View {
+    @ViewBuilder
+    func titlebarDisplayMode(_ mode: TitleBarMode) -> some View {
+        switch mode {
+        case .inlineLarge:
+            self.navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+

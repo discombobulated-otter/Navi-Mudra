@@ -118,12 +118,14 @@ struct LOBorrower: Identifiable {
 
 // MARK: - KYC Document
 
-struct LOKYCDocument: Identifiable {
-    let id   = UUID()
+struct LOKYCDocument: Identifiable, Equatable {
+    var id   = UUID()
     let name: String
     let type: String
     var status: LODocumentStatus
     var remarks: String
+    var networkId: String? = nil
+    var url: String? = nil
 }
 
 // MARK: - Risk Profile
@@ -199,6 +201,7 @@ struct LOLoanApplication: Identifiable {
     let amount: String
     let amountValue: Double
     var stage: ApplicationStage
+    let backendStatus: String
     let risk: LORiskLevel
     let submissionDate: Date
     let tenure: String
@@ -209,6 +212,7 @@ struct LOLoanApplication: Identifiable {
     var queries: [LOBorrowerQuery]
     var officerRemarks: String
     var recommendedRate: String?
+    var status: String = "under_review"
 }
 
 // MARK: - Sample Data Factory
@@ -217,6 +221,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
     switch scenario {
     case 0:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .pending, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",     type: "Income",    status: .pending,  remarks: ""),
@@ -224,6 +230,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 1:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .rejected, remarks: "Signature not clear"),
             LOKYCDocument(name: "Aadhar Card",     type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .rejected, remarks: "Blurry image"),
             LOKYCDocument(name: "GST Certificate", type: "Business",  status: .verified, remarks: ""),
@@ -232,6 +240,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 2:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",     type: "Income",    status: .verified, remarks: ""),
@@ -239,6 +249,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 3:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .missing, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",     type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "Medical License", type: "Professional", status: .verified, remarks: ""),
@@ -247,6 +259,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     case 4:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",    type: "Identity",     status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",        type: "Identity",     status: .pending,  remarks: ""),
             LOKYCDocument(name: "CA Certificate", type: "Professional", status: .verified, remarks: ""),
@@ -255,6 +269,8 @@ func loMakeSampleDocuments(scenario: Int) -> [LOKYCDocument] {
         ]
     default:
         return [
+            LOKYCDocument(name: "Photograph",    type: "Biometric",  status: .verified, remarks: ""),
+            LOKYCDocument(name: "Signature",    type: "Biometric",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Aadhar Card",   type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "PAN Card",       type: "Identity",  status: .verified, remarks: ""),
             LOKYCDocument(name: "Salary Slip",    type: "Income",    status: .verified, remarks: ""),
@@ -331,7 +347,7 @@ let loSampleApplications: [LOLoanApplication] = [
         borrower: loSampleBorrowers[0],
         loanType: .homeLoan,
         amount: "₹15,00,000", amountValue: 1_500_000,
-        stage: .kycPending, risk: .medium,
+        stage: .kycPending, backendStatus: "KYC_SUBMITTED", risk: .medium,
         submissionDate: Calendar.current.date(byAdding: .day, value: -5, to: Date())!,
         tenure: "20 Years", interestRate: "8.5%",
         documents: loMakeSampleDocuments(scenario: 0),
@@ -341,14 +357,14 @@ let loSampleApplications: [LOLoanApplication] = [
                                    maxEligibleAmount: "₹20,00,000", recommendedTenure: "20 Years"),
         emiRecords: loMakeSampleEMI(count: 6, overdueIndices: [4]),
         queries: loMakeSampleQueries(borrowerName: "Rahul Sharma"),
-        officerRemarks: "", recommendedRate: nil
+        officerRemarks: ""
     ),
     LOLoanApplication(
         id: "LN-2025-0038",
         borrower: loSampleBorrowers[1],
         loanType: .businessLoan,
         amount: "₹8,50,000", amountValue: 850_000,
-        stage: .riskReview, risk: .high,
+        stage: .riskReview, backendStatus: "UNDER_REVIEW", risk: .high,
         submissionDate: Calendar.current.date(byAdding: .day, value: -8, to: Date())!,
         tenure: "5 Years", interestRate: "12.0%",
         documents: loMakeSampleDocuments(scenario: 1),
@@ -358,14 +374,14 @@ let loSampleApplications: [LOLoanApplication] = [
                                    maxEligibleAmount: "₹10,00,000", recommendedTenure: "5 Years"),
         emiRecords: loMakeSampleEMI(count: 4, overdueIndices: [2, 3]),
         queries: loMakeSampleQueries(borrowerName: "Ananya Singh"),
-        officerRemarks: "", recommendedRate: nil
+        officerRemarks: ""
     ),
     LOLoanApplication(
         id: "LN-2025-0035",
         borrower: loSampleBorrowers[2],
         loanType: .personalLoan,
         amount: "₹4,20,000", amountValue: 420_000,
-        stage: .approved, risk: .low,
+        stage: .approved, backendStatus: "APPROVED", risk: .low,
         submissionDate: Calendar.current.date(byAdding: .day, value: -15, to: Date())!,
         tenure: "3 Years", interestRate: "10.5%",
         documents: loMakeSampleDocuments(scenario: 2),
@@ -375,15 +391,14 @@ let loSampleApplications: [LOLoanApplication] = [
                                    maxEligibleAmount: "₹8,00,000", recommendedTenure: "3 Years"),
         emiRecords: loMakeSampleEMI(count: 5, overdueIndices: []),
         queries: loMakeSampleQueries(borrowerName: "Rohit Verma"),
-        officerRemarks: "All documents verified. Low risk profile.",
-        recommendedRate: "10.5%"
+        officerRemarks: "All documents verified. Low risk profile."
     ),
     LOLoanApplication(
         id: "LN-2025-0051",
         borrower: loSampleBorrowers[3],
         loanType: .homeLoan,
         amount: "₹25,00,000", amountValue: 2_500_000,
-        stage: .missingDocs, risk: .medium,
+        stage: .missingDocs, backendStatus: "DOCUMENT_REJECTED", risk: .medium,
         submissionDate: Calendar.current.date(byAdding: .day, value: -3, to: Date())!,
         tenure: "15 Years", interestRate: "8.75%",
         documents: loMakeSampleDocuments(scenario: 3),
@@ -393,14 +408,14 @@ let loSampleApplications: [LOLoanApplication] = [
                                    maxEligibleAmount: "₹30,00,000", recommendedTenure: "15 Years"),
         emiRecords: loMakeSampleEMI(count: 3, overdueIndices: []),
         queries: loMakeSampleQueries(borrowerName: "Priya Mehta"),
-        officerRemarks: "", recommendedRate: nil
+        officerRemarks: ""
     ),
     LOLoanApplication(
         id: "LN-2025-0047",
         borrower: loSampleBorrowers[4],
         loanType: .carLoan,
         amount: "₹7,80,000", amountValue: 780_000,
-        stage: .reVerification, risk: .medium,
+        stage: .reVerification, backendStatus: "DOCUMENT_REJECTED", risk: .medium,
         submissionDate: Calendar.current.date(byAdding: .day, value: -10, to: Date())!,
         tenure: "5 Years", interestRate: "9.5%",
         documents: loMakeSampleDocuments(scenario: 4),
@@ -410,14 +425,14 @@ let loSampleApplications: [LOLoanApplication] = [
                                    maxEligibleAmount: "₹10,00,000", recommendedTenure: "5 Years"),
         emiRecords: loMakeSampleEMI(count: 6, overdueIndices: [3]),
         queries: loMakeSampleQueries(borrowerName: "Karan Patel"),
-        officerRemarks: "", recommendedRate: nil
+        officerRemarks: ""
     ),
     LOLoanApplication(
         id: "LN-2025-0029",
         borrower: loSampleBorrowers[5],
         loanType: .educationLoan,
         amount: "₹12,00,000", amountValue: 1_200_000,
-        stage: .approved, risk: .low,
+        stage: .approved, backendStatus: "APPROVED", risk: .low,
         submissionDate: Calendar.current.date(byAdding: .day, value: -20, to: Date())!,
         tenure: "7 Years", interestRate: "7.5%",
         documents: loMakeSampleDocuments(scenario: 5),
@@ -425,9 +440,8 @@ let loSampleApplications: [LOLoanApplication] = [
                                    repaymentHistory: "Excellent", debtToIncomeRatio: 0.18,
                                    existingLoans: 0, riskScore: 18,
                                    maxEligibleAmount: "₹15,00,000", recommendedTenure: "7 Years"),
-        emiRecords: loMakeSampleEMI(count: 6, overdueIndices: []),
-        queries: loMakeSampleQueries(borrowerName: "Meera Nair"),
-        officerRemarks: "Excellent profile. Recommended for fast-track approval.",
-        recommendedRate: "7.5%"
+        emiRecords: loMakeSampleEMI(count: 7, overdueIndices: []),
+        queries: loMakeSampleQueries(borrowerName: "Sneha Reddy"),
+        officerRemarks: "Strong academic background."
     ),
 ]
