@@ -1155,9 +1155,9 @@ export class ApplicationManagerController {
     }
 
     // Don't allow assignment to officer in another branch unless it's a regional manager maybe, 
-    // but for now let's just assert they are in the same branch or reporting to this manager.
-    if (newOfficer.ifscCode !== manager.ifscCode && newOfficer.managerId !== manager.id) {
-       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Cannot assign to an officer outside your branch/purview');
+    // but for now let's just assert they are in the same branch.
+    if (newOfficer.ifscCode !== manager.ifscCode) {
+       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Cannot assign to an officer outside your branch');
     }
 
     // Reassign
