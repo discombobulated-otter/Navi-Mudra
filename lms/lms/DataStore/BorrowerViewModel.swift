@@ -449,6 +449,16 @@ public final class BorrowerViewModel {
         session.applications.removeAll { $0.id == application.id }
     }
 
+    /// Fetches all documents for a specific loan application with signed S3 URLs.
+    public func fetchApplicationDocuments(applicationId: UUID) async throws -> [LoanDocument] {
+        let docs: [LoanDocument] = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)/documents",
+            method: "GET",
+            requiresAuth: true
+        )
+        return docs
+    }
+
     public func fetchProducts() async {
         do {
             let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(
