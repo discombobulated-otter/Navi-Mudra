@@ -209,6 +209,7 @@ struct ManagerHomeScreen: View {
                 .font(.title2)
                 .foregroundStyle(color)
                 .frame(width: 32)
+                .accessibilityHidden(true)
             
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
@@ -275,6 +276,7 @@ struct ManagerHomeScreen: View {
                         HStack(spacing: 8) {
                             Text("Log Out")
                             Image(systemName: "rectangle.portrait.and.arrow.right")
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(.red)
                         .fontWeight(.medium)
@@ -292,6 +294,7 @@ struct ManagerHomeScreen: View {
             Image(systemName: icon)
                 .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
                 .frame(width: 24)
+                .accessibilityHidden(true)
             Text(label)
                 .foregroundStyle(.primary)
             Spacer()

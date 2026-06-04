@@ -118,6 +118,7 @@ struct IndividualLoanDetailedView: View {
                     Image(systemName: "exclamationmark.triangle")
                         .font(.system(size: 44))
                         .foregroundColor(AppTheme.Colors.danger)
+                        .accessibilityHidden(true)
                     Text("Loan details not found")
                         .font(.callout.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
@@ -175,6 +176,7 @@ struct IndividualLoanDetailedView: View {
                         ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
                     } label: {
                         Image(systemName: "message")
+                            .accessibilityLabel("Chat with Officer")
                     }
                 }
             }
@@ -197,6 +199,7 @@ struct IndividualLoanDetailedView: View {
                     Image(systemName: iconForType(application?.loanType))
                         .font(.system(size: 20))
                         .foregroundColor(AppTheme.Colors.primary)
+                        .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -242,6 +245,7 @@ struct IndividualLoanDetailedView: View {
                     HStack(spacing: 4) {
                         Image(systemName: copiedToClipboard ? "checkmark.circle.fill" : "doc.on.doc")
                             .font(.system(size: 11))
+                            .accessibilityHidden(true)
                         if copiedToClipboard {
                             Text("Copied")
                                 .font(.caption2.bold())
@@ -255,6 +259,7 @@ struct IndividualLoanDetailedView: View {
                     )
                     .cornerRadius(8)
                 }
+                .accessibilityLabel(copiedToClipboard ? "Copied Loan ID" : "Copy Loan ID")
             }
         }
         .padding(16)
@@ -396,6 +401,7 @@ struct IndividualLoanDetailedView: View {
                     Image(systemName: "calendar")
                         .foregroundColor(AppTheme.Colors.textSecondary)
                         .font(.footnote)
+                        .accessibilityHidden(true)
                     
                     let daysLeft = max(0, Calendar.current.dateComponents([.day], from: Date(), to: emi.dueDate).day ?? 0)
                     Text(emi.isOverdue
@@ -425,6 +431,7 @@ struct IndividualLoanDetailedView: View {
                 Image(systemName: "bubble.left.and.bubble.right.fill")
                     .font(.system(size: 18))
                     .foregroundColor(AppTheme.Colors.primary)
+                    .accessibilityHidden(true)
             }
             
             VStack(alignment: .leading, spacing: 2) {
@@ -492,6 +499,7 @@ struct IndividualLoanDetailedView: View {
                         Image(systemName: emiIcon(for: emi))
                             .font(.system(size: 10, weight: .black))
                             .foregroundColor(.white)
+                            .accessibilityHidden(true)
                     }
 
                 if !isLast {
@@ -740,6 +748,7 @@ struct IndividualLoanDetailedView: View {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 18))
                         .foregroundColor(AppTheme.Colors.primary)
+                        .accessibilityHidden(true)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
@@ -785,6 +794,7 @@ struct IndividualLoanDetailedView: View {
                     Image(systemName: "doc.text.fill")
                         .font(.system(size: 18))
                         .foregroundColor(AppTheme.Colors.primary)
+                        .accessibilityHidden(true)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
@@ -834,6 +844,7 @@ struct IndividualLoanDetailedView: View {
                         Image(systemName: "folder.fill")
                             .font(.system(size: 18))
                             .foregroundColor(AppTheme.Colors.primary)
+                            .accessibilityHidden(true)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {

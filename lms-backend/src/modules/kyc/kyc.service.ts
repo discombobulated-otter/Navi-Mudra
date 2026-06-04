@@ -15,6 +15,24 @@ export class KycService {
     }
   }
 
+  private getRawS3Key(urlStr: string | null | undefined): string | null | undefined {
+    if (!urlStr) return urlStr;
+    if (!urlStr.startsWith('http://') && !urlStr.startsWith('https://')) return urlStr;
+    try {
+      const url = new URL(urlStr);
+      let key = decodeURIComponent(url.pathname);
+      const bucketName = process.env.AWS_BUCKET_NAME || process.env.AWS_S3_BUCKET_NAME;
+      if (bucketName && key.startsWith(`/${bucketName}/`)) {
+        key = key.substring(bucketName.length + 2);
+      } else if (key.startsWith('/')) {
+        key = key.substring(1);
+      }
+      return key;
+    } catch (e) {
+      return urlStr;
+    }
+  }
+
   async getBorrowerProfile(userId: string) {
     const profile = await prisma.borrowerProfile.findUnique({
       where: { userId },
@@ -155,6 +173,14 @@ export class KycService {
       await prisma.borrowerProfile.update({ where: { userId }, data: borrowerData });
     }
 
+    // Clean up signed URLs if passed by the client (so they are stored as raw S3 keys)
+    if (kycData.userPhotoUrl) {
+      kycData.userPhotoUrl = this.getRawS3Key(kycData.userPhotoUrl);
+    }
+    if (kycData.digitalSignatureUrl) {
+      kycData.digitalSignatureUrl = this.getRawS3Key(kycData.digitalSignatureUrl);
+    }
+
     // Upsert KYCProfile with only KYC-specific fields
     const kycProfile = await prisma.kYCProfile.upsert({
       where: { borrowerId: profile.id },
@@ -167,10 +193,17 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Live Photograph' }
       });
       if (existing) {
-        if (existing.documentUrl !== kycProfile.userPhotoUrl) {
+        const existingKey = this.getRawS3Key(existing.documentUrl);
+        if (existingKey !== kycProfile.userPhotoUrl) {
           await prisma.kYCDocument.update({
             where: { id: existing.id },
             data: { documentUrl: kycProfile.userPhotoUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        } else if (existing.documentUrl && (existing.documentUrl.startsWith('http://') || existing.documentUrl.startsWith('https://'))) {
+          // If the document record itself had a signed URL from prior bugs, clean it up to the raw key, leaving verification status intact.
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.userPhotoUrl }
           });
         }
       } else {
@@ -186,10 +219,17 @@ export class KycService {
         where: { kycProfileId: kycProfile.id, documentType: 'Digital Signature' }
       });
       if (existing) {
-        if (existing.documentUrl !== kycProfile.digitalSignatureUrl) {
+        const existingKey = this.getRawS3Key(existing.documentUrl);
+        if (existingKey !== kycProfile.digitalSignatureUrl) {
           await prisma.kYCDocument.update({
             where: { id: existing.id },
             data: { documentUrl: kycProfile.digitalSignatureUrl, verificationStatus: 'pending', reuploadRequired: false }
+          });
+        } else if (existing.documentUrl && (existing.documentUrl.startsWith('http://') || existing.documentUrl.startsWith('https://'))) {
+          // Clean up the signed URL to the raw key, leaving verification status intact.
+          await prisma.kYCDocument.update({
+            where: { id: existing.id },
+            data: { documentUrl: kycProfile.digitalSignatureUrl }
           });
         }
       } else {

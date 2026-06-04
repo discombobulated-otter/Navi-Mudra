@@ -116,6 +116,7 @@ struct AdminLoanConfigRow: View {
                     Image(systemName: config.icon)
                         .font(.title3)
                         .foregroundStyle(config.iconColor)
+                        .accessibilityHidden(true)
                 }
 
                 // Name + quick metrics
@@ -157,6 +158,7 @@ struct AdminLoanConfigRow: View {
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(16)
@@ -173,6 +175,7 @@ struct AdminLoanConfigRow: View {
             Image(systemName: icon)
                 .font(.system(size: 9))
                 .foregroundStyle(AppTheme.Colors.textSecondary)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.caption2)
                 .foregroundStyle(AppTheme.Colors.textSecondary)

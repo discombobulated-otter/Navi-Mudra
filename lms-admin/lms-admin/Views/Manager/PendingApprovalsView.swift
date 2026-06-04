@@ -129,6 +129,7 @@ struct PendingApprovalsView: View {
         HStack {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(AppTheme.Colors.textSecondary)
+                .accessibilityHidden(true)
 
             TextField("Search borrower or loan...", text: $searchText)
                 .font(AppTheme.Font.body)
@@ -138,6 +139,7 @@ struct PendingApprovalsView: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(AppTheme.Colors.textSecondary)
                 }
+                .accessibilityLabel("Clear search")
             }
 
             Button { showingFilterSheet = true } label: {
@@ -152,6 +154,7 @@ struct PendingApprovalsView: View {
                     }
                 }
             }
+            .accessibilityLabel("Filter")
         }
         .padding()
         .background(AppTheme.Colors.surface)
@@ -374,6 +377,7 @@ struct ApplicationFilterSheet: View {
                                                     )
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel("Remove filter")
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
@@ -451,6 +455,7 @@ struct ApplicationFilterSheet: View {
                                                     )
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel("Remove filter")
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
@@ -529,6 +534,7 @@ struct ApplicationFilterSheet: View {
                                                     )
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel("Remove filter")
                                         }
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 4)
@@ -632,6 +638,7 @@ struct ApplicationFilterSheet: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
                 
                 ToolbarItem(placement: .topBarTrailing) {
@@ -646,6 +653,7 @@ struct ApplicationFilterSheet: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Apply")
                 }
             }
         }

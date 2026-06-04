@@ -464,6 +464,7 @@ private struct ProfileHeaderCard: View {
                 Image(systemName: "person.crop.circle.fill")
                     .font(.system(size: 50))
                     .foregroundColor(AppTheme.Colors.primary)
+                    .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -487,6 +488,7 @@ private struct ProfileHeaderCard: View {
                     .padding(8)
                     .background(AppTheme.Colors.primaryLight)
                     .cornerRadius(20)
+                    .accessibilityLabel("Edit Profile")
             }
         }
         .cardStyle()
@@ -517,6 +519,7 @@ private struct KYCStatusBadge: View {
         HStack(spacing: 4) {
             Image(systemName: c.icon)
                 .font(.system(size: 11))
+                .accessibilityHidden(true)
             Text(c.label)
                 .font(.caption2.bold())
         }
@@ -543,6 +546,7 @@ private struct StartKYCCard: View {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.system(size: 16))
                         .foregroundColor(AppTheme.Colors.primary)
+                        .accessibilityHidden(true)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -631,6 +635,7 @@ private struct KYCDocRow: View {
                 .font(.system(size: 14))
                 .foregroundColor(AppTheme.Colors.primary)
                 .frame(width: 28)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(document.documentType)
@@ -650,6 +655,7 @@ private struct KYCDocRow: View {
             HStack(spacing: 4) {
                 Image(systemName: c.icon)
                     .font(.system(size: 11))
+                    .accessibilityHidden(true)
                 Text(c.label)
                     .font(.caption2.bold())
             }
@@ -720,6 +726,7 @@ private struct ProfileAllApplicationsTrackerCard: View {
                         .font(.system(size: 14))
                         .foregroundColor(AppTheme.Colors.textSecondary)
                         .frame(width: 30, height: 30)
+                        .accessibilityHidden(true)
                     Text("No applications to track")
                         .font(.caption.bold())
                         .foregroundColor(AppTheme.Colors.textSecondary)
@@ -853,6 +860,7 @@ private struct TrackerStatusRow: View {
                 .frame(width: 30, height: 30)
                 .background(AppTheme.Colors.primaryLight)
                 .clipShape(Circle())
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -877,6 +885,7 @@ private struct TrackerStatusRow: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 11))
                 .foregroundColor(Color.gray.opacity(0.4))
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 3)
     }
@@ -998,6 +1007,7 @@ private struct ProfileApplicationTrackerCard: View {
                     Image(systemName: "calendar")
                         .font(.system(size: 11))
                         .foregroundColor(AppTheme.Colors.textSecondary)
+                        .accessibilityHidden(true)
                     Text("Submitted on \(submittedDate)")
                         .font(.caption2)
                         .foregroundColor(AppTheme.Colors.textSecondary)
@@ -1057,6 +1067,7 @@ private struct ProfileSection: View {
                 Image(systemName: row.icon)
                     .font(.system(size: 14))
                     .foregroundColor(Color(hex: row.tint))
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.title)
@@ -1070,6 +1081,7 @@ private struct ProfileSection: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 12))
                 .foregroundColor(Color.gray.opacity(0.4))
+                .accessibilityHidden(true)
         }
         .contentShape(Rectangle())
         .padding(.horizontal, 14)
@@ -1426,6 +1438,7 @@ struct ApplicationDetailsSheet: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundColor(.gray)
                             .font(.system(size: 24))
+                            .accessibilityLabel("Close")
                     }
                 }
                 

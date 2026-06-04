@@ -68,6 +68,7 @@ struct OverdueLoansView: View {
                 // Overdue Badge
                 HStack(spacing: 4) {
                     Image(systemName: "clock.fill")
+                        .accessibilityHidden(true)
                     Text("\(loan.daysOverdue) Days")
                 }
                 .font(.caption)
@@ -98,6 +99,7 @@ struct OverdueLoansView: View {
             }) {
                 HStack {
                     Image(systemName: "person.badge.plus")
+                        .accessibilityHidden(true)
                     Text("Assign to Officer")
                 }
                 .font(.subheadline)

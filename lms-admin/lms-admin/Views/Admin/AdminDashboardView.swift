@@ -60,9 +60,11 @@ struct AdminDashboardView: View {
                             Image(systemName: "person.fill")
                                 .font(.caption)
                                 .foregroundStyle(.black)
+                                .accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Profile")
                 }
                 //.sharedBackgroundVisibility(.hidden)
             }
@@ -141,6 +143,7 @@ struct AdminProfileView: View {
                         HStack(spacing: 8) {
                             Text("Log Out")
                             Image(systemName: "rectangle.portrait.and.arrow.right")
+                                .accessibilityHidden(true)
                         }
                         .foregroundStyle(.red)
                         .fontWeight(.medium)
@@ -158,6 +161,7 @@ struct AdminProfileView: View {
             Image(systemName: icon)
                 .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
                 .frame(width: 24)
+                .accessibilityHidden(true)
             Text(label)
                 .foregroundStyle(.primary)
             Spacer()
@@ -184,6 +188,7 @@ struct BankOverviewHeroCard: View {
                 Image(systemName: "building.2.fill")
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.6))
+                    .accessibilityHidden(true)
             }
 
             Text("National Portfolio Summary")
@@ -253,6 +258,7 @@ struct AdminStatsGrid: View {
                 Image(systemName: stat.icon)
                     .font(.system(size: 18))
                     .foregroundStyle(stat.color)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(stat.value)
@@ -369,6 +375,7 @@ struct AdminLoanTypeBreakdownCard: View {
                 Image(systemName: item.icon)
                     .font(.title3)
                     .foregroundStyle(AppTheme.Colors.primary)
+                    .accessibilityHidden(true)
             }
             Text(item.name)
                 .font(.caption2)

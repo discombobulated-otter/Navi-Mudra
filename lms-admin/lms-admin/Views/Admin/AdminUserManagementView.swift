@@ -74,6 +74,7 @@ struct AdminUserManagementView: View {
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .accessibilityHidden(true)
                         TextField(
                             segment == .branches
                                 ? "Search branch name or IFSC…"
@@ -89,6 +90,7 @@ struct AdminUserManagementView: View {
                                 Image(systemName: "xmark.circle.fill")
                                     .foregroundStyle(AppTheme.Colors.textSecondary)
                             }
+                            .accessibilityLabel("Clear search")
                         }
                     }
                     .padding()
@@ -189,6 +191,7 @@ struct AdminUserManagementView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "plus")
                         .fontWeight(.bold)
+                        .accessibilityHidden(true)
                     Text(segment.addLabel)
                         .fontWeight(.semibold)
                 }
@@ -415,6 +418,7 @@ struct AdminAddUserSheet: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: submit) {
@@ -430,6 +434,7 @@ struct AdminAddUserSheet: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Submit")
                     .disabled(!isFormValid || isSubmitting)
                 }
             }
@@ -530,6 +535,7 @@ struct AdminUserDetailView: View {
                             Image(systemName: currentUser.status.icon)
                                 .font(.caption)
                                 .foregroundStyle(currentUser.status.color)
+                                .accessibilityHidden(true)
                             Text(currentUser.status.rawValue)
                                 .font(.caption)
                                 .fontWeight(.semibold)
@@ -550,6 +556,7 @@ struct AdminUserDetailView: View {
                     HStack(spacing: 6) {
                         Image(systemName: currentUser.role.icon)
                             .font(.caption)
+                            .accessibilityHidden(true)
                         Text(currentUser.role.rawValue)
                     }
                     .foregroundStyle(currentUser.role.color)
@@ -634,6 +641,7 @@ struct AdminUserDetailView: View {
                     Image(systemName: "ellipsis.circle")
                         .font(.title3)
                         .foregroundStyle(.black)
+                        .accessibilityHidden(true)
                 }
             }
         }

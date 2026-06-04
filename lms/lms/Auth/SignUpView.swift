@@ -97,6 +97,7 @@ struct SignUpView: View {
                                 Image(systemName: "calendar")
                                     .foregroundStyle(AppTheme.Colors.textSecondary)
                                     .frame(width: 20)
+                                    .accessibilityHidden(true)
                                 
                                 Spacer()
                                 
@@ -137,6 +138,7 @@ struct SignUpView: View {
                                 Image(systemName: "person.circle.fill")
                                     .foregroundStyle(AppTheme.Colors.textSecondary)
                                     .frame(width: 20)
+                                    .accessibilityHidden(true)
                                 
                                 Spacer()
                                 
@@ -199,8 +201,11 @@ struct SignUpView: View {
                                 Image(systemName: agreeToTerms ? "checkmark.square.fill" : "square")
                                     .foregroundStyle(agreeToTerms ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                     .font(.body)
+                                    .accessibilityHidden(true)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Agree to Terms")
+                            .accessibilityValue(agreeToTerms ? "Selected" : "Not selected")
                             
                             HStack(spacing: 4) {
                                 Text("I agree to the")
@@ -223,6 +228,7 @@ struct SignUpView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "exclamationmark.circle.fill")
                                     .foregroundStyle(.red)
+                                    .accessibilityHidden(true)
                                 Text(errorMessage)
                                     .font(.footnote)
                                     .foregroundStyle(.red)
@@ -412,6 +418,7 @@ struct SignUpView: View {
                         Image(systemName: icon)
                             .foregroundStyle(focusedField.wrappedValue == field ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                             .frame(width: 20)
+                            .accessibilityHidden(true)
                         
                         if isSecure {
                             if showPassword {
@@ -440,6 +447,8 @@ struct SignUpView: View {
                                 Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
                                     .foregroundStyle(AppTheme.Colors.textSecondary)
                             }
+                            .accessibilityLabel("Password visibility")
+                            .accessibilityValue(showPassword ? "Visible" : "Hidden")
                         } else {
                             TextField(placeholder, text: $text)
                                 .keyboardType(keyboardType)
@@ -505,6 +514,7 @@ struct SignUpView: View {
                             Image(systemName: icon)
                                 .foregroundStyle(focusedField.wrappedValue == field ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                                 .frame(width: 20)
+                                .accessibilityHidden(true)
                             
                             TextField(placeholder, text: $text)
                                 .focused(focusedField, equals: field)
@@ -544,6 +554,7 @@ struct SignUpView: View {
                                                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                                                         .font(.caption2)
                                                         .foregroundStyle(AppTheme.Colors.textSecondary)
+                                                        .accessibilityHidden(true)
                                                 }
                                                 .padding(.horizontal, 16)
                                                 .padding(.vertical, 12)
