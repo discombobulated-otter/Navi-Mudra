@@ -168,21 +168,26 @@ struct HomeView: View {
             .background(AppTheme.Colors.background.ignoresSafeArea())
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showNotifications = true
-                    } label: {
-                        Image(systemName: "bell")
+                    HStack(spacing: 16) {
+                        Button {
+                            showNotifications = true
+                        } label: {
+                            Image(systemName: "bell.fill")
+                                .foregroundColor(.black)
+                        }
+                        
+                        Button {
+                            showProfile = true
+                        } label: {
+                            Image(systemName: "person.circle")
+                                .font(.system(size: 20))
+                                .foregroundColor(.black)
+                        }
                     }
-                }
-                
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showProfile = true
-                    } label: {
-                        Image(systemName: "person.circle")
-                            .font(.system(size: 20))
-                            .foregroundColor(AppTheme.Colors.textPrimary)
-                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.white)
+                    .clipShape(Capsule())
                 }
             }
             .navigationDestination(isPresented: $showLoanDetail) {

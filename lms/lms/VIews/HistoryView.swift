@@ -295,10 +295,11 @@ private struct LoanHistorySection: View {
                     subtitle: "Your loan applications and history will appear here."
                 )
             } else {
+                let borrowedItems = items.filter { $0.activeLoan != nil || $0.application.status == .disbursed || $0.application.status == .closed || $0.application.status == .active }
                 HistorySummaryRow(
                     label: "Total Borrowed",
-                    value: "₹\(Int(items.reduce(0.0) { $0 + $1.application.requestedAmount }).formatted())",
-                    count: items.count,
+                    value: "₹\(Int(borrowedItems.reduce(0.0) { $0 + $1.application.requestedAmount }).formatted())",
+                    count: borrowedItems.count,
                     unit: "Loan"
                 )
                 .listRowSeparator(.hidden)

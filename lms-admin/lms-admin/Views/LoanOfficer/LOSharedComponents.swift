@@ -478,7 +478,7 @@ struct LONavigationTopBarActions: View {
     let onProfile: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 16) {
             Button(action: onBell) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "bell.fill")
@@ -498,23 +498,16 @@ struct LONavigationTopBarActions: View {
             .buttonStyle(.plain)
 
             Button(action: onProfile) {
-//                Image(systemName: "person.circle")
-//                    .font(.system(size: 18, weight: .semibold))
-//                    .foregroundStyle(AppTheme.Colors.textPrimary)
-//                    .frame(width: 36, height: 36)
-                ZStack {
-                    Circle()
-                        .stroke(.black, lineWidth: 1.5)
-                        .frame(width: 32, height: 32)
-                    
-                    Image(systemName: "person.fill")
-                        .font(.caption)
-                        .foregroundStyle(.black)
-                }
+                Image(systemName: "person.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.black)
             }
             .buttonStyle(.plain)
         }
-        .padding(14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.white)
+        .clipShape(Capsule())
     }
 }
 
