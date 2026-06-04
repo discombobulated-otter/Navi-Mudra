@@ -62,143 +62,150 @@ struct OfficerPerformanceReportView: View {
     
     var body: some View {
         VStack(spacing: 20) {
-            // Row of 3 Stat Cards
-            HStack(spacing: 8) {
-                statCard(title: "Avg TAT", value: String(format: "%.1f Days", data.avgTAT), subtext: "Target: < 4 Days")
-                statCard(title: "Apps Processed", value: "\(data.totalAppsProcessed)", subtext: "This period")
+            // Row of Stat Cards (Adaptive layout to prevent truncation)
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    statCard(title: "Avg TAT", value: String(format: "%.1f Days", data.avgTAT), subtext: "Target: < 4 Days")
+                    statCard(title: "Apps Processed", value: "\(data.totalAppsProcessed)", subtext: "This period")
+                }
                 statCard(title: "Send-back Rate", value: String(format: "%.1f%%", data.sendBackRate), subtext: "Avg across officers")
             }
             
             // Full Width Horizontal Grouped Bar Chart
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Processed Applications Breakdown")
-                    .font(.headline)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Processed Applications Breakdown")
+                    .padding(.leading, 4)
                 
-                if chartPoints.isEmpty {
-                    Text("No processed applications recorded in this period.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 30)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                } else {
-                    Chart {
-                        ForEach(chartPoints) { pt in
-                            BarMark(
-                                x: .value("Count", pt.count),
-                                y: .value("Officer", pt.name)
-                            )
-                            .foregroundStyle(pt.color)
+                VStack(alignment: .leading, spacing: 10) {
+                    if chartPoints.isEmpty {
+                        Text("No processed applications recorded in this period.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 30)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        Chart {
+                            ForEach(chartPoints) { pt in
+                                BarMark(
+                                    x: .value("Count", pt.count),
+                                    y: .value("Officer", pt.name)
+                                )
+                                .foregroundStyle(pt.color)
+                            }
                         }
+                        .frame(height: max(120, CGFloat(chartOfficers.count * 45)))
+                        
+                        // Custom legend
+                        HStack(spacing: 16) {
+                            legendItem(label: "Approved", color: .green)
+                            legendItem(label: "Sent Back", color: .orange)
+                            legendItem(label: "Rejected", color: .red)
+                        }
+                        .padding(.top, 4)
                     }
-                    .frame(height: max(120, CGFloat(chartOfficers.count * 45)))
-                    
-                    // Custom legend
-                    HStack(spacing: 16) {
-                        legendItem(label: "Approved", color: .green)
-                        legendItem(label: "Sent Back", color: .orange)
-                        legendItem(label: "Rejected", color: .red)
-                    }
-                    .padding(.top, 4)
                 }
+                .padding()
+                .background(Color(uiColor: .systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding()
-            .background(Color(uiColor: .systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
             
             // Leaderboard Table (Wrapped in a horizontal ScrollView to prevent text truncation on iOS)
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Officer Leaderboard")
-                    .font(.headline)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Officer Leaderboard")
+                    .padding(.leading, 4)
                 
-                if sortedOfficers.isEmpty {
-                    Text("No active officers found for this branch.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 30)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            // Headers
-                            HStack(spacing: 0) {
-                                headerCell(text: "Officer Name", column: .name).frame(width: 110, alignment: .leading)
-                                headerCell(text: "Assigned", column: .assigned).frame(width: 70, alignment: .trailing)
-                                headerCell(text: "Closed", column: .closed).frame(width: 60, alignment: .trailing)
-                                headerCell(text: "TAT (d)", column: .tat).frame(width: 65, alignment: .trailing)
-                                headerCell(text: "Appr %", column: .approval).frame(width: 65, alignment: .trailing)
-                                headerCell(text: "SB %", column: .sendBack).frame(width: 60, alignment: .trailing)
-                                Text("Status")
-                                    .font(.caption)
-                                    .fontWeight(.bold)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 70, alignment: .trailing)
-                            }
-                            .padding(.bottom, 8)
-                            
-                            Divider()
-                            
-                            ForEach(sortedOfficers) { off in
+                VStack(alignment: .leading, spacing: 12) {
+                    if sortedOfficers.isEmpty {
+                        Text("No active officers found for this branch.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 30)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: true) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                // Headers
                                 HStack(spacing: 0) {
-                                    Text(off.name)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .frame(width: 110, alignment: .leading)
-                                    
-                                    Text("\(off.assigned)")
-                                        .font(.system(size: 12))
-                                        .frame(width: 70, alignment: .trailing)
-                                    
-                                    Text("\(off.closed)")
-                                        .font(.system(size: 12))
-                                        .frame(width: 60, alignment: .trailing)
-                                    
-                                    Text(String(format: "%.1f", off.avgTAT))
-                                        .font(.system(size: 12))
-                                        .frame(width: 65, alignment: .trailing)
-                                    
-                                    Text(String(format: "%.0f%%", off.approvalRate))
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .frame(width: 65, alignment: .trailing)
-                                    
-                                    Text(String(format: "%.0f%%", off.sendBackRate))
-                                        .font(.system(size: 12))
-                                        .frame(width: 60, alignment: .trailing)
-                                    
-                                    // Badge Status
-                                    statusBadge(tat: off.avgTAT, sbRate: off.sendBackRate)
-                                        .frame(width: 70, alignment: .trailing)
+                                    headerCell(text: "Officer Name", column: .name).frame(width: 130, alignment: .leading)
+                                    headerCell(text: "Assigned", column: .assigned).frame(width: 85, alignment: .trailing)
+                                    headerCell(text: "Closed", column: .closed).frame(width: 75, alignment: .trailing)
+                                    headerCell(text: "TAT (d)", column: .tat).frame(width: 80, alignment: .trailing)
+                                    headerCell(text: "Appr %", column: .approval).frame(width: 80, alignment: .trailing)
+                                    headerCell(text: "SB %", column: .sendBack).frame(width: 75, alignment: .trailing)
+                                    Text("Status")
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 85, alignment: .trailing)
                                 }
-                                .padding(.vertical, 10)
+                                .padding(.bottom, 8)
                                 
-                                if off.name != sortedOfficers.last?.name {
-                                    Divider()
+                                Divider()
+                                
+                                ForEach(sortedOfficers) { off in
+                                    HStack(spacing: 0) {
+                                        Text(off.name)
+                                            .font(.system(size: 14, weight: .medium))
+                                            .frame(width: 130, alignment: .leading)
+                                        
+                                        Text("\(off.assigned)")
+                                            .font(.system(size: 14))
+                                            .frame(width: 85, alignment: .trailing)
+                                        
+                                        Text("\(off.closed)")
+                                            .font(.system(size: 14))
+                                            .frame(width: 75, alignment: .trailing)
+                                        
+                                        Text(String(format: "%.1f", off.avgTAT))
+                                            .font(.system(size: 14))
+                                            .frame(width: 80, alignment: .trailing)
+                                        
+                                        Text(String(format: "%.0f%%", off.approvalRate))
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .frame(width: 80, alignment: .trailing)
+                                        
+                                        Text(String(format: "%.0f%%", off.sendBackRate))
+                                            .font(.system(size: 14))
+                                            .frame(width: 75, alignment: .trailing)
+                                        
+                                        // Badge Status
+                                        statusBadge(tat: off.avgTAT, sbRate: off.sendBackRate)
+                                            .frame(width: 85, alignment: .trailing)
+                                    }
+                                    .padding(.vertical, 10)
+                                    
+                                    if off.name != sortedOfficers.last?.name {
+                                        Divider()
+                                    }
                                 }
                             }
+                            .frame(minWidth: 600) // Ensure headers and columns align perfectly with minimum width
                         }
-                        .frame(minWidth: 500) // Ensure headers and columns align perfectly with minimum width
                     }
                 }
+                .padding()
+                .background(Color(uiColor: .systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-            .padding()
-            .background(Color(uiColor: .systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
     
     private func statCard(title: String, value: String, subtext: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.system(size: 9))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             Text(value)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 18, weight: .bold))
             Text(subtext)
-                .font(.system(size: 8))
+                .font(.system(size: 10))
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(12)
         .background(Color(uiColor: .systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .shadow(color: .black.opacity(0.01), radius: 3, y: 1)
@@ -227,10 +234,10 @@ struct OfficerPerformanceReportView: View {
                 if sortColumn == column {
                     Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
                         .font(.system(size: 8))
+                        .foregroundStyle(.black)
                 }
             }
-            .font(.caption)
-            .fontWeight(.bold)
+            .font(.system(size: 13, weight: .bold))
             .foregroundStyle(.secondary)
         }
     }
@@ -248,7 +255,7 @@ struct OfficerPerformanceReportView: View {
     
     private func badgeView(text: String, bg: Color) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .bold))
+            .font(.system(size: 11, weight: .bold))
             .foregroundStyle(bg)
             .padding(.horizontal, 6)
             .padding(.vertical, 3)

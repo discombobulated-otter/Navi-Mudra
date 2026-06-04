@@ -78,7 +78,7 @@ struct LoanProductsConfigView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
                         .background(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
-                        .cornerRadius(8)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
             

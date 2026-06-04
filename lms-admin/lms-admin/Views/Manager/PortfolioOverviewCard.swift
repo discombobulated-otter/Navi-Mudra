@@ -54,17 +54,7 @@ struct PortfolioOverviewCard: View {
             }
         }
         .padding(20)
-        .background(
-            // Purple gradient background matching the design
-            LinearGradient(
-                colors: [
-                    Color(red: 0.48, green: 0.18, blue: 0.95),  // Deep purple
-                    Color(red: 0.60, green: 0.35, blue: 0.98)   // Lighter purple
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(Color(red: 0.48, green: 0.18, blue: 0.95))
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.3), radius: 10, y: 5)
     }

@@ -317,9 +317,9 @@ public final class AdminViewModel {
 
     public var greetingText: String {
         let hour = Calendar.current.component(.hour, from: Date())
-        if hour < 12 { return "Good Morning," }
-        else if hour < 17 { return "Good Afternoon," }
-        else { return "Good Evening," }
+        if hour < 12 { return "Good Morning" }
+        else if hour < 17 { return "Good Afternoon" }
+        else { return "Good Evening" }
     }
 
     public var totalDisbursedText: String {
@@ -372,7 +372,7 @@ public final class AdminViewModel {
 
         do {
             let stats: StatsResponse = try await NetworkService.shared.request(path: "admin/stats")
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.totalApplications    = stats.totalApplications
                 self.totalBorrowers       = stats.totalBorrowers
                 self.totalEmployees       = stats.totalEmployees
@@ -443,7 +443,7 @@ public final class AdminViewModel {
                 "quick":      ("bolt.fill",               Color(hex: "DC2626")),
                 "government": ("building.columns.fill",   Color(hex: "1D4ED8")),
             ]
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.loanConfigs = products.map { p in
                     let meta = iconMap[p.loanType] ?? ("creditcard.fill", AppTheme.Colors.primary)
                     // Map loanType string to LoanType enum
@@ -509,7 +509,7 @@ public final class AdminViewModel {
             
             let (employees, borrowers) = try await (employeesFetch, borrowersFetch)
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 // Map employees
                 let employeeUsers = employees.map { emp -> AdminUser in
                     let mappedRole: AdminUserRole
@@ -586,7 +586,7 @@ public final class AdminViewModel {
             
             await loadEmployees()
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("✅ \(role.rawValue) added — invite sent to \(email)")
             }
         } catch {
@@ -600,7 +600,7 @@ public final class AdminViewModel {
         
         do {
             let fetchedBranches: [AdminBranch] = try await NetworkService.shared.request(path: "admin/branches")
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.branches = fetchedBranches
                 self.totalBranches = fetchedBranches.count
             }
@@ -627,12 +627,12 @@ public final class AdminViewModel {
             
             await loadBranches()
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("✅ Branch \(name) configured successfully")
             }
         } catch {
             print("Failed to add branch: \(error)")
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("❌ Failed to add branch: \(error.localizedDescription)")
             }
         }
@@ -647,12 +647,12 @@ public final class AdminViewModel {
             
             await loadBranches()
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("✅ Branch deleted successfully")
             }
         } catch {
             print("Failed to delete branch: \(error)")
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("❌ Failed to delete branch: \(error.localizedDescription)")
             }
         }
@@ -701,12 +701,12 @@ public final class AdminViewModel {
 
             await loadEmployees()
 
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("✅ Borrower account created — credentials sent to \(email)")
             }
         } catch {
             print("Failed to add borrower: \(error)")
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.showToastMessage("❌ Failed to create borrower: \(error.localizedDescription)")
             }
         }
@@ -726,7 +726,7 @@ public final class AdminViewModel {
                 body: body
             )
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 if let idx = self.users.firstIndex(where: { $0.id == id }) {
                     self.users[idx].status = status
                 }
@@ -774,14 +774,14 @@ public final class AdminViewModel {
                     method: "PATCH",
                     body: body
                 )
-                DispatchQueue.main.async {
+                await MainActor.run {
                     self.showToastMessage("✅ \(config.name) configuration saved")
                 }
             } catch {
                 print("Failed to update loan product: \(error)")
                 // Reload to restore server truth on failure
                 await self.loadLoanProducts()
-                DispatchQueue.main.async {
+                await MainActor.run {
                     self.showToastMessage("❌ Failed to save — changes reverted")
                 }
             }
@@ -832,7 +832,7 @@ public final class AdminViewModel {
         let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: 0))"
         do {
             let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.auditLogs = response.logs
                 self.auditLogsTotal = response.total
                 self.hasMoreAuditLogs = response.hasMore
@@ -852,7 +852,7 @@ public final class AdminViewModel {
         let path = "admin/audit-logs?\(filters.queryString(limit: auditPageSize, offset: auditLogsOffset))"
         do {
             let response: AuditLogsResponse = try await NetworkService.shared.request(path: path)
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.auditLogs.append(contentsOf: response.logs)
                 self.auditLogsTotal = response.total
                 self.hasMoreAuditLogs = response.hasMore
@@ -897,7 +897,8 @@ public final class AdminViewModel {
     private func showToastMessage(_ message: String) {
         toastMessage = message
         withAnimation(.spring(duration: 0.3)) { showToast = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
             withAnimation(.spring(duration: 0.3)) { self?.showToast = false }
         }
     }

@@ -184,7 +184,7 @@ public class ManagerViewModel {
                 path: "manager/applications/officers"
             )
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.apiOfficers = response.map { serverOff in
                     let nameParts = serverOff.name.components(separatedBy: " ")
                     let firstName = nameParts.first ?? serverOff.name
@@ -469,9 +469,9 @@ public class ManagerViewModel {
         let manager = BankEmployee(
             userId: UUID(),
             employeeCode: "MGR001",
-            firstName: "Shreya",
-            lastName: "Singh",
-            email: "shreya.singh@bank.com",
+            firstName: "Nancy",
+            lastName: "",
+            email: "nancy@bank.com",
             phoneNumber: "+91-9876543210",
             branchName: "Mumbai Central",
             branchId: "BR001",

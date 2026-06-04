@@ -48,11 +48,11 @@ struct ApplicationTrackerStepper: View {
             HStack {
                 Text("Track Application")
                     .font(AppTheme.Font.callout.bold())
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Spacer()
                 Text(stage.rawValue)
                     .font(AppTheme.Font.caption.bold())
-                    .foregroundColor(stage.color)
+                    .foregroundStyle(stage.color)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(stage.color.opacity(0.12))
@@ -84,16 +84,16 @@ struct ApplicationTrackerStepper: View {
                 if isCompleted {
                     Image(systemName: "checkmark")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                 } else {
                     Text("\(stepNumber)")
                         .font(AppTheme.Font.footnote.bold())
-                        .foregroundColor(isActive ? .white : AppTheme.Colors.primary)
+                        .foregroundStyle(isActive ? .white : AppTheme.Colors.primary)
                 }
             }
             Text(title)
                 .font(AppTheme.Font.caption2)
-                .foregroundColor(isActive ? AppTheme.Colors.textPrimary : AppTheme.Colors.textSecondary)
+                .foregroundStyle(isActive ? AppTheme.Colors.textPrimary : AppTheme.Colors.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(width: 70)
@@ -117,19 +117,15 @@ struct LOApplicationCard: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(AppTheme.Colors.primary)
-                .frame(width: 4, height: 60)
-
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(application.borrower.name)
                             .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(AppTheme.Colors.textPrimary)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
                         Text("ID: \(application.id)")
                             .font(.system(size: 12))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
                     Spacer()
                     Text(application.loanType.rawValue)
@@ -137,7 +133,7 @@ struct LOApplicationCard: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
                         .background(AppTheme.Colors.primaryLight)
-                        .foregroundColor(AppTheme.Colors.primary)
+                        .foregroundStyle(AppTheme.Colors.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 HStack {
@@ -147,16 +143,16 @@ struct LOApplicationCard: View {
                         Text(application.submissionDate, style: .date)
                             .font(.system(size: 12))
                     }
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                     Spacer()
                     Text(application.amount)
                         .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(AppTheme.Colors.primary)
+                        .foregroundStyle(AppTheme.Colors.primary)
                 }
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(AppTheme.Colors.textSecondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
                 .padding(.leading, 4)
         }
         .padding()
@@ -182,15 +178,15 @@ struct ActivityRow: View {
                     .frame(width: 32, height: 32)
                 Image(systemName: icon)
                     .font(AppTheme.Font.caption)
-                    .foregroundColor(color)
+                    .foregroundStyle(color)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(AppTheme.Font.body.bold())
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(subtitle)
                     .font(AppTheme.Font.footnote)
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Spacer()
         }
@@ -205,7 +201,7 @@ struct LOKYCDocumentRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "doc.fill")
-                .foregroundColor(AppTheme.Colors.primary)
+                .foregroundStyle(AppTheme.Colors.primary)
                 .frame(width: 36, height: 36)
                 .background(AppTheme.Colors.primaryLight)
                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small))
@@ -213,10 +209,10 @@ struct LOKYCDocumentRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(document.name)
                     .font(AppTheme.Font.body.bold())
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(document.type)
                     .font(AppTheme.Font.footnote)
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Spacer()
             LOStatusBadge(text: document.status.rawValue, color: document.status.color)
@@ -250,7 +246,7 @@ struct LORiskScoreGauge: View {
             HStack {
                 Text("RISK ASSESSMENT")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                     .tracking(1.5)
                 Spacer()
             }
@@ -297,15 +293,15 @@ struct LORiskScoreGauge: View {
                 VStack(spacing: 2) {
                     Text("\(score)")
                         .font(.system(size: 44, weight: .black))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
+                        .foregroundStyle(AppTheme.Colors.textPrimary)
                     Text("OUT OF \(maxScore)")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                         .tracking(1.0)
                         .padding(.bottom, 4)
                     Text(label.uppercased())
                         .font(.system(size: 10, weight: .heavy))
-                        .foregroundColor(.white)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4)
                         .background(scoreColor)
@@ -331,8 +327,8 @@ struct LORiskScoreGauge: View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 11, weight: .bold)).foregroundColor(AppTheme.Colors.textPrimary)
-                Text(range).font(.system(size: 9, weight: .semibold)).foregroundColor(AppTheme.Colors.textSecondary)
+                Text(title).font(.system(size: 11, weight: .bold)).foregroundStyle(AppTheme.Colors.textPrimary)
+                Text(range).font(.system(size: 9, weight: .semibold)).foregroundStyle(AppTheme.Colors.textSecondary)
             }
         }
     }
@@ -353,15 +349,15 @@ struct LOEMIAlertCard: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundColor(urgencyColor)
+                .foregroundStyle(urgencyColor)
                 .font(.title3)
             VStack(alignment: .leading, spacing: 4) {
-                Text(borrowerName).font(AppTheme.Font.body.bold()).foregroundColor(AppTheme.Colors.textPrimary)
-                Text(amount).font(AppTheme.Font.callout.bold()).foregroundColor(AppTheme.Colors.textPrimary)
-                Text(dueInfo).font(AppTheme.Font.footnote).foregroundColor(urgencyColor)
+                Text(borrowerName).font(AppTheme.Font.body.bold()).foregroundStyle(AppTheme.Colors.textPrimary)
+                Text(amount).font(AppTheme.Font.callout.bold()).foregroundStyle(AppTheme.Colors.textPrimary)
+                Text(dueInfo).font(AppTheme.Font.footnote).foregroundStyle(urgencyColor)
             }
             Spacer()
-            Image(systemName: "chevron.right").foregroundColor(AppTheme.Colors.textSecondary)
+            Image(systemName: "chevron.right").foregroundStyle(AppTheme.Colors.textSecondary)
         }
         .padding()
         .background(urgencyColor.opacity(0.08))
@@ -382,7 +378,7 @@ struct LOFilterChip: View {
                 Image(systemName: "xmark.circle.fill").font(AppTheme.Font.caption)
             }
         }
-        .foregroundColor(AppTheme.Colors.primary)
+        .foregroundStyle(AppTheme.Colors.primary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(AppTheme.Colors.primaryLight)
@@ -402,7 +398,7 @@ struct LOStatusBadge: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(color.opacity(0.15))
-            .foregroundColor(color)
+            .foregroundStyle(color)
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.small))
     }
 }
@@ -418,13 +414,13 @@ struct LOEmptyStateView: View {
         VStack(spacing: 16) {
             Image(systemName: icon)
                 .font(.system(size: 48))
-                .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.5))
+                .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
             Text(title)
                 .font(AppTheme.Font.title3)
-                .foregroundColor(AppTheme.Colors.textPrimary)
+                .foregroundStyle(AppTheme.Colors.textPrimary)
             Text(subtitle)
                 .font(AppTheme.Font.body)
-                .foregroundColor(AppTheme.Colors.textSecondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -450,7 +446,7 @@ struct LOPrimaryActionButton: View {
             if let icon = icon { Image(systemName: icon) }
             Text(title).font(AppTheme.Font.callout.bold())
         }
-        .foregroundColor(.white)
+        .foregroundStyle(.white)
         .frame(maxWidth: .infinity)
         .padding()
         .background(color)
@@ -467,9 +463,9 @@ struct LOInfoRow: View {
 
     var body: some View {
         HStack {
-            Text(label).font(AppTheme.Font.body).foregroundColor(AppTheme.Colors.textSecondary)
+            Text(label).font(AppTheme.Font.body).foregroundStyle(AppTheme.Colors.textSecondary)
             Spacer()
-            Text(value).font(AppTheme.Font.body.bold()).foregroundColor(valueColor)
+            Text(value).font(AppTheme.Font.body.bold()).foregroundStyle(valueColor)
         }
     }
 }
@@ -504,7 +500,7 @@ struct LONavigationTopBarActions: View {
             Button(action: onProfile) {
 //                Image(systemName: "person.circle")
 //                    .font(.system(size: 18, weight: .semibold))
-//                    .foregroundColor(AppTheme.Colors.textPrimary)
+//                    .foregroundStyle(AppTheme.Colors.textPrimary)
 //                    .frame(width: 36, height: 36)
                 ZStack {
                     Circle()

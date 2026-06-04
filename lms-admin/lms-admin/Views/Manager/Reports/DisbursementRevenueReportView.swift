@@ -45,13 +45,12 @@ struct DisbursementRevenueReportView: View {
                 statCard(title: "MoM Growth", value: String(format: "%@%.1f%%", data.momGrowth >= 0 ? "+" : "", data.momGrowth), color: data.momGrowth >= 0 ? .green : .red)
             }
             
-            // Vertical stack of full width charts
-            VStack(spacing: 20) {
-                // 1. Line Area Trend Chart
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Monthly Disbursement Trend")
-                        .font(.headline)
-                    
+            // 1. Line Area Trend Chart
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Monthly Disbursement Trend")
+                    .padding(.leading, 4)
+                
+                VStack {
                     if data.monthlyTrends.isEmpty {
                         Text("No trends available.")
                             .font(.caption)
@@ -81,12 +80,14 @@ struct DisbursementRevenueReportView: View {
                 .padding()
                 .background(Color(uiColor: .systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            
+            // 2. Disbursement by Loan Type (Vertical Bar Chart)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Disbursement by Loan Type")
+                    .padding(.leading, 4)
                 
-                // 2. Disbursement by Loan Type (Vertical Bar Chart)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Disbursement by Loan Type")
-                        .font(.headline)
-                    
+                VStack {
                     if data.typeBreakdown.isEmpty {
                         Text("No product breakdowns available.")
                             .font(.caption)
@@ -107,12 +108,14 @@ struct DisbursementRevenueReportView: View {
                 .padding()
                 .background(Color(uiColor: .systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            
+            // 3. Stacked Monthly Revenue Breakdown
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Monthly Revenue Breakdown")
+                    .padding(.leading, 4)
                 
-                // 3. Stacked Monthly Revenue Breakdown
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Monthly Revenue Breakdown")
-                        .font(.headline)
-                    
+                VStack {
                     if revenuePoints.isEmpty {
                         Text("No monthly revenue available.")
                             .font(.caption)
@@ -144,10 +147,10 @@ struct DisbursementRevenueReportView: View {
     private func statCard(title: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 11))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

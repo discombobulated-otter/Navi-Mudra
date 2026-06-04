@@ -286,8 +286,9 @@ class LOChatWebSocketService {
                 print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
                 self.isConnected = false
                 // Auto-reconnect after 3 seconds
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    self.connect()
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(3))
+                    self?.connect()
                 }
                 
             case .success(let message):
@@ -345,7 +346,7 @@ class LOChatWebSocketService {
             
             let envelope = try decoder.decode(WSMessageEnvelope.self, from: data)
             if envelope.type == "new_message", let chatMsg = envelope.message {
-                DispatchQueue.main.async {
+                Task { @MainActor in
                     self.onMessageReceived?(chatMsg)
                 }
             }

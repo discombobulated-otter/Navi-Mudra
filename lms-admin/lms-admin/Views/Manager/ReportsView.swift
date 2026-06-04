@@ -143,7 +143,7 @@ struct ReportsView: View {
         }
         
         // Render safely on the main actor
-        DispatchQueue.main.async {
+        Task { @MainActor in
             let url: URL?
             if format == .pdf {
                 url = self.generatePDFSnapshot()
@@ -154,18 +154,16 @@ struct ReportsView: View {
             if let exportedURL = url {
                 self.exportURL = exportedURL
                 
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    withAnimation {
-                        showExportSuccess = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                        withAnimation {
-                            isExporting = false
-                        }
-                        showingShareSheet = true
-                    }
+                try? await Task.sleep(for: .seconds(1.0))
+                withAnimation {
+                    showExportSuccess = true
                 }
+                
+                try? await Task.sleep(for: .seconds(0.6))
+                withAnimation {
+                    isExporting = false
+                }
+                showingShareSheet = true
             } else {
                 withAnimation {
                     isExporting = false
@@ -187,80 +185,31 @@ struct ReportsView: View {
     
     var body: some View {
         ZStack {
-            VStack(spacing: 12) {
-                // Main Report Selector (Segmented Control)
-                Picker("Report Type", selection: $activeReport) {
-                    Text("Health").tag(0)
-                    Text("Performance").tag(1)
-                    Text("Disbursement").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.top, 8)
-                
-                // Bubble Filters Scroll View
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        // Period Bubble
-                        Menu {
-                            ForEach(periods, id: \.self) { period in
-                                Button(action: {
-                                    withAnimation {
-                                        datePeriod = period
-                                    }
-                                }) {
-                                    HStack {
-                                        Text(period)
-                                        if datePeriod == period {
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "calendar")
-                                    .font(.footnote)
-                                Text(datePeriod)
-                                    .font(.subheadline)
-                                    .fontWeight(.medium)
-                                Image(systemName: "chevron.down")
-                                    .font(.system(size: 10))
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(
-                                Capsule()
-                                    .fill(datePeriod != "This Month" ? AppTheme.Colors.primary.opacity(0.12) : Color(.systemGray6))
-                            )
-                            .foregroundStyle(datePeriod != "This Month" ? AppTheme.Colors.primary : .primary)
-                        }
-                        
-                        // Officer Bubble (only shown for Officer Performance report)
-                        if activeReport == 1 {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    // Main Report Selector (Segmented Control)
+                    Picker("Report Type", selection: $activeReport) {
+                        Text("Health").tag(0)
+                        Text("Performance").tag(1)
+                        Text("Disbursement").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 8)
+                    
+                    // Bubble Filters Scroll View
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            // Period Bubble
                             Menu {
-                                Button(action: {
-                                    withAnimation {
-                                        selectedOfficerFilter = "All"
-                                    }
-                                }) {
-                                    HStack {
-                                        Text("All Officers")
-                                        if selectedOfficerFilter == "All" {
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                                
-                                ForEach(viewModel.officersUnderManager) { officer in
+                                ForEach(periods, id: \.self) { period in
                                     Button(action: {
                                         withAnimation {
-                                            selectedOfficerFilter = officer.fullName
+                                            datePeriod = period
                                         }
                                     }) {
                                         HStack {
-                                            Text(officer.fullName)
-                                            if selectedOfficerFilter == officer.fullName {
+                                            Text(period)
+                                            if datePeriod == period {
                                                 Image(systemName: "checkmark")
                                             }
                                         }
@@ -268,62 +217,110 @@ struct ReportsView: View {
                                 }
                             } label: {
                                 HStack(spacing: 6) {
-                                    Image(systemName: "person.circle")
+                                    Image(systemName: "calendar")
                                         .font(.footnote)
-                                    Text(selectedOfficerFilter == "All" ? "All Officers" : selectedOfficerFilter)
+                                    Text(datePeriod)
                                         .font(.subheadline)
                                         .fontWeight(.medium)
                                     Image(systemName: "chevron.down")
                                         .font(.system(size: 10))
+                                        .foregroundStyle(.black)
                                 }
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background(
                                     Capsule()
-                                        .fill(selectedOfficerFilter != "All" ? AppTheme.Colors.primary.opacity(0.12) : Color(.systemGray6))
+                                        .fill(AppTheme.Colors.primary.opacity(0.12))
                                 )
-                                .foregroundStyle(selectedOfficerFilter != "All" ? AppTheme.Colors.primary : .primary)
+                                .foregroundStyle(AppTheme.Colors.primary)
+                            }
+                            
+                            // Officer Bubble (only shown for Officer Performance report)
+                            if activeReport == 1 {
+                                Menu {
+                                    Button(action: {
+                                        withAnimation {
+                                            selectedOfficerFilter = "All"
+                                        }
+                                    }) {
+                                        HStack {
+                                            Text("All Officers")
+                                            if selectedOfficerFilter == "All" {
+                                                Image(systemName: "checkmark")
+                                            }
+                                        }
+                                    }
+                                    
+                                    ForEach(viewModel.officersUnderManager) { officer in
+                                        Button(action: {
+                                            withAnimation {
+                                                selectedOfficerFilter = officer.fullName
+                                            }
+                                        }) {
+                                            HStack {
+                                                Text(officer.fullName)
+                                                if selectedOfficerFilter == officer.fullName {
+                                                    Image(systemName: "checkmark")
+                                                }
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "person.circle")
+                                            .font(.footnote)
+                                        Text(selectedOfficerFilter == "All" ? "All Officers" : selectedOfficerFilter)
+                                            .font(.subheadline)
+                                            .fontWeight(.medium)
+                                        Image(systemName: "chevron.down")
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(.black)
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        Capsule()
+                                            .fill(AppTheme.Colors.primary.opacity(0.12))
+                                    )
+                                    .foregroundStyle(AppTheme.Colors.primary)
+                                }
                             }
                         }
                     }
-                    .padding(.horizontal)
-                }
-                .padding(.bottom, 4)
-                
-                // Custom Date Range Picker (shown below bubbles if "Custom" selected)
-                if datePeriod == "Custom" {
-                    HStack(spacing: 12) {
-                        Text("Range:")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .fontWeight(.medium)
-                        
-                        DatePicker("Start", selection: $startDate, displayedComponents: .date)
-                            .labelsHidden()
-                            .tint(AppTheme.Colors.primary)
-                            .controlSize(.small)
-                        
-                        Image(systemName: "arrow.right")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        
-                        DatePicker("End", selection: $endDate, displayedComponents: .date)
-                            .labelsHidden()
-                            .tint(AppTheme.Colors.primary)
-                            .controlSize(.small)
+                    .padding(.bottom, 4)
+                    
+                    // Custom Date Range Picker (shown below bubbles if "Custom" selected)
+                    if datePeriod == "Custom" {
+                        HStack(spacing: 12) {
+                            Text("Range:")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fontWeight(.medium)
+                            
+                            DatePicker("Start", selection: $startDate, displayedComponents: .date)
+                                .labelsHidden()
+                                .tint(AppTheme.Colors.primary)
+                                .controlSize(.small)
+                            
+                            Image(systemName: "arrow.right")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            
+                            DatePicker("End", selection: $endDate, displayedComponents: .date)
+                                .labelsHidden()
+                                .tint(AppTheme.Colors.primary)
+                                .controlSize(.small)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12)
+                                .fill(Color(uiColor: .systemBackground))
+                                .shadow(color: .black.opacity(0.04), radius: 4, y: 1)
+                        )
+                        .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(uiColor: .systemBackground))
-                            .shadow(color: .black.opacity(0.04), radius: 4, y: 1)
-                    )
-                    .padding(.horizontal)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                
-                ScrollView {
+                    
                     VStack(spacing: 20) {
                         if apiViewModel.isReportsLoading && apiViewModel.reportsData == nil {
                             // Centered loading state
@@ -401,11 +398,11 @@ struct ReportsView: View {
                             .frame(height: 350)
                         }
                     }
-                    .padding(.horizontal)
-                    .padding(.bottom, 30)
                 }
+                .padding(.horizontal)
+                .padding(.bottom, 30)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AppTheme.Colors.background.ignoresSafeArea())
             
             // Modern premium HUD exporting loader overlay
             if isExporting {
@@ -417,18 +414,18 @@ struct ReportsView: View {
                         if showExportSuccess {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 48))
-                                .foregroundColor(.green)
+                                .foregroundStyle(.green)
                                 .transition(.scale)
                             Text("Export Ready!")
                                 .font(.headline)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                         } else {
                             ProgressView()
                                 .scaleEffect(1.2)
                                 .tint(AppTheme.Colors.primary)
                             Text(selectedExportFormat == .pdf ? "Generating PDF Snapshot..." : "Compiling CSV Data...")
                                 .font(.headline)
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                         }
                     }
                     .padding(24)
@@ -441,7 +438,7 @@ struct ReportsView: View {
                 }
             }
         }
-        .navigationTitle("Manager Reports")
+        .navigationTitle("Reports")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             if !isPresentedAsTab {
@@ -468,6 +465,7 @@ struct ReportsView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.body)
+                        .foregroundStyle(.black)
                 }
                 .disabled(isExporting || apiViewModel.reportsData == nil)
             }

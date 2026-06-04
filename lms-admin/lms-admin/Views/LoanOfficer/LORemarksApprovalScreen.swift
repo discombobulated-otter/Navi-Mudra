@@ -38,7 +38,7 @@ struct LORemarksApprovalScreen: View {
                 // Header
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Final Review").font(.largeTitle.bold())
-                    Text("\(application.borrower.name) • \(application.id)").foregroundColor(.gray)
+                    Text("\(application.borrower.name) • \(application.id)").foregroundStyle(.gray)
                 }
 
                 // Summary
@@ -75,7 +75,7 @@ struct LORemarksApprovalScreen: View {
 
                     Text("Officer Remarks")
                         .font(.subheadline.bold())
-                        .foregroundColor(.gray)
+                        .foregroundStyle(.gray)
 
                     TextEditor(text: $remarks)
                         .frame(height: 160)
@@ -93,14 +93,14 @@ struct LORemarksApprovalScreen: View {
                             Text("Remarks are required before submitting")
                         }
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                     } else if recommendation == .escalate && !kycComplete {
                         HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.circle")
                             Text("All documents must be verified before escalating to a manager")
                         }
                         .font(.caption)
-                        .foregroundColor(.orange)
+                        .foregroundStyle(.orange)
                     }
                 }
                 .cardStyle()
@@ -114,7 +114,7 @@ struct LORemarksApprovalScreen: View {
                             ProgressView()
                                 .tint(.white)
                             Text("Submitting...")
-                                .foregroundColor(.white)
+                                .foregroundStyle(.white)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -193,8 +193,8 @@ struct LORemarksApprovalScreen: View {
     func checklistRow(title: String, complete: Bool) -> some View {
         HStack(spacing: 12) {
             Image(systemName: complete ? "checkmark.circle.fill" : "circle")
-                .foregroundColor(complete ? .green : .gray)
-            Text(title).foregroundColor(complete ? .primary : .gray)
+                .foregroundStyle(complete ? .green : .gray)
+            Text(title).foregroundStyle(complete ? .primary : .gray)
             Spacer()
         }
     }

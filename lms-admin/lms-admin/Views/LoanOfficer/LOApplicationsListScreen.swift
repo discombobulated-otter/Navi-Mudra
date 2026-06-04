@@ -82,21 +82,21 @@ struct LOApplicationsListScreen: View {
                 // Search bar
                 HStack {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                     TextField("Search by name or ID", text: $searchText)
                         .font(AppTheme.Font.body)
                         
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                     }
                     
                     Button { showFilterSheet = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "slider.horizontal.3")
-                                .foregroundColor(AppTheme.Colors.primary)
+                                .foregroundStyle(AppTheme.Colors.primary)
                             if hasActiveFilters {
                                 Circle()
                                     .fill(AppTheme.Colors.danger)
@@ -139,7 +139,7 @@ struct LOApplicationsListScreen: View {
                             } label: {
                                 Text("Clear All")
                                     .font(AppTheme.Font.footnote.bold())
-                                    .foregroundColor(AppTheme.Colors.danger)
+                                    .foregroundStyle(AppTheme.Colors.danger)
                             }
                         }
                     }
@@ -147,7 +147,7 @@ struct LOApplicationsListScreen: View {
 
                 Text("\(filteredApplications.count) applications found")
                     .font(AppTheme.Font.subhead.bold())
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
 
                 if filteredApplications.isEmpty {
                     LOEmptyStateView(
@@ -233,11 +233,11 @@ struct LOApplicationsListScreen: View {
 //                        } label: {
 //                            HStack {
 //                                Text(order.rawValue)
-//                                    .foregroundColor(AppTheme.Colors.textPrimary)
+//                                    .foregroundStyle(AppTheme.Colors.textPrimary)
 //                                Spacer()
 //                                if sortOrder == order {
 //                                    Image(systemName: "checkmark")
-//                                        .foregroundColor(AppTheme.Colors.primary)
+//                                        .foregroundStyle(AppTheme.Colors.primary)
 //                                }
 //                            }
 //                        }

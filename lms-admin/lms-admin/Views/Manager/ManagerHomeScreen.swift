@@ -111,9 +111,7 @@ struct ManagerHomeScreen: View {
                     
                     // MARK: - Weekly Disbursals Chart
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Weekly Disbursals")
-                            .font(.headline)
-                            .foregroundStyle(.primary)
+                        SectionLabel(text: "Weekly Disbursals")
                         
                         Chart {
                             let gradient = LinearGradient(
@@ -174,45 +172,24 @@ struct ManagerHomeScreen: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    HStack(spacing: 14) {
-                        // Notification bell with badge
-                        Button(action: {
-                            showingNotifications = true
-                        }) {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: "bell.fill")
-                                    .font(.body)
-                                    .foregroundStyle(.black)
-                                    
-                                if notificationViewModel.hasUnread {
-                                    Circle()
-                                        .fill(Color.red)
-                                        .frame(width: 8, height: 8)
-                                        .offset(x: 2, y: -2)
-                                }
-                            }
-                        }
-                        
-                        // Profile avatar circle
-                        NavigationLink(destination: profileSheetView) {
-                            ZStack {
-                                Circle()
-                                    .stroke(.black, lineWidth: 1.5)
-                                    .frame(width: 32, height: 32)
-                                
-                                Image(systemName: "person.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.black)
-                            }
-                        }
-                    }
-                    .padding(14)
+                ToolbarItem(placement: .topBarTrailing) {
+                    LONavigationTopBarActions(
+                        unreadCount: notificationViewModel.unreadCount,
+                        onBell: { showingNotifications = true },
+                        onProfile: { showingProfile = true }
+                    )
                 }
             }
-            .sheet(isPresented: $showingNotifications) {
+            .sheet(isPresented: $showingNotifications, onDismiss: {
+                Task {
+                    await notificationViewModel.refreshUnreadCount()
+                }
+            }) {
                 LONotificationsScreen(notificationViewModel: notificationViewModel)
-                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .navigationDestination(isPresented: $showingProfile) {
+                profileSheetView
             }
         }
     }
@@ -287,9 +264,12 @@ struct ManagerHomeScreen: View {
                 }) {
                     HStack {
                         Spacer()
-                        Text("Log Out")
-                            .foregroundStyle(.red)
-                            .fontWeight(.medium)
+                        HStack(spacing: 8) {
+                            Text("Log Out")
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                        }
+                        .foregroundStyle(.red)
+                        .fontWeight(.medium)
                         Spacer()
                     }
                 }
@@ -319,15 +299,14 @@ struct ManagerHomeScreen: View {
         HStack(alignment: .top) {
             
             // Left side: Greeting and manager name
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.greetingText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                 
                 Text(viewModel.managerName)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
             }
             
             Spacer()

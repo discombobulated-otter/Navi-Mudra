@@ -28,19 +28,19 @@ struct LOApplicationDetailScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(application.borrower.name)
                             .font(AppTheme.Font.title.bold())
-                            .foregroundColor(AppTheme.Colors.textPrimary)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
                         Text("Customer ID: \(application.id)")
                             .font(AppTheme.Font.subhead)
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                         HStack(spacing: 16) {
                             Label(currentApplication.loanType.rawValue, systemImage: "building.columns")
                             Label(currentApplication.tenure, systemImage: "calendar")
                         }
                         .font(AppTheme.Font.footnote)
-                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                         Text(currentApplication.amount)
                             .font(.system(size: 34, weight: .bold))
-                            .foregroundColor(AppTheme.Colors.primary)
+                            .foregroundStyle(AppTheme.Colors.primary)
                     }
 
                     // Tab picker
@@ -161,21 +161,21 @@ extension LOApplicationDetailScreen {
                                 .frame(width: 40, height: 40)
                             Image(systemName: doc.status.icon)
                                 .font(.system(size: 16))
-                                .foregroundColor(doc.status.color)
+                                .foregroundStyle(doc.status.color)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(doc.name)
                                 .font(.system(size: 15, weight: .semibold))
-                                .foregroundColor(AppTheme.Colors.textPrimary)
+                                .foregroundStyle(AppTheme.Colors.textPrimary)
                             Text(doc.type)
                                 .font(.system(size: 12))
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         Spacer()
                         LOStatusBadge(text: doc.status.rawValue, color: doc.status.color)
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
                     .padding()
                     .background(AppTheme.Colors.surface)
@@ -190,7 +190,7 @@ extension LOApplicationDetailScreen {
             if currentApplication.emiRecords.isEmpty {
                 Text("No EMI schedule available.")
                     .font(.subheadline)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding()
             } else {
@@ -200,15 +200,15 @@ extension LOApplicationDetailScreen {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(record.month)
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                             if let pd = record.paidDate {
                                 Text("Paid on \(pd)")
                                     .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             } else {
                                 Text("Due on \(record.dueDate)")
                                     .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                         
@@ -218,7 +218,7 @@ extension LOApplicationDetailScreen {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(record.amount)
                                 .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(.primary)
+                                .foregroundStyle(.primary)
                             
                             LOStatusBadge(text: record.status.rawValue, color: record.status.color)
                         }
@@ -305,11 +305,11 @@ extension LOApplicationDetailScreen {
     var creditScoreBar: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Credit Score").foregroundColor(AppTheme.Colors.textSecondary)
+                Text("Credit Score").foregroundStyle(AppTheme.Colors.textSecondary)
                 Spacer()
                 Text("\(currentApplication.riskProfile.creditScore)")
                     .font(.headline.bold())
-                    .foregroundColor(creditScoreColor)
+                    .foregroundStyle(creditScoreColor)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -319,9 +319,9 @@ extension LOApplicationDetailScreen {
             }
             .frame(height: 10)
             HStack {
-                Text("300").font(.caption2).foregroundColor(AppTheme.Colors.textSecondary)
+                Text("300").font(.caption2).foregroundStyle(AppTheme.Colors.textSecondary)
                 Spacer()
-                Text("900").font(.caption2).foregroundColor(AppTheme.Colors.textSecondary)
+                Text("900").font(.caption2).foregroundStyle(AppTheme.Colors.textSecondary)
             }
         }
     }
@@ -337,11 +337,11 @@ struct LORiskFactorBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(label).font(.system(size: 13)).foregroundColor(AppTheme.Colors.textSecondary)
+                Text(label).font(.system(size: 13)).foregroundStyle(AppTheme.Colors.textSecondary)
                 Spacer()
                 Text(String(format: "%.0f%%", value * 100))
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -373,7 +373,7 @@ extension LOApplicationDetailScreen {
                     )
                 } label: {
                     LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
-                        .cornerRadius(50)
+                        .clipShape(Capsule())
                 }
             }
 

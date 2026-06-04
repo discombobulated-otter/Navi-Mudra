@@ -93,29 +93,29 @@ struct LOKYCHubScreen: View {
                     .fill(hasRejected ? AppTheme.Colors.danger.opacity(0.1) : AppTheme.Colors.primaryLight)
                     .frame(width: 44, height: 44)
                 Image(systemName: "person.fill")
-                    .foregroundColor(hasRejected ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                    .foregroundStyle(hasRejected ? AppTheme.Colors.danger : AppTheme.Colors.primary)
                     .font(.system(size: 18))
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(profile.borrowerName)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(String(profile.id.prefix(8)))
                     .font(.system(size: 12))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
                 Text("\(verified)/\(total)")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(verified == total ? AppTheme.Colors.success : AppTheme.Colors.warning)
+                    .foregroundStyle(verified == total ? AppTheme.Colors.success : AppTheme.Colors.warning)
                 Text(verified == total ? "Complete" : "Pending")
                     .font(.system(size: 11))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 12))
-                .foregroundColor(AppTheme.Colors.textSecondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
         }
         .padding()
         .background(AppTheme.Colors.surface)
