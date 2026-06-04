@@ -326,6 +326,7 @@ model LoanProduct {
   
   minimumSalary      Float
   minimumCreditScore Int
+  maxDtiRatio        Float                 @default(50.0)
   
   featuresJson       String?               // JSON string
   isActive           Boolean               @default(true)

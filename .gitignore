@@ -133,3 +133,4 @@ temp/
 
 # Kiro
 .kiro/
+.agents/

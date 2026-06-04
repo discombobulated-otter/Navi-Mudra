@@ -65,10 +65,25 @@ struct LoanApplicationFlowView: View {
             }
         }
         .alert("Exit loan application?", isPresented: $showExitAlert) {
-            Button("Discard", role: .destructive) { dismiss() }
-            Button("Continue filling", role: .cancel) {}
+            if let draft = flowVM.draftApplication {
+                Button("Delete Draft", role: .destructive) {
+                    Task {
+                        try? await borrowerVM.deleteDraftApplication(draft)
+                        dismiss()
+                    }
+                }
+                Button("Save & Exit") { dismiss() }
+                Button("Continue filling", role: .cancel) {}
+            } else {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Continue filling", role: .cancel) {}
+            }
         } message: {
-            Text("Your progress won't be saved.")
+            if flowVM.draftApplication != nil {
+                Text("You can delete this draft or save your progress to continue later.")
+            } else {
+                Text("Your progress won't be saved.")
+            }
         }
         // Full-screen confirmation overlay when submitted
         .fullScreenCover(isPresented: $flowVM.isSubmitted) {
@@ -316,7 +331,15 @@ private struct LoanDetailsStepView: View {
                                      highlight: true,
                                      color: loanAccentColor(product.loanType))
                         Divider()
-                        EMISummaryRow(label: "Interest rate", value: "\(String(format: "%.1f", product.interestRate))% p.a.")
+                        EMISummaryRow(label: "Interest rate", value: "\(String(format: "%.2f", product.interestRate))% p.a.")
+                        if product.penaltyRate > 0 {
+                            Divider()
+                            EMISummaryRow(label: "Penalty rate", value: "+\(String(format: "%.2f", product.penaltyRate))% p.a.",
+                                         color: .orange)
+                            Divider()
+                            EMISummaryRow(label: "Effective rate",
+                                         value: "\(String(format: "%.2f", product.interestRate + product.penaltyRate))% p.a.")
+                        }
                         Divider()
                         EMISummaryRow(label: "Processing fee", value: "₹\(Int(product.processingFee).inrFormatted)")
                         Divider()
@@ -341,19 +364,11 @@ private struct LoanDetailsStepView: View {
     }
 
     private var tenureDisplay: String {
-        let years = flowVM.tenureMonths / 12
-        let months = flowVM.tenureMonths % 12
-        if months == 0 { return "\(years) yr" }
-        if years == 0 { return "\(months) mo" }
-        return "\(years) yr \(months) mo"
+        "\(flowVM.tenureMonths) months"
     }
 
     private func tenureLabel(_ months: Int) -> String {
-        let y = months / 12
-        let m = months % 12
-        if m == 0 { return "\(y) yr" }
-        if y == 0 { return "\(m) mo" }
-        return "\(y) yr \(m) mo"
+        "\(months) months"
     }
 
 }
@@ -480,19 +495,42 @@ private struct PersonalDetailsStepView: View {
                         Divider().padding(.leading, 44)
                         FormRow(label: "Existing EMIs/month (₹)", icon: "arrow.triangle.2.circlepath",
                                 text: $flowVM.existingDebts, placeholder: "0 if none", keyboard: .numberPad)
+                        Divider().padding(.leading, 44)
+                        FormRow(label: "Credit score", icon: "speedometer",
+                                text: $flowVM.creditScoreText, placeholder: "e.g. 750", keyboard: .numberPad,
+                                showError: showValidation && flowVM.creditScoreText.trimmed.isEmpty,
+                                errorMsg: "Required")
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
-
-                .padding(.horizontal, 16).padding(.bottom, 32)
+                
+                // ── Eligibility Error ─────────────────────────────────────
+                if showValidation, let error = flowVM.eligibilityErrorText {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Text(error)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .background(Color.red.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 32)
         }
         .safeAreaInset(edge: .bottom) {
             FlowContinueButton(title: "Continue to documents",
                                accentColor: loanAccentColor(flowVM.product.loanType)) {
-                showValidation = true
-                guard flowVM.isPersonalDetailsValid else { return }
-                withAnimation { flowVM.goNext() }
+                withAnimation { 
+                    showValidation = true
+                    if flowVM.isPersonalDetailsValid && flowVM.isEligible {
+                        flowVM.goNext() 
+                    }
+                }
             }
         }
     }
@@ -591,97 +629,15 @@ private struct UploadDocumentsStepView: View {
                 // ── Document rows ─────────────────────────────────
                 VStack(spacing: 0) {
                     ForEach(flowVM.requiredDocuments) { req in
-                        let uploaded = flowVM.uploadedItem(for: req)
-                        let isUploaded = uploaded != nil
-
-                        HStack(spacing: 12) {
-                            // Left: Icon
-                            Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.text")
-                                .font(.system(size: 20))
-                                .foregroundStyle(isUploaded ? .green : accent)
-                                .frame(width: 28)
-
-                            // Middle: Text
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 5) {
-                                    Text(req.displayName)
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color(.label))
-                                    if req.isMandatory {
-                                        Text("*")
-                                            .font(.subheadline.bold())
-                                            .foregroundStyle(.red)
-                                    }
-                                }
-                                if isUploaded {
-                                    Text(uploaded?.fileName ?? "Uploaded")
-                                        .font(.caption)
-                                        .foregroundStyle(.green)
-                                        .lineLimit(1)
-                                } else {
-                                    Text(req.hint)
-                                        .font(.caption)
-                                        .foregroundStyle(Color(.secondaryLabel))
-                                        .lineLimit(1)
-                                }
-                            }
-
-                            Spacer()
-
-                            // Right: Action buttons
-                            HStack(spacing: 10) {
-                                // Info button
-                                Button {
-                                    infoDocument = req
-                                } label: {
-                                    Image(systemName: "info.circle")
-                                        .font(.system(size: 16))
-                                        .foregroundStyle(Color(.systemGray))
-                                }
-                                .buttonStyle(.plain)
-
-                                if isUploaded {
-                                    Button {
-                                        pickingFor = req
-                                        showSourcePicker = true
-                                    } label: {
-                                        Image(systemName: "arrow.triangle.2.circlepath")
-                                            .font(.system(size: 14))
-                                            .foregroundStyle(accent)
-                                    }
-                                    .buttonStyle(.plain)
-
-                                    Button {
-                                        flowVM.removeDocument(for: req)
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .font(.system(size: 14))
-                                            .foregroundStyle(Color(.systemGray))
-                                    }
-                                    .buttonStyle(.plain)
-                                } else {
-                                    Button {
-                                        pickingFor = req
-                                        showSourcePicker = true
-                                    } label: {
-                                        Text("Upload")
-                                            .font(.footnote.bold())
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 7)
-                                            .background(accent)
-                                            .clipShape(Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-
-                        if req.id != flowVM.requiredDocuments.last?.id {
-                            Divider().padding(.leading, 56)
-                        }
+                        DocumentUploadRowView(
+                            req: req,
+                            flowVM: flowVM,
+                            accent: accent,
+                            infoDocument: $infoDocument,
+                            pickingFor: $pickingFor,
+                            showPhotoPicker: $showPhotoPicker,
+                            showFilePicker: $showFilePicker
+                        )
                     }
                 }
                 .background(Color(.systemBackground))
@@ -725,19 +681,6 @@ private struct UploadDocumentsStepView: View {
         } message: {
             Text(infoDocument?.hint ?? "")
         }
-        // Source picker: Gallery or Files
-        .confirmationDialog("Upload from", isPresented: $showSourcePicker, titleVisibility: .visible) {
-            Button("Photo Library") {
-                showPhotoPicker = true
-            }
-            Button("Files") {
-                showFilePicker = true
-            }
-            Button("Cancel", role: .cancel) {
-                pickingFor = nil
-            }
-        }
-
         .photosPicker(
             isPresented: $showPhotoPicker,
             selection: $photosItem,
@@ -1147,4 +1090,121 @@ extension Int {
 
 private extension String {
     var trimmed: String { trimmingCharacters(in: .whitespaces) }
+}
+
+private struct DocumentUploadRowView: View {
+    let req: LoanDocumentRequirement
+    let flowVM: LoanApplicationFlowViewModel
+    let accent: Color
+    @Binding var infoDocument: LoanDocumentRequirement?
+    @Binding var pickingFor: LoanDocumentRequirement?
+    @Binding var showPhotoPicker: Bool
+    @Binding var showFilePicker: Bool
+    
+    @State private var showLocalPicker = false
+
+    var body: some View {
+        let uploaded = flowVM.uploadedItem(for: req)
+        let isUploaded = uploaded != nil
+        
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                // Left: Icon
+                Image(systemName: isUploaded ? "checkmark.circle.fill" : "doc.text")
+                    .font(.system(size: 20))
+                    .foregroundStyle(isUploaded ? .green : accent)
+                    .frame(width: 28)
+
+                // Middle: Text
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(req.displayName)
+                            .font(.subheadline)
+                            .foregroundStyle(Color(.label))
+                        if req.isMandatory {
+                            Text("*")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    if isUploaded {
+                        Text(uploaded?.fileName ?? "Uploaded")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                            .lineLimit(1)
+                    } else {
+                        Text(req.hint)
+                            .font(.caption)
+                            .foregroundStyle(Color(.secondaryLabel))
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer()
+
+                // Right: Action buttons
+                HStack(spacing: 10) {
+                    // Info button
+                    Button {
+                        infoDocument = req
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 16))
+                            .foregroundStyle(Color(.systemGray))
+                    }
+                    .buttonStyle(.plain)
+
+                    if isUploaded {
+                        Button {
+                            pickingFor = req
+                            showLocalPicker = true
+                        } label: {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                                .font(.system(size: 14))
+                                .foregroundStyle(accent)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            flowVM.removeDocument(for: req)
+                        } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Color(.systemGray))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Button {
+                            pickingFor = req
+                            showLocalPicker = true
+                        } label: {
+                            Text("Upload")
+                                .font(.footnote.bold())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 7)
+                                .background(accent)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .confirmationDialog("Upload from", isPresented: $showLocalPicker, titleVisibility: .visible) {
+                Button("Photo Library") {
+                    showPhotoPicker = true
+                }
+                Button("Files") {
+                    showFilePicker = true
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+
+            if req.id != flowVM.requiredDocuments.last?.id {
+                Divider().padding(.leading, 56)
+            }
+        }
+    }
 }

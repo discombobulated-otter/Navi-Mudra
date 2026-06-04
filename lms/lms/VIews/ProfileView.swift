@@ -501,7 +501,9 @@ private struct KYCStatusBadge: View {
         switch status {
         case .verified:
             return ("KYC Verified", "checkmark.circle.fill", AppTheme.Colors.success, AppTheme.Colors.successLight)
-        case .pending, .submitted:
+        case .submitted:
+            return ("KYC Submitted", "clock.badge.checkmark.fill", AppTheme.Colors.primary, AppTheme.Colors.primaryLight)
+        case .pending:
             return ("KYC Pending", "clock.fill", AppTheme.Colors.warning, Color(hex: "FFF3E0"))
         case .reuploadRequired:
             return ("Re-upload Required", "arrow.up.doc.fill", AppTheme.Colors.danger, Color(hex: "FFEBEB"))

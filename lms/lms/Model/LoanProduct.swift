@@ -20,6 +20,7 @@ public struct LoanProduct: Codable, Identifiable, Equatable {
 
     public var minimumSalary: Double
     public var minimumCreditScore: Int
+    public var maxDtiRatio: Double
 
     public var featuresJson: String? // JSON blob — parse client-side as needed
     public var isActive: Bool

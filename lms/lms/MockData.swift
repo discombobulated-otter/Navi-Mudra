@@ -635,6 +635,7 @@ extension MockData.LoanTypeItem {
             penaltyRate: 2.0,
             minimumSalary: 15_000,
             minimumCreditScore: 650,
+            maxDtiRatio: 50,
             featuresJson: nil,
             isActive: true,
             createdAt: Date(),

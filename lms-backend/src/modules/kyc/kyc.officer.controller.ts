@@ -195,6 +195,33 @@ export class KycOfficerController {
         recipientEmail: (document as any).kycProfile.borrower.user.email,
         recipientName: (document as any).kycProfile.borrower.user.name || (document as any).kycProfile.borrower.firstName,
       });
+    } else if (verificationStatus === 'approved') {
+      // Check if all documents for this profile are now approved
+      const allDocs = await prisma.kYCDocument.findMany({
+        where: { kycProfileId: document.kycProfileId },
+      });
+      
+      const allApproved = allDocs.every(d => d.verificationStatus === 'approved');
+      
+      if (allApproved) {
+        await prisma.kYCProfile.update({
+          where: { id: document.kycProfileId },
+          data: {
+            overallStatus: 'verified',
+            verifiedAt: new Date(),
+          },
+        });
+
+        const { createNotification } = require('../../services/notification.service');
+        await createNotification({
+          recipientId: document.kycProfile.borrower.userId,
+          type: 'general',
+          title: 'KYC Approved',
+          message: 'All your KYC documents have been successfully verified.',
+          recipientEmail: (document as any).kycProfile.borrower.user.email,
+          recipientName: (document as any).kycProfile.borrower.user.name || (document as any).kycProfile.borrower.firstName,
+        });
+      }
     }
 
     // Audit

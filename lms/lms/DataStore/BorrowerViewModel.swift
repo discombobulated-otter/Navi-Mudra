@@ -86,7 +86,8 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            await MainActor.run { self.loanProducts = products }
+            let activeProducts = products.filter { $0.isActive && !$0.isClosed }
+            await MainActor.run { self.loanProducts = activeProducts }
         } catch {
             print("Failed to fetch loan products: \(error)")
         }
@@ -434,6 +435,20 @@ public final class BorrowerViewModel {
         }
     }
 
+    /// Deletes a draft loan application from the server and removes it locally.
+    /// Only draft applications can be deleted by the borrower.
+    public func deleteDraftApplication(_ application: LoanApplication) async throws {
+        guard application.status == .draft else {
+            throw BorrowerError.applicationIncomplete
+        }
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(application.id.uuidString)",
+            method: "DELETE",
+            requiresAuth: true
+        )
+        session.applications.removeAll { $0.id == application.id }
+    }
+
     public func fetchProducts() async {
         do {
             let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(
@@ -441,7 +456,7 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            dataStore.products = fetchedProducts
+            dataStore.products = fetchedProducts.filter { $0.isActive && !$0.isClosed }
         } catch {
             print("Failed to fetch products: \(error)")
         }
@@ -471,6 +486,7 @@ public final class BorrowerViewModel {
         await fetchApplications()
         await fetchActiveLoans()
         await fetchLoanProducts()
+        await fetchProducts()
         hasLoadedHome = true
     }
     

@@ -60,20 +60,19 @@ struct HistoryView: View {
                 .padding(.bottom, 12)
 
                 // ── Content
-                ScrollView {
-                    VStack(spacing: 10) {
-                        switch selectedSegment {
-                        case .payment:
-                            PaymentHistorySection(items: allEMIHistory, viewModel: viewModel)
-                        case .loan:
-                            LoanHistorySection(items: loanHistory) { app in
-                                selectedApplication = app
-                            }
-                        }
+                List {
+                    switch selectedSegment {
+                    case .payment:
+                        PaymentHistorySection(items: allEMIHistory, viewModel: viewModel)
+                    case .loan:
+                        LoanHistorySection(items: loanHistory, onSelectApp: { app in
+                            selectedApplication = app
+                        }, viewModel: viewModel)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 32)
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .padding(.bottom, 32)
                 .refreshable {
                     await viewModel.fetchActiveLoans()
                     await viewModel.fetchApplications()
@@ -115,9 +114,15 @@ private struct PaymentHistorySection: View {
                 count: items.filter { $0.emi.status == .paid }.count,
                 unit: "EMI"
             )
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
 
             ForEach(items, id: \.emi.id) { item in
                 PaymentRow(emi: item.emi, application: item.application, viewModel: viewModel)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
             }
         }
     }
@@ -275,37 +280,91 @@ struct ShareSheet: UIViewControllerRepresentable {
 private struct LoanHistorySection: View {
     let items: [(application: LoanApplication, activeLoan: ActiveLoan?)]
     let onSelectApp: (LoanApplication) -> Void
+    var viewModel: BorrowerViewModel
+
+    @State private var appToDelete: LoanApplication? = nil
+    @State private var isDeletingDraft = false
+    @State private var deleteError: String? = nil
 
     var body: some View {
-        if items.isEmpty {
-            EmptyHistoryView(
-                icon: "doc.text",
-                title: "No loans yet",
-                subtitle: "Your loan applications and history will appear here."
-            )
-        } else {
-            HistorySummaryRow(
-                label: "Total Borrowed",
-                value: "₹\(Int(items.reduce(0.0) { $0 + $1.application.requestedAmount }).formatted())",
-                count: items.count,
-                unit: "Loan"
-            )
+        Group {
+            if items.isEmpty {
+                EmptyHistoryView(
+                    icon: "doc.text",
+                    title: "No loans yet",
+                    subtitle: "Your loan applications and history will appear here."
+                )
+            } else {
+                HistorySummaryRow(
+                    label: "Total Borrowed",
+                    value: "₹\(Int(items.reduce(0.0) { $0 + $1.application.requestedAmount }).formatted())",
+                    count: items.count,
+                    unit: "Loan"
+                )
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
 
-            ForEach(items, id: \.application.id) { item in
-                if let activeLoan = item.activeLoan {
-                    NavigationLink(value: activeLoan.id) {
-                        LoanRow(application: item.application, activeLoan: item.activeLoan)
+                ForEach(items, id: \.application.id) { item in
+                    Group {
+                        if let activeLoan = item.activeLoan {
+                            LoanRow(application: item.application, activeLoan: item.activeLoan)
+                                .overlay {
+                                    NavigationLink(value: activeLoan.id) {
+                                        EmptyView()
+                                    }
+                                    .opacity(0)
+                                }
+                        } else {
+                            Button {
+                                onSelectApp(item.application)
+                            } label: {
+                                LoanRow(application: item.application, activeLoan: item.activeLoan)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    Button {
-                        onSelectApp(item.application)
-                    } label: {
-                        LoanRow(application: item.application, activeLoan: item.activeLoan)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if item.application.status == .draft {
+                            Button(role: .destructive) {
+                                appToDelete = item.application
+                            } label: {
+                                Label("Delete", systemImage: "trash.fill")
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                 }
             }
+        }
+        .alert("Delete Draft?", isPresented: Binding(
+            get: { appToDelete != nil },
+            set: { if !$0 { appToDelete = nil } }
+        )) {
+            Button("Cancel", role: .cancel) { appToDelete = nil }
+            Button("Delete", role: .destructive) {
+                guard let app = appToDelete else { return }
+                appToDelete = nil
+                Task {
+                    do {
+                        try await viewModel.deleteDraftApplication(app)
+                    } catch {
+                        deleteError = error.localizedDescription
+                    }
+                }
+            }
+        } message: {
+            Text("This draft loan application will be permanently deleted. This cannot be undone.")
+        }
+        .alert("Deletion Failed", isPresented: Binding(
+            get: { deleteError != nil },
+            set: { if !$0 { deleteError = nil } }
+        )) {
+            Button("OK", role: .cancel) { deleteError = nil }
+        } message: {
+            Text(deleteError ?? "")
         }
     }
 }
@@ -468,6 +527,9 @@ private struct EmptyHistoryView: View {
             Spacer(minLength: 80)
         }
         .frame(maxWidth: .infinity)
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
     }
 }
 

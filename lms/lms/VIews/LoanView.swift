@@ -137,7 +137,10 @@ struct LoanView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: "EMI Calculator")
 
-                        EMICalculatorView()
+                        EMICalculatorView(
+                            selectedProduct: selectedProduct,
+                            allProducts: viewModel.loanProducts
+                        )
                     }
                 }
                 .padding(.horizontal, 16)
@@ -151,6 +154,7 @@ struct LoanView: View {
             .task {
                 guard !hasLoadedProducts else { return }
                 await viewModel.fetchLoanProducts()
+                await viewModel.fetchProducts()
                 // Default selection once loaded
                 if selectedProduct == nil, let first = viewModel.loanProducts.first {
                     selectedProduct = first
@@ -163,6 +167,11 @@ struct LoanView: View {
             }
             .refreshable {
                 await viewModel.fetchLoanProducts()
+                await viewModel.fetchProducts()
+                // Update the selected product to the newly fetched instance so UI reflects changes
+                if let current = selectedProduct {
+                    selectedProduct = viewModel.loanProducts.first(where: { $0.id == current.id }) ?? current
+                }
             }
             .navigationDestination(isPresented: $showAllCategories) {
                 AllLoanCategoriesPage(

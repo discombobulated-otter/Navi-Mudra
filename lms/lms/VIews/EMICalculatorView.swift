@@ -60,6 +60,8 @@ private let heroGradient = LinearGradient(
 // MARK: - EMI Calculator View
 
 struct EMICalculatorView: View {
+    var selectedProduct: LoanProduct?
+    var allProducts: [LoanProduct] = []
     @State private var calcVM = EMICalculatorViewModel()
     @State private var showLoanTypePicker = false
     @State private var loanAmountText: String = "500000"
@@ -101,6 +103,30 @@ struct EMICalculatorView: View {
             }
             .background(Color.white)
         }
+        .onAppear {
+            calcVM.allProducts = allProducts
+            if let p = selectedProduct {
+                calcVM.selectedProduct = p
+                calcVM.selectedLoanType = p.loanType
+                loanAmountText = String(format: "%.0f", calcVM.loanAmount)
+            }
+        }
+        .onChange(of: selectedProduct) { _, newProduct in
+            if let p = newProduct {
+                calcVM.selectedProduct = p
+                calcVM.selectedLoanType = p.loanType
+                loanAmountText = String(format: "%.0f", calcVM.loanAmount)
+            }
+        }
+        .onChange(of: allProducts) { _, products in
+            calcVM.allProducts = products
+            // Re-select to pick up any updated rates
+            if let current = calcVM.selectedProduct,
+               let refreshed = products.first(where: { $0.id == current.id }) {
+                calcVM.selectedProduct = refreshed
+            }
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color(hex: "7B5FFF").opacity(0.15), radius: 16, x: 0, y: 6)
         .onTapGesture { amountFocused = false }
@@ -126,14 +152,16 @@ struct EMICalculatorView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 12)
 
-            // Rate breakdown pill
+            // Rate breakdown pill — Interest Rate + Penalty Rate = Effective Rate
             HStack(spacing: 0) {
-                rateColumn(label: "Base Rate", value: BLRConfig.baseRate.percentFormatted, color: .white)
+                rateColumn(label: "Interest Rate", value: calcVM.interestRate.percentFormatted, color: .white)
                 operatorSign("+")
                 rateColumn(
-                    label: "Margin",
-                    value: marginSignedText(calcVM.appliedMargin),
-                    color: calcVM.appliedMargin < 0 ? cGreenLt : cAmberLt
+                    label: "Penalty Rate",
+                    value: calcVM.penaltyRate > 0
+                        ? String(format: "+%.2f%%", calcVM.penaltyRate)
+                        : "0.00%",
+                    color: calcVM.penaltyRate > 0 ? cAmberLt : cGreenLt
                 )
                 operatorSign("=")
                 rateColumn(label: "Effective", value: calcVM.effectiveRate.percentFormatted, color: .white)
@@ -145,7 +173,7 @@ struct EMICalculatorView: View {
             .animation(.spring(duration: 0.3), value: calcVM.effectiveRate)
 
             // Caption
-            Text("Base Lending Rate (BLR) as of May 2026")
+            Text(calcVM.selectedProduct != nil ? "Rates sourced from product details" : "Select a loan category to see rates")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(.white.opacity(0.6))
 
@@ -201,31 +229,72 @@ struct EMICalculatorView: View {
             .buttonStyle(.plain)
             .sheet(isPresented: $showLoanTypePicker) {
                 NavigationStack {
-                    List(LoanType.allCases, id: \.self) { type in
-                        Button {
-                            withAnimation(.spring(duration: 0.3)) {
-                                calcVM.selectedLoanType = type
-                                calcVM.onLoanTypeChanged()
-                            }
-                            showLoanTypePicker = false
-                        } label: {
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    Circle()
-                                        .fill(cIconBg)
-                                        .frame(width: 36, height: 36)
-                                    Image(systemName: type.iconName)
-                                        .font(.system(size: 15))
-                                        .foregroundColor(cPurple)
+                    List {
+                        // Show products from the backend if available; otherwise fall back to all loan types
+                        if !calcVM.allProducts.isEmpty {
+                            ForEach(calcVM.allProducts) { product in
+                                Button {
+                                    withAnimation(.spring(duration: 0.3)) {
+                                        calcVM.selectedProduct = product
+                                        calcVM.selectedLoanType = product.loanType
+                                        loanAmountText = String(format: "%.0f", calcVM.loanAmount)
+                                    }
+                                    showLoanTypePicker = false
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        ZStack {
+                                            Circle()
+                                                .fill(cIconBg)
+                                                .frame(width: 36, height: 36)
+                                            Image(systemName: product.loanType.iconName)
+                                                .font(.system(size: 15))
+                                                .foregroundColor(cPurple)
+                                        }
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(product.name)
+                                                .font(.system(size: 16, weight: .medium))
+                                                .foregroundColor(.primary)
+                                            Text(String(format: "%.2f%% p.a.", product.interestRate))
+                                                .font(.system(size: 12))
+                                                .foregroundColor(.secondary)
+                                        }
+                                        Spacer()
+                                        if calcVM.selectedProduct?.id == product.id {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 14, weight: .bold))
+                                                .foregroundColor(cPurple)
+                                        }
+                                    }
                                 }
-                                Text(type.displayName)
-                                    .font(.system(size: 16, weight: .medium))
-                                    .foregroundColor(.primary)
-                                Spacer()
-                                if calcVM.selectedLoanType == type {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(cPurple)
+                            }
+                        } else {
+                            ForEach(LoanType.allCases, id: \.self) { type in
+                                Button {
+                                    withAnimation(.spring(duration: 0.3)) {
+                                        calcVM.selectedLoanType = type
+                                        calcVM.onLoanTypeChanged()
+                                    }
+                                    showLoanTypePicker = false
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        ZStack {
+                                            Circle()
+                                                .fill(cIconBg)
+                                                .frame(width: 36, height: 36)
+                                            Image(systemName: type.iconName)
+                                                .font(.system(size: 15))
+                                                .foregroundColor(cPurple)
+                                        }
+                                        Text(type.displayName)
+                                            .font(.system(size: 16, weight: .medium))
+                                            .foregroundColor(.primary)
+                                        Spacer()
+                                        if calcVM.selectedLoanType == type {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 14, weight: .bold))
+                                                .foregroundColor(cPurple)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -234,11 +303,11 @@ struct EMICalculatorView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .navigationBarTrailing) {
-							Button { showLoanTypePicker = false
-							} label: {
-								Image(systemName: "checkmark")
-							}
-								.buttonStyle(.glassProminent)
+                            Button { showLoanTypePicker = false
+                            } label: {
+                                Image(systemName: "checkmark")
+                            }
+                            .buttonStyle(.glassProminent)
                         }
                     }
                 }
@@ -390,12 +459,8 @@ struct EMICalculatorView: View {
         months >= 12 ? "\(months / 12)yr" : "\(months)mo"
     }
 
-    private func marginSignedText(_ margin: Double) -> String {
-        margin < 0
-            ? String(format: "−%.2f%%", abs(margin))
-            : String(format: "+%.2f%%", margin)
-    }
 }
+
 
 // MARK: - Previews
 
