@@ -155,7 +155,8 @@ struct KYCFormView: View {
         let validPermanentPincode = permanentPincode.count == 6 && Int(permanentPincode) != nil
         let validPermanentAddress = !permanentAddressLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !permanentCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !permanentState.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !permanentState.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !permanentPincode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         
         // Validate current address
         let currentLine1 = isCurrentSameAsPermanent ? permanentAddressLine1 : currentAddressLine1
@@ -166,7 +167,8 @@ struct KYCFormView: View {
         let validCurrentPincode = currentPincodeVal.count == 6 && Int(currentPincodeVal) != nil
         let validCurrentAddress = !currentLine1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !currentCityVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !currentStateVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !currentStateVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !currentPincodeVal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         
         let docs = viewModel.session.kycProfile?.documents ?? []
         
@@ -1082,12 +1084,10 @@ struct KYCFormView: View {
                         }
                     }
                     
-                    if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" }) {
-                        if existingPan.reuploadRequired, let pUrl = panUrl {
+                    if let pUrl = panUrl {
+                        if let existingPan = viewModel.session.kycProfile?.documents.first(where: { $0.documentType == "PAN Card" && $0.reuploadRequired }) {
                             try await viewModel.reuploadKYCDocument(documentId: existingPan.id, documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
-                        }
-                    } else {
-                        if let pUrl = panUrl {
+                        } else {
                             try await viewModel.uploadKYCDocument(documentType: "PAN Card", documentUrl: pUrl, filename: "pan.jpg")
                         }
                     }

@@ -389,20 +389,9 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Get or create application on server
-            var app: LoanApplication
-            if let existingId = existingApplicationId,
-               let existingApp = vm.session.applications.first(where: { $0.id == existingId }) {
-                app = existingApp
-            } else {
-                app = try await vm.createLoanApplicationOnServer(
-                    productId: product.id,
-                    requestedAmount: requestedAmount,
-                    tenureMonths: tenureMonths
-                )
-            }
-
-            // 2. Persist any edits the user made in Step 2 back to the KYC profile
+            // 1. Persist any edits the user made in Step 2 back to the KYC profile FIRST
+            // This is critical because creating the application on the server validates
+            // minimum salary based on the KYC profile.
             if var updatedProfile = vm.session.profile {
                 updatedProfile.occupation   = occupation.isEmpty ? updatedProfile.occupation : occupation
                 updatedProfile.companyName  = companyName.isEmpty ? updatedProfile.companyName : companyName
@@ -415,6 +404,19 @@ final class LoanApplicationFlowViewModel {
                 updatedProfile.currentState   = state.isEmpty   ? updatedProfile.currentState   : state
                 updatedProfile.currentPincode = pincode.isEmpty ? updatedProfile.currentPincode : pincode
                 try? await vm.updateProfile(updatedProfile)
+            }
+
+            // 2. Get or create application on server
+            var app: LoanApplication
+            if let existingId = existingApplicationId,
+               let existingApp = vm.session.applications.first(where: { $0.id == existingId }) {
+                app = existingApp
+            } else {
+                app = try await vm.createLoanApplicationOnServer(
+                    productId: product.id,
+                    requestedAmount: requestedAmount,
+                    tenureMonths: tenureMonths
+                )
             }
 
             // 3. Upload documents to S3 then attach to application
