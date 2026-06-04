@@ -507,7 +507,7 @@ export class ApplicationOfficerController {
       await prisma.kYCProfile.update({
         where: { id: document.kycProfileId },
         data: {
-          overallStatus: verified === true ? 'approved' : 'reupload_required'
+          overallStatus: verified === true ? 'verified' : 'reupload_required'
         }
       });
       updatedDocument = { id, verified, remarks };
