@@ -7,6 +7,7 @@ import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus, ActiveLoanStatus, EMIStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
 import { auditService } from '../audit/audit.service';
+import { suggestInterestRate as suggestInterestRateFromService } from '../../services/ai.service';
 
 export class ApplicationManagerController {
 
@@ -1034,6 +1035,53 @@ export class ApplicationManagerController {
           typeBreakdown
         }
       })
+    );
+  });
+
+  // GET /api/v1/manager/applications/:id/suggest-rate
+  suggestInterestRate = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const managerId = req.user!.userId;
+
+    const manager = await prisma.bankEmployee.findUnique({
+      where: { userId: managerId },
+    });
+
+    if (!manager) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Manager profile not found');
+    }
+
+    const application = await prisma.loanApplication.findUnique({
+      where: { id },
+      include: {
+        loanProduct: true,
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
+    }
+
+    // Default risk score and basic data mapping if some fields are missing
+    const riskScore = application.riskScore || 50;
+    
+    const profile = {
+      loanType: application.loanProduct?.name || 'Personal Loan',
+      amount: application.amount,
+      creditScore: application.creditScore || 700,
+      incomeStability: 'Stable', // Usually pulled from borrower profile
+      repaymentHistory: 'Good',
+      debtToIncomeRatio: 0.35,
+      existingLoans: 1,
+      riskScore: riskScore,
+      productBaseRate: application.loanProduct?.interestRate || 8.0,
+      penaltyRate: application.loanProduct?.penaltyRate || 2.0,
+    };
+
+    const aiSuggestion = await suggestInterestRateFromService(profile);
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Suggested rate generated', aiSuggestion)
     );
   });
 }

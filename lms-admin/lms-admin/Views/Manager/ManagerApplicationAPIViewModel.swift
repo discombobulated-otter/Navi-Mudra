@@ -203,4 +203,22 @@ class ManagerApplicationAPIViewModel {
             return false
         }
     }
+    // MARK: - Fetch Suggested Interest Rate (AI)
+
+    struct AiSuggestionResponse: Codable {
+        let suggestedRate: Double
+        let explanation: String
+    }
+
+    func getSuggestedInterestRate(applicationId: String) async -> (Double, String)? {
+        do {
+            let response: AiSuggestionResponse = try await NetworkService.shared.request(
+                path: "manager/applications/\(applicationId)/suggest-rate"
+            )
+            return (response.suggestedRate, response.explanation)
+        } catch {
+            print("Failed to fetch suggested rate: \(error.localizedDescription)")
+            return nil
+        }
+    }
 }

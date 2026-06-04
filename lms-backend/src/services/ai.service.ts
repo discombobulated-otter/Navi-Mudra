@@ -1,0 +1,92 @@
+import { GoogleGenAI } from '@google/genai';
+import { env } from '../config/env';
+import { ApiError } from '../utils/ApiError';
+
+// Initialize the Google Gen AI client. It automatically picks up GEMINI_API_KEY from environment variables
+// If an API key is not present, we will gracefully fallback to a mocked response.
+const hasApiKey = !!process.env.GEMINI_API_KEY;
+let ai: GoogleGenAI | null = null;
+
+if (hasApiKey) {
+  try {
+    ai = new GoogleGenAI({});
+  } catch (err) {
+    console.error('Failed to initialize Google Gen AI client:', err);
+  }
+}
+
+export interface RiskProfileData {
+  loanType: string;
+  amount: number;
+  creditScore: number;
+  incomeStability: string;
+  repaymentHistory: string;
+  debtToIncomeRatio: number;
+  existingLoans: number;
+  riskScore: number;
+  productBaseRate: number;
+  penaltyRate: number;
+}
+
+export interface AiSuggestion {
+  suggestedRate: number;
+  explanation: string;
+}
+
+export const suggestInterestRate = async (profile: RiskProfileData): Promise<AiSuggestion> => {
+  const minRate = profile.productBaseRate; 
+  const maxRate = profile.productBaseRate + profile.penaltyRate; 
+
+  if (!ai || !hasApiKey) {
+    // Graceful fallback for development if API key is missing
+    // Distribute mock rate between minRate and maxRate based on riskScore (0 to 100)
+    let mockRate = minRate + ((profile.riskScore / 100.0) * profile.penaltyRate);
+    // Round to 1 decimal place
+    mockRate = Math.round(mockRate * 10) / 10;
+    mockRate = Math.min(Math.max(mockRate, minRate), maxRate);
+    
+    return {
+      suggestedRate: mockRate,
+      explanation: "Mocked AI suggestion (API Key missing). Higher risk profile resulted in this rate within allowed product limits.",
+    };
+  }
+
+  const prompt = `
+You are a senior banking risk analyst AI. Based on the following borrower risk profile, suggest an optimal interest rate for their loan.
+CRITICAL INSTRUCTION: The standard base interest rate for this product is ${profile.productBaseRate}%.
+You MUST suggest a rate strictly between ${minRate}% and ${maxRate}%. 
+Do not suggest a rate outside of this range under any circumstances.
+Return ONLY a valid JSON object with exactly two keys: "suggestedRate" (a number, representing the percentage, e.g., 9.5) and "explanation" (a brief 1-2 sentence string explaining why). Do not wrap the JSON in markdown code blocks.
+
+Borrower Profile:
+- Loan Type: ${profile.loanType}
+- Loan Amount: ${profile.amount}
+- Credit Score: ${profile.creditScore} (Higher is better, usually 300-900)
+- Income Stability: ${profile.incomeStability}
+- Repayment History: ${profile.repaymentHistory}
+- Debt-to-Income Ratio: ${profile.debtToIncomeRatio}
+- Existing Loans: ${profile.existingLoans}
+- Computed Risk Score: ${profile.riskScore} (0-100, lower is safer)
+`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+          responseMimeType: 'application/json',
+      }
+    });
+
+    const text = response.text;
+    if (!text) {
+      throw new Error('Empty response from model');
+    }
+
+    const result = JSON.parse(text) as AiSuggestion;
+    return result;
+  } catch (error) {
+    console.error('Error generating AI interest rate suggestion:', error);
+    throw new ApiError(500, 'Failed to generate AI suggestion. Please try again.');
+  }
+};
