@@ -137,11 +137,11 @@ public struct LoanFieldValue: Codable, Identifiable {
 // Removed: isRequired, submittedWithApplication (handled by loan_product_documents.isMandatory)
 
 public struct LoanDocument: Codable, Identifiable {
-    public let id: UUID
+    public let id: String
     public let applicationId: UUID   // FK → loan_applications.id
     public let documentType: String  // e.g. "Income Proof", "Bank Statement"
     public let name: String
-    public let documentUrl: URL
+    public let documentUrl: String
     public let uploadedBy: UUID      // FK → users.id
 
     public let uploadedAt: Date
@@ -154,10 +154,10 @@ public struct LoanDocument: Codable, Identifiable {
         applicationId: UUID,
         documentType: String,
         name: String,
-        documentUrl: URL,
+        documentUrl: String,
         uploadedBy: UUID
     ) {
-        self.id = UUID()
+        self.id = UUID().uuidString
         self.applicationId = applicationId
         self.documentType = documentType
         self.name = name

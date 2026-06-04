@@ -274,11 +274,11 @@ final class LoanApplicationFlowViewModel {
                 guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
                 // Use a dummy local URL for the sake of the UI model; when submitted, we can skip re-uploading these
                 // if they are remote URLs. The UI can display remote URLs if we adjust it, but for now just map it.
-                let fileType: AttachedFileType = doc.documentUrl.absoluteString.lowercased().hasSuffix(".pdf") ? .pdf : .image
+                let fileType: AttachedFileType = doc.documentUrl.lowercased().hasSuffix(".pdf") ? .pdf : .image
                 return UploadedDocumentItem(
                     requiredType: req,
                     fileName: doc.name,
-                    fileURL: doc.documentUrl,
+                    fileURL: URL(string: doc.documentUrl) ?? URL(fileURLWithPath: ""),
                     fileType: fileType
                 )
             }
@@ -356,7 +356,7 @@ final class LoanApplicationFlowViewModel {
         
         // 3. Check dynamic DTI ratio
         let debts = Double(existingDebts) ?? 0.0
-        let maxDti = product.maxDtiRatio / 100.0 // e.g. 50.0 -> 0.50
+        let maxDti = (product.maxDtiRatio ?? 50.0) / 100.0 // e.g. 50.0 -> 0.50
         
         guard income > 0 else { return false }
         let proposedTotalEMI = estimatedMonthlyEMI + debts
@@ -373,10 +373,10 @@ final class LoanApplicationFlowViewModel {
             return "Your monthly income is below the minimum required (₹\(Int(product.minimumSalary).inrFormatted))."
         }
         let debts = Double(existingDebts) ?? 0.0
-        let maxDti = product.maxDtiRatio / 100.0
+        let maxDti = (product.maxDtiRatio ?? 50.0) / 100.0
         let proposedTotalEMI = estimatedMonthlyEMI + debts
         if income > 0 && (proposedTotalEMI / income) > maxDti {
-            return "Your Debt-to-Income ratio exceeds the maximum allowed (\(Int(product.maxDtiRatio))%). Lower the loan amount or tenure."
+            return "Your Debt-to-Income ratio exceeds the maximum allowed (\(Int(product.maxDtiRatio ?? 50.0))%). Lower the loan amount or tenure."
         }
         return nil
     }
@@ -439,7 +439,7 @@ final class LoanApplicationFlowViewModel {
                     applicationId: app.id,
                     documentType: item.requiredType.documentType,
                     name: item.fileName,
-                    documentUrl: remoteUrl
+                    documentUrl: remoteUrl.absoluteString
                 )
                 // Refresh local app reference after each mutation
                 app = vm.session.applications.first(where: { $0.id == app.id }) ?? app

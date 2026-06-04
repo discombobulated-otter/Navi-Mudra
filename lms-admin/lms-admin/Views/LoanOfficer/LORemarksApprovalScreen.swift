@@ -30,6 +30,13 @@ struct LORemarksApprovalScreen: View {
     // The application stage being at riskReview or beyond confirms KYC is complete.
     var kycComplete: Bool  { application.stage != .kycPending }
     var riskReviewed: Bool { application.riskProfile.riskScore > 0 }
+    
+    /// True only when every attached document has been verified by the officer.
+    /// Escalation to manager is blocked until this is true.
+    var allDocumentsVerified: Bool {
+        !application.documents.isEmpty &&
+        application.documents.allSatisfy { $0.status == .verified }
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -58,7 +65,7 @@ struct LORemarksApprovalScreen: View {
                     Text("Review Checklist").font(.headline)
                     checklistRow(title: "KYC Verification",         complete: kycComplete)
                     checklistRow(title: "Risk Assessment",           complete: riskReviewed)
-                    checklistRow(title: "Documents Reviewed",        complete: !application.documents.isEmpty)
+                    checklistRow(title: "All Documents Verified",    complete: allDocumentsVerified)
                     checklistRow(title: "Borrower Details Verified", complete: true)
                 }
                 .cardStyle()
@@ -97,10 +104,17 @@ struct LORemarksApprovalScreen: View {
                     } else if recommendation == .escalate && !kycComplete {
                         HStack(spacing: 6) {
                             Image(systemName: "exclamationmark.circle")
-                            Text("All documents must be verified before escalating to a manager")
+                            Text("KYC must be complete before escalating to a manager")
                         }
                         .font(.caption)
                         .foregroundStyle(.orange)
+                    } else if recommendation == .escalate && !allDocumentsVerified {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                            Text("All documents must be verified before escalating to a manager")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.red)
                     }
                 }
                 .cardStyle()
@@ -128,8 +142,8 @@ struct LORemarksApprovalScreen: View {
                         )
                     }
                 }
-                .disabled(!isFormValid || isSubmitting || (recommendation == .escalate && !kycComplete))
-                .opacity(isFormValid && !isSubmitting && (recommendation != .escalate || kycComplete) ? 1 : 0.5)
+                .disabled(!isFormValid || isSubmitting || (recommendation == .escalate && (!kycComplete || !allDocumentsVerified)))
+                .opacity(isFormValid && !isSubmitting && (recommendation != .escalate || (kycComplete && allDocumentsVerified)) ? 1 : 0.5)
             }
             .padding()
         }

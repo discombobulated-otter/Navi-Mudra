@@ -358,7 +358,7 @@ struct LOServerApplication: Codable, Identifiable {
             applicationCode: "LMS-\(String(id.prefix(8)).uppercased())",
             loanType: loanType.uppercased() + " LOAN",
             requestedAmount: requestedAmount,
-            officerName: (status == "disbursed" || status == "approved") 
+            officerName: (status == "disbursed" || status == "approved" || status == "rejected") 
                 ? (assignedManager?.name ?? "Manager")
                 : (assignedOfficer?.name ?? "N/A"),
             isRecommended: status == "escalated", // Manager only sees escalated (recommended) apps

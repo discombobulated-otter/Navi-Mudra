@@ -378,6 +378,8 @@ extension LOApplicationDetailScreen {
         VStack(spacing: 12) {
             let status = currentApplication.backendStatus.lowercased()
             let hasResubmit = documents.contains(where: { $0.status == .resubmit })
+            let hasPendingDocs = documents.contains(where: { $0.status == .pending || $0.status == .missing })
+            let allDocsVerified = !documents.isEmpty && documents.allSatisfy { $0.status == .verified }
             
             if status == "escalated" {
                 VStack(spacing: 6) {
@@ -406,16 +408,33 @@ extension LOApplicationDetailScreen {
                     LOPrimaryActionButton("View Sanction Letter", color: Color.indigoTwilight)
                 }
             } else if status != "rejected" && status != "active" && !hasResubmit {
-                NavigationLink {
-                    LORemarksApprovalScreen(
-                        viewModel: viewModel,
-                        application: application,
-                        apiViewModel: apiViewModel,
-                        serverApplicationId: serverApplicationId
-                    )
-                } label: {
-                    LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
-                        .clipShape(Capsule())
+                if !allDocsVerified {
+                    // Documents not yet fully verified — block escalation
+                    VStack(spacing: 8) {
+                        LOPrimaryActionButton("Final Review", color: .gray)
+                            .disabled(true)
+                            .opacity(0.5)
+                        
+                        HStack(spacing: 4) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                            Text("Verify all documents before proceeding to final review")
+                                .font(.caption)
+                        }
+                        .foregroundColor(.red)
+                    }
+                } else {
+                    NavigationLink {
+                        LORemarksApprovalScreen(
+                            viewModel: viewModel,
+                            application: currentApplication,
+                            apiViewModel: apiViewModel,
+                            serverApplicationId: serverApplicationId
+                        )
+                    } label: {
+                        LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
+                            .clipShape(Capsule())
+                    }
                 }
             }
         }

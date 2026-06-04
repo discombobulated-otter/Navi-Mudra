@@ -76,7 +76,7 @@ struct BorrowerDocumentViewerView: View {
 
     @ViewBuilder
     private var documentPreview: some View {
-        let urlString = document.documentUrl.absoluteString
+        let urlString = document.documentUrl
         if let url = URL(string: urlString) {
             if urlString.lowercased().contains(".pdf") || urlString.lowercased().contains("content-type=application") {
                 BorrowerDocumentWebViewer(url: url)
@@ -180,7 +180,7 @@ struct BorrowerFullScreenDocumentViewer: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let url = URL(string: document.documentUrl.absoluteString) {
+                if let url = URL(string: document.documentUrl) {
                     BorrowerDocumentWebViewer(url: url)
                         .ignoresSafeArea(edges: .bottom)
                 } else {
