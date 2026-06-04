@@ -220,8 +220,6 @@ struct AdminLoanConfigEditView: View {
 
                 // Eligibility
                 Section(header: Label("Eligibility Criteria", systemImage: "person.badge.shield.checkmark")) {
-                    intRow(label: "Min Monthly Salary (₹)",
-                           value: Binding(get: { Int(config.minMonthlySalary) }, set: { config.minMonthlySalary = Double($0) }))
                     intRow(label: "Minimum Credit Score", value: $config.minCreditScore)
                     doubleRow(label: "Max DTI Ratio (%)", value: $config.maxDtiRatio)
                 }

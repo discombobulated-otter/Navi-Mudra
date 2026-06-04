@@ -10,6 +10,7 @@ router.use(authorize(['borrower']));
 router.get('/', applicationController.getApplications);
 router.post('/', applicationController.createApplication);
 router.put('/:id', applicationController.updateApplication);
+router.delete('/:id', applicationController.deleteApplication);
 router.post('/:id/documents', applicationController.addDocument);
 
 export default router;

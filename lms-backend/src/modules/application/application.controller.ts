@@ -411,6 +411,48 @@ export class ApplicationController {
 
     res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Document added to application successfully', document));
   });
+  deleteApplication = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+    const { id } = req.params;
+
+    const borrower = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!borrower) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: { id, borrowerId: borrower.id },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
+    }
+
+    if (application.status !== 'draft') {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Only draft applications can be deleted by the borrower.');
+    }
+
+    // Delete associated documents first
+    await prisma.loanDocument.deleteMany({ where: { applicationId: id } });
+    await prisma.loanApplication.delete({ where: { id } });
+
+    auditService.log({
+      action: 'loan_application_deleted',
+      actorId: userId,
+      actorName: borrower.firstName + ' ' + borrower.lastName,
+      actorRole: 'borrower',
+      entityType: 'application',
+      entityId: id,
+      entityRef: `APP-${id.slice(0, 8).toUpperCase()}`,
+      details: 'Draft application deleted by borrower',
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Draft application deleted successfully', {}));
+  });
 }
 
 export const applicationController = new ApplicationController();

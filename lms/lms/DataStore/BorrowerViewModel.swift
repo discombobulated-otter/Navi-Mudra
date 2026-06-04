@@ -435,6 +435,20 @@ public final class BorrowerViewModel {
         }
     }
 
+    /// Deletes a draft loan application from the server and removes it locally.
+    /// Only draft applications can be deleted by the borrower.
+    public func deleteDraftApplication(_ application: LoanApplication) async throws {
+        guard application.status == .draft else {
+            throw BorrowerError.applicationIncomplete
+        }
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(application.id.uuidString)",
+            method: "DELETE",
+            requiresAuth: true
+        )
+        session.applications.removeAll { $0.id == application.id }
+    }
+
     public func fetchProducts() async {
         do {
             let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(

@@ -65,10 +65,25 @@ struct LoanApplicationFlowView: View {
             }
         }
         .alert("Exit loan application?", isPresented: $showExitAlert) {
-            Button("Discard", role: .destructive) { dismiss() }
-            Button("Continue filling", role: .cancel) {}
+            if let draft = flowVM.draftApplication {
+                Button("Delete Draft", role: .destructive) {
+                    Task {
+                        try? await borrowerVM.deleteDraftApplication(draft)
+                        dismiss()
+                    }
+                }
+                Button("Save & Exit") { dismiss() }
+                Button("Continue filling", role: .cancel) {}
+            } else {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Continue filling", role: .cancel) {}
+            }
         } message: {
-            Text("Your progress won't be saved.")
+            if flowVM.draftApplication != nil {
+                Text("You can delete this draft or save your progress to continue later.")
+            } else {
+                Text("Your progress won't be saved.")
+            }
         }
         // Full-screen confirmation overlay when submitted
         .fullScreenCover(isPresented: $flowVM.isSubmitted) {
@@ -349,19 +364,11 @@ private struct LoanDetailsStepView: View {
     }
 
     private var tenureDisplay: String {
-        let years = flowVM.tenureMonths / 12
-        let months = flowVM.tenureMonths % 12
-        if months == 0 { return "\(years) yr" }
-        if years == 0 { return "\(months) mo" }
-        return "\(years) yr \(months) mo"
+        "\(flowVM.tenureMonths) months"
     }
 
     private func tenureLabel(_ months: Int) -> String {
-        let y = months / 12
-        let m = months % 12
-        if m == 0 { return "\(y) yr" }
-        if y == 0 { return "\(m) mo" }
-        return "\(y) yr \(m) mo"
+        "\(months) months"
     }
 
 }
