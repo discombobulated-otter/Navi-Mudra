@@ -315,7 +315,7 @@ struct ReportsView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(
-                            RoundedRectangle(cornerRadius: 12)
+                            RoundedRectangle(cornerRadius: 20)
                                 .fill(Color(uiColor: .systemBackground))
                                 .shadow(color: .black.opacity(0.04), radius: 4, y: 1)
                         )
@@ -374,7 +374,7 @@ struct ReportsView: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 350)
                             .background(Color(uiColor: .systemBackground))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .clipShape(RoundedRectangle(cornerRadius: 20))
                             .padding(.horizontal, 2)
                         } else if let reportsData = apiViewModel.reportsData {
                             Group {
@@ -400,6 +400,8 @@ struct ReportsView: View {
                         }
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 30)
                 .refreshable {
                     await viewModel.fetchOfficersFromAPI()
                     await apiViewModel.loadReportsData(

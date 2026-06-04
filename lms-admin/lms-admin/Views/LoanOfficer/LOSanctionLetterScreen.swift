@@ -160,10 +160,10 @@ extension LOSanctionLetterScreen {
                     VStack(spacing: 4) {
                         Image(systemName: "building.columns.fill")
                             .font(.title)
-                            .foregroundStyle(.indigoTwilight)
+                            .foregroundStyle(Color.indigoTwilight)
                         Text("LOAN SANCTION LETTER")
                             .font(.headline.bold())
-                            .foregroundStyle(.indigoTwilight)
+                            .foregroundStyle(Color.indigoTwilight)
                     }
                     Spacer()
                 }
@@ -211,7 +211,7 @@ extension LOSanctionLetterScreen {
                     Spacer()
                     Image(systemName: "seal.fill")
                         .font(.system(size: 40))
-                        .foregroundStyle(.indigoTwilight.opacity(0.3))
+                        .foregroundStyle(Color.indigoTwilight.opacity(0.3))
                 }
             }
             .padding(20)

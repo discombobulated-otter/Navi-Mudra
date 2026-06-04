@@ -56,7 +56,7 @@ struct PortfolioHealthReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
             
             // 2. Risk Distribution (Full Width - Donut Left, Legend Right)
@@ -114,7 +114,7 @@ struct PortfolioHealthReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
             
             // Risk Migration Table (Compactly formatted)
@@ -173,7 +173,7 @@ struct PortfolioHealthReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
         }
     }
@@ -190,7 +190,7 @@ struct PortfolioHealthReportView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.02), radius: 3, y: 1)
     }
 }

@@ -79,7 +79,7 @@ struct DisbursementRevenueReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
             
             // 2. Disbursement by Loan Type (Vertical Bar Chart)
@@ -107,7 +107,7 @@ struct DisbursementRevenueReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
             
             // 3. Stacked Monthly Revenue Breakdown
@@ -139,7 +139,7 @@ struct DisbursementRevenueReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
         }
     }
@@ -156,7 +156,7 @@ struct DisbursementRevenueReportView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.02), radius: 3, y: 1)
     }
 }

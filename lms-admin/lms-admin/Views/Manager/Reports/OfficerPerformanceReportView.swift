@@ -106,7 +106,7 @@ struct OfficerPerformanceReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
             
             // Leaderboard Table (Wrapped in a horizontal ScrollView to prevent text truncation on iOS)
@@ -184,7 +184,7 @@ struct OfficerPerformanceReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
         }
     }
@@ -207,7 +207,7 @@ struct OfficerPerformanceReportView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.01), radius: 3, y: 1)
     }
     

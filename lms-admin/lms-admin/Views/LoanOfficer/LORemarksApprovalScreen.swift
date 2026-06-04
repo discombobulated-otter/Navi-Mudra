@@ -194,7 +194,7 @@ struct LORemarksApprovalScreen: View {
         HStack(spacing: 12) {
             Image(systemName: complete ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(complete ? .green : .gray)
-            Text(title).foregroundStyle(complete ? .primary : .gray)
+            Text(title).foregroundStyle(complete ? .primary : .secondary)
             Spacer()
         }
     }
