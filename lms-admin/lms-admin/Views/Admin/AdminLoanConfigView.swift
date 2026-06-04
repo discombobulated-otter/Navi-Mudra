@@ -68,7 +68,7 @@ struct AdminLoanConfigView: View {
             await viewModel.loadLoanProducts()
         }
         .sheet(item: $selectedConfig) { config in
-            AdminLoanConfigEditView(config: config) { updated in
+            AdminLoanConfigEditView(config: config, viewModel: viewModel) { updated in
                 viewModel.updateLoanConfig(updated)
             }
         }
@@ -186,7 +186,13 @@ struct AdminLoanConfigEditView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State var config: AdminLoanConfig
+    var viewModel: AdminViewModel
     var onSave: (AdminLoanConfig) -> Void
+
+    @State private var showAddDocument  = false
+    @State private var newDocName       = ""
+    @State private var newDocMandatory  = true
+    @State private var docToDelete: AdminProductDocument? = nil
 
     var body: some View {
         NavigationStack {
@@ -225,6 +231,79 @@ struct AdminLoanConfigEditView: View {
                     intRow(label: "Minimum Credit Score", value: $config.minCreditScore)
                     doubleRow(label: "Max DTI Ratio (%)", value: $config.maxDtiRatio)
                 }
+
+                // ── Required Documents ─────────────────────────────────────
+                Section {
+                    if config.requiredDocuments.isEmpty {
+                        HStack {
+                            Spacer()
+                            VStack(spacing: 6) {
+                                Image(systemName: "doc.badge.plus")
+                                    .font(.title2)
+                                    .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
+                                Text("No documents configured")
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                            }
+                            .padding(.vertical, 12)
+                            Spacer()
+                        }
+                    } else {
+                        ForEach(config.requiredDocuments) { doc in
+                            HStack(spacing: 12) {
+                                Image(systemName: doc.isMandatory ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(doc.isMandatory
+                                                     ? AppTheme.Colors.primary
+                                                     : AppTheme.Colors.textSecondary)
+                                    .font(.body)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(doc.documentType)
+                                        .font(.subheadline)
+                                        .foregroundStyle(AppTheme.Colors.textPrimary)
+                                    Text(doc.isMandatory ? "Mandatory" : "Optional")
+                                        .font(.caption2)
+                                        .foregroundStyle(doc.isMandatory
+                                                         ? AppTheme.Colors.primary
+                                                         : AppTheme.Colors.textSecondary)
+                                }
+
+                                Spacer()
+
+                                Button {
+                                    docToDelete = doc
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.Colors.danger)
+                                        .padding(6)
+                                        .background(AppTheme.Colors.danger.opacity(0.1))
+                                        .clipShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+
+                    // Add document button
+                    Button {
+                        newDocName = ""
+                        newDocMandatory = true
+                        showAddDocument = true
+                    } label: {
+                        Label("Add Document", systemImage: "plus.circle.fill")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(AppTheme.Colors.primary)
+                    }
+                    .buttonStyle(.plain)
+
+                } header: {
+                    Label("Required Documents", systemImage: "doc.text.magnifyingglass")
+                } footer: {
+                    Text("KYC documents (Aadhaar, PAN, live photo, signature) are always required and managed separately.")
+                        .font(.caption2)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(AppTheme.Colors.background.ignoresSafeArea())
@@ -255,6 +334,40 @@ struct AdminLoanConfigEditView: View {
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
+                }
+            }
+            // ── Add Document sheet ─────────────────────────────────────
+            .sheet(isPresented: $showAddDocument) {
+                AddDocumentSheet(
+                    docName: $newDocName,
+                    isMandatory: $newDocMandatory
+                ) {
+                    guard !newDocName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                    viewModel.addProductDocument(
+                        to: config,
+                        documentType: newDocName.trimmingCharacters(in: .whitespacesAndNewlines),
+                        isMandatory: newDocMandatory
+                    )
+                    // Sync the local config so the Form row appears immediately
+                    if let updated = viewModel.loanConfigs.first(where: { $0.id == config.id }) {
+                        config = updated
+                    }
+                }
+            }
+            // ── Delete confirmation alert ──────────────────────────────
+            .alert("Remove Document?",
+                   isPresented: Binding(get: { docToDelete != nil }, set: { if !$0 { docToDelete = nil } })) {
+                Button("Remove", role: .destructive) {
+                    if let doc = docToDelete {
+                        viewModel.deleteProductDocument(docId: doc.id, from: config)
+                        config.requiredDocuments.removeAll { $0.id == doc.id }
+                        docToDelete = nil
+                    }
+                }
+                Button("Cancel", role: .cancel) { docToDelete = nil }
+            } message: {
+                if let doc = docToDelete {
+                    Text("'\(doc.documentType)' will no longer be required for \(config.name).")
                 }
             }
         }
@@ -290,6 +403,57 @@ struct AdminLoanConfigEditView: View {
                 .fontWeight(.semibold)
                 .frame(width: 100)
         }
+    }
+}
+
+// MARK: - Add Document Sheet
+
+private struct AddDocumentSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var docName: String
+    @Binding var isMandatory: Bool
+    var onAdd: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(header: Text("Document Name")) {
+                    TextField("e.g. Salary Slip", text: $docName)
+                        .autocorrectionDisabled()
+                }
+                Section {
+                    Toggle("Mandatory", isOn: $isMandatory)
+                        .tint(AppTheme.Colors.primary)
+                } footer: {
+                    Text(isMandatory
+                         ? "Borrower must upload this document to proceed."
+                         : "Borrower can skip this document.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("Add Document")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") { dismiss() }
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add") {
+                        onAdd()
+                        dismiss()
+                    }
+                    .fontWeight(.bold)
+                    .foregroundStyle(docName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                     ? AppTheme.Colors.textSecondary
+                                     : AppTheme.Colors.primary)
+                    .disabled(docName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }
 

@@ -77,6 +77,7 @@ public final class NetworkService {
         
         if requiresAuth {
             if let token = TokenManager.shared.accessToken {
+                print("YOUR ADMIN TOKEN: \(token)")
                 urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             }
         }
