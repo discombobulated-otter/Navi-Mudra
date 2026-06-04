@@ -139,6 +139,7 @@ struct LORiskProfile {
     let riskScore: Int
     let maxEligibleAmount: String
     let recommendedTenure: String
+    var aiRiskExplanation: String? = nil
 
     var riskLevel: LORiskLevel {
         if riskScore <= 35 { return .low }

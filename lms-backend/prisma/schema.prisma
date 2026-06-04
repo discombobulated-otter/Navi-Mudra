@@ -440,6 +440,9 @@ model LoanApplication {
   officerRemarks     String?
   managerRemarks     String?
   
+  riskScore          Int?
+  aiRiskExplanation  String?
+  
   documents          LoanDocument[]
   pageValues         LoanPageValue[]
   messages           LoanMessage[]

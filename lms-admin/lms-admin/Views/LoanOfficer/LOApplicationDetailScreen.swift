@@ -281,7 +281,7 @@ extension LOApplicationDetailScreen {
 
     var riskSummarySection: some View {
         VStack(spacing: 16) {
-            LORiskScoreGauge(score: currentApplication.riskProfile.riskScore, maxScore: 100)
+            LORiskScoreGauge(score: currentApplication.riskProfile.riskScore, maxScore: 100, explanation: currentApplication.riskProfile.aiRiskExplanation)
                 .cardStyle()
 
             VStack(alignment: .leading, spacing: 16) {
