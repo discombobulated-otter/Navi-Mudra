@@ -33,6 +33,7 @@ struct AdminSignInView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 22))
                             .shadow(color: AppTheme.Colors.primary.opacity(0.3), radius: 12, y: 4)
                             .padding(.top, 40)
+                            .accessibilityHidden(true)
                         
                         Text("LMS Admin Portal")
                             .font(.title)
@@ -56,6 +57,7 @@ struct AdminSignInView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "envelope.fill")
                                     .foregroundStyle(focusedField == .email ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .accessibilityHidden(true)
                                 
                                 TextField("you@bank.com", text: $email)
                                     .textInputAutocapitalization(.never)
@@ -89,6 +91,7 @@ struct AdminSignInView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .accessibilityHidden(true)
                                 
                                 if showPassword {
                                     TextField("••••••••", text: $password)
@@ -110,6 +113,8 @@ struct AdminSignInView: View {
                                     Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
                                         .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
+                                .accessibilityLabel("Password visibility")
+                                .accessibilityValue(showPassword ? "Visible" : "Hidden")
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -147,6 +152,7 @@ struct AdminSignInView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .foregroundStyle(.red)
+                                .accessibilityHidden(true)
                             Text(errorMessage)
                                 .font(.footnote)
                                 .foregroundStyle(.red)
@@ -205,6 +211,7 @@ struct AdminCheckboxToggleStyle: ToggleStyle {
                 Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
                     .foregroundStyle(configuration.isOn ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                     .font(.body)
+                    .accessibilityHidden(true)
                 configuration.label
             }
         }

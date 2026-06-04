@@ -62,6 +62,7 @@ struct LoanApplicationFlowView: View {
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.Colors.primary)
                 }
+                .accessibilityLabel("Back")
             }
         }
         .alert("Exit loan application?", isPresented: $showExitAlert) {
@@ -165,6 +166,7 @@ private struct FlowStepHeader: View {
                 Image(systemName: "checkmark")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(.white)
+                    .accessibilityHidden(true)
             } else if isCurrent {
                 Circle()
                     .fill(accentColor)
@@ -428,6 +430,7 @@ private struct PersonalDetailsStepView: View {
                                 .font(.system(size: 15))
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 32)
+                                .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("Date of birth")
                                     .font(.caption).foregroundStyle(Color(.secondaryLabel))
@@ -437,6 +440,7 @@ private struct PersonalDetailsStepView: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 12)).foregroundStyle(Color(.tertiaryLabel))
+                                .accessibilityHidden(true)
                         }
                         .padding(.vertical, 12)
                         .contentShape(Rectangle())
@@ -508,6 +512,7 @@ private struct PersonalDetailsStepView: View {
                 if showValidation, let error = flowVM.eligibilityErrorText {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                            .accessibilityHidden(true)
                         Text(error)
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(.red)
@@ -576,6 +581,7 @@ private struct UploadDocumentsStepView: View {
                             Image(systemName: "checkmark.shield.fill")
                                 .font(.system(size: 15))
                                 .foregroundStyle(.green)
+                                .accessibilityHidden(true)
                             Text("KYC Documents (auto-attached)")
                                 .font(.subheadline.bold())
                             Spacer()
@@ -590,6 +596,7 @@ private struct UploadDocumentsStepView: View {
                                     .font(.system(size: 16))
                                     .foregroundStyle(.green)
                                     .frame(width: 32)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
                                         .font(.subheadline.bold())
@@ -600,6 +607,7 @@ private struct UploadDocumentsStepView: View {
                                 Spacer()
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(.green)
+                                    .accessibilityHidden(true)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
@@ -676,6 +684,7 @@ private struct UploadDocumentsStepView: View {
                         HStack {
                             Image(systemName: "sparkles")
                                 .foregroundStyle(AppTheme.Colors.primary)
+                                .accessibilityHidden(true)
                             Text("AI Estimated Interest Rate")
                                 .font(.subheadline.bold())
                             Spacer()
@@ -711,6 +720,7 @@ private struct UploadDocumentsStepView: View {
                 if let err = flowVM.submissionError {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                            .accessibilityHidden(true)
                         Text(err).font(.system(size: 13)).foregroundStyle(.red)
                     }
                     .padding(.horizontal, 20).padding(.bottom, 12)
@@ -817,6 +827,7 @@ private struct UploadDocumentsStepView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Color(.tertiaryLabel))
                 .padding(.top, 2)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.caption)
                 .foregroundStyle(Color(.secondaryLabel))
@@ -832,6 +843,7 @@ private struct KYCDocAttachedRow: View {
         HStack(spacing: 12) {
             Image(systemName: "paperclip.circle.fill")
                 .font(.system(size: 18)).foregroundStyle(.green).frame(width: 32)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(doc.documentType.replacingOccurrences(of: "_", with: " ").capitalized)
                     .font(.subheadline.bold())
@@ -886,6 +898,7 @@ struct LoanSubmissionConfirmationView: View {
                                 .foregroundStyle(Color(.systemGreen))
                                 .scaleEffect(animateCheck ? 1 : 0.2)
                                 .opacity(animateCheck ? 1 : 0)
+                                .accessibilityHidden(true)
                         }
                         VStack(spacing: 6) {
                             Text("Application submitted!")
@@ -1000,6 +1013,7 @@ private struct TimelineRow: View {
                     .frame(width: 36, height: 36)
                     .background(step.color.opacity(0.12))
                     .clipShape(RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
                 if !isLast {
                     Rectangle()
                         .fill(Color(.separator).opacity(0.5))
@@ -1040,6 +1054,7 @@ private struct FormRow: View {
                     .font(.system(size: 15))
                     .foregroundStyle(showError ? .red : Color.accentColor)
                     .frame(width: 32)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label).font(.caption)
                         .foregroundStyle(showError ? .red : Color(.secondaryLabel))
@@ -1065,6 +1080,7 @@ private struct LockedFormRow: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 15)).foregroundStyle(Color.accentColor).frame(width: 32)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(label).font(.caption).foregroundStyle(Color(.secondaryLabel))
                 Text(value.isEmpty ? "—" : value).font(.subheadline)
@@ -1072,6 +1088,7 @@ private struct LockedFormRow: View {
             Spacer()
             Image(systemName: "lock.fill")
                 .font(.system(size: 11)).foregroundStyle(Color(.tertiaryLabel))
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 12)
     }
@@ -1161,6 +1178,7 @@ private struct DocumentUploadRowView: View {
                     .font(.system(size: 20))
                     .foregroundStyle(isUploaded ? .green : accent)
                     .frame(width: 28)
+                    .accessibilityHidden(true)
 
                 // Middle: Text
                 VStack(alignment: .leading, spacing: 2) {
@@ -1200,6 +1218,7 @@ private struct DocumentUploadRowView: View {
                             .foregroundStyle(Color(.systemGray))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Document Info")
 
                     if isUploaded {
                         Button {
@@ -1211,6 +1230,7 @@ private struct DocumentUploadRowView: View {
                                 .foregroundStyle(accent)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Re-upload document")
 
                         Button {
                             flowVM.removeDocument(for: req, using: borrowerVM)
@@ -1220,6 +1240,7 @@ private struct DocumentUploadRowView: View {
                                 .foregroundStyle(Color(.systemGray))
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Remove document")
                     } else {
                         Button {
                             pickingFor = req

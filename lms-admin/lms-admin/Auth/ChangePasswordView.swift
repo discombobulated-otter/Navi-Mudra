@@ -47,6 +47,7 @@ public struct ChangePasswordView: View {
                         if let error = authViewModel.errorMessage {
                             HStack {
                                 Image(systemName: "exclamationmark.triangle.fill")
+                                    .accessibilityHidden(true)
                                 Text(error)
                                     .font(AppTheme.Font.caption)
                             }
@@ -76,6 +77,8 @@ public struct ChangePasswordView: View {
                                     Image(systemName: isCurrentPasswordVisible ? "eye.slash.fill" : "eye.fill")
                                         .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
+                                .accessibilityLabel("Current password visibility")
+                                .accessibilityValue(isCurrentPasswordVisible ? "Visible" : "Hidden")
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -105,6 +108,8 @@ public struct ChangePasswordView: View {
                                     Image(systemName: isNewPasswordVisible ? "eye.slash.fill" : "eye.fill")
                                         .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
+                                .accessibilityLabel("New password visibility")
+                                .accessibilityValue(isNewPasswordVisible ? "Visible" : "Hidden")
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -134,6 +139,8 @@ public struct ChangePasswordView: View {
                                     Image(systemName: isConfirmPasswordVisible ? "eye.slash.fill" : "eye.fill")
                                         .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
+                                .accessibilityLabel("Confirm password visibility")
+                                .accessibilityValue(isConfirmPasswordVisible ? "Visible" : "Hidden")
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)

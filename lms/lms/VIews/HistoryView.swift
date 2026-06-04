@@ -169,6 +169,7 @@ private struct PaymentRow: View {
                 Image(systemName: isOverdue ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                     .font(.system(size: 16))
                     .foregroundColor(isOverdue ? AppTheme.Colors.warning : AppTheme.Colors.success)
+                    .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -211,6 +212,7 @@ private struct PaymentRow: View {
                         } else {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.down.doc")
+                                    .accessibilityHidden(true)
                                 Text("Receipt")
                             }
                             .font(.caption2.bold())
@@ -416,6 +418,7 @@ private struct LoanRow: View {
                 Image(systemName: loanTypeIcon(application.loanType))
                     .font(.system(size: 16))
                     .foregroundColor(AppTheme.Colors.primary)
+                    .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -518,6 +521,7 @@ private struct EmptyHistoryView: View {
             Image(systemName: icon)
                 .font(.system(size: 40))
                 .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
+                .accessibilityHidden(true)
             Text(title)
                 .font(.subheadline.bold())
                 .foregroundColor(AppTheme.Colors.textPrimary)

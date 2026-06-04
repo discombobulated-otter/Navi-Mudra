@@ -32,6 +32,7 @@ struct AdminBranchManagementView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(AppTheme.Colors.textSecondary)
+                        .accessibilityHidden(true)
                     TextField("Search branch name or IFSC…", text: $searchText)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -78,6 +79,7 @@ struct AdminBranchManagementView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "plus")
                         .fontWeight(.bold)
+                        .accessibilityHidden(true)
                     Text("Add Branch")
                         .fontWeight(.semibold)
                 }
@@ -117,6 +119,7 @@ struct BranchRowCard: View {
                 Image(systemName: "building.columns.fill")
                     .font(.system(size: 18))
                     .foregroundStyle(AppTheme.Colors.primary)
+                    .accessibilityHidden(true)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -151,6 +154,7 @@ struct BranchRowCard: View {
             Image(systemName: "chevron.right")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
         .padding(14)
         .background(AppTheme.Colors.surface)
@@ -241,6 +245,7 @@ struct AddBranchSheet: View {
                             .foregroundStyle(AppTheme.Colors.textSecondary)
                             .symbolRenderingMode(.hierarchical)
                     }
+                    .accessibilityLabel("Close")
                 }
             }
         }
