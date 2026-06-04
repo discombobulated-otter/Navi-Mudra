@@ -152,6 +152,7 @@ class ManagerApplicationAPIViewModel {
                 body: body
             )
             await loadEscalatedApplications()
+            await loadAllApplications()
             return true
         } catch {
             self.errorMessage = "Failed to disburse: \(error.localizedDescription)"
@@ -173,6 +174,7 @@ class ManagerApplicationAPIViewModel {
                 body: body
             )
             await loadEscalatedApplications()
+            await loadAllApplications()
             return true
         } catch {
             self.errorMessage = "Failed to reject: \(error.localizedDescription)"
@@ -194,6 +196,7 @@ class ManagerApplicationAPIViewModel {
                 body: body
             )
             await loadEscalatedApplications()
+            await loadAllApplications()
             return true
         } catch {
             self.errorMessage = "Failed to send back: \(error.localizedDescription)"

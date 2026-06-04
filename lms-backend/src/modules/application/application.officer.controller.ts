@@ -170,7 +170,7 @@ export class ApplicationOfficerController {
       if (kyc.digitalSignatureUrl && !hasSignatureDoc) {
         kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
         application.documents.push({
-          id: require('crypto').randomUUID(),
+          id: `${kyc.id}-signature`,
           applicationId: application.id,
           documentType: 'signature',
           name: 'Digital Signature',
@@ -418,33 +418,135 @@ export class ApplicationOfficerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
     }
 
-    const document = await prisma.loanDocument.findUnique({
+    let document: any = await prisma.loanDocument.findUnique({
       where: { id },
       include: { application: true },
     });
+    
+    let isKycDocument = false;
+    let isSignature = false;
+    let borrowerUserId: string | null = null;
+    let applicationId: string | null = null;
+    let documentType: string = '';
 
     if (!document) {
-      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+      if (id.endsWith('-signature')) {
+        const kycProfileId = id.replace('-signature', '');
+        const kycProfile = await prisma.kYCProfile.findUnique({
+          where: { id: kycProfileId },
+          include: { borrower: true }
+        });
+        
+        if (!kycProfile) {
+          throw new ApiError(HTTP_CODES.NOT_FOUND, 'Signature document not found');
+        }
+        
+        isSignature = true;
+        document = { id, kycProfileId };
+        borrowerUserId = kycProfile.borrower.userId;
+        documentType = 'signature';
+        
+        // Find assigned application
+        const application = await prisma.loanApplication.findFirst({
+          where: {
+            borrowerId: kycProfile.borrower.id,
+            OR: [
+              { assignedOfficerId: officer.id },
+              { ifscCode: officer.ifscCode }
+            ]
+          },
+          orderBy: { createdAt: 'desc' }
+        });
+        if (!application) throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized');
+        applicationId = application.id;
+      } else {
+        // It might be a KYCDocument
+        const kycDoc = await prisma.kYCDocument.findUnique({
+          where: { id },
+          include: { kycProfile: { include: { borrower: true } } },
+        });
+        
+        if (!kycDoc) {
+          throw new ApiError(HTTP_CODES.NOT_FOUND, 'Document not found');
+        }
+        
+        isKycDocument = true;
+        document = kycDoc;
+        borrowerUserId = kycDoc.kycProfile.borrower.userId;
+        documentType = kycDoc.documentType;
+        
+        // Need to find the application assigned to this officer for this borrower
+        const application = await prisma.loanApplication.findFirst({
+          where: {
+            borrowerId: kycDoc.kycProfile.borrower.id,
+            OR: [
+              { assignedOfficerId: officer.id },
+              { ifscCode: officer.ifscCode }
+            ]
+          },
+          orderBy: { createdAt: 'desc' }
+        });
+        
+        if (!application) {
+          throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
+        }
+        applicationId = application.id;
+      }
+    } else {
+      if (document.application.assignedOfficerId !== officer.id && document.application.ifscCode !== officer.ifscCode) {
+        throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
+      }
+      applicationId = document.applicationId;
+      borrowerUserId = document.uploadedBy;
+      documentType = document.documentType;
     }
 
-    if (document.application.assignedOfficerId !== officer.id && document.application.ifscCode !== officer.ifscCode) {
-      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Not authorized to verify this document');
+    let updatedDocument: any;
+    
+    if (isSignature) {
+      await prisma.kYCProfile.update({
+        where: { id: document.kycProfileId },
+        data: {
+          overallStatus: verified === true ? 'approved' : 'reupload_required'
+        }
+      });
+      updatedDocument = { id, verified, remarks };
+    } else if (isKycDocument) {
+      updatedDocument = await prisma.kYCDocument.update({
+        where: { id },
+        data: {
+          verificationStatus: verified === true ? 'approved' : 'rejected',
+          officerNotes: remarks || null,
+          verifiedBy: officer.id,
+          verifiedAt: new Date(),
+          reuploadRequired: verified === false
+        },
+      });
+      
+      // Update the KYC profile status if needed
+      if (verified === false) {
+        await prisma.kYCProfile.update({
+          where: { id: document.kycProfileId },
+          data: { overallStatus: 'reupload_required' }
+        });
+      }
+    } else {
+      updatedDocument = await prisma.loanDocument.update({
+        where: { id },
+        data: {
+          verified: verified === true,
+          remarks: remarks || null,
+          verifiedBy: officer.id
+        },
+      });
     }
 
-    const updatedDocument = await prisma.loanDocument.update({
-      where: { id },
-      data: {
-        verified: verified === true,
-        remarks: remarks || null,
-      },
-    });
-
-    if (verified === false) {
+    if (verified === false && applicationId) {
       const updatedApp = await prisma.loanApplication.update({
-        where: { id: document.applicationId },
+        where: { id: applicationId },
         data: {
           status: 'draft',
-          officerRemarks: `Please resubmit document: ${document.documentType}. Remarks: ${remarks || ''}`,
+          officerRemarks: `Please resubmit document: ${documentType}. Remarks: ${remarks || ''}`,
         },
         include: { borrower: { include: { user: true } } },
       });
@@ -455,7 +557,7 @@ export class ApplicationOfficerController {
           recipientId: updatedApp.borrower.userId,
           type: 'loan_update',
           title: 'Action Required: Document Resubmission',
-          message: `Your loan application requires attention. Please resubmit your ${document.documentType}. Remarks: ${remarks || 'Review required.'}`,
+          message: `Your loan application requires attention. Please resubmit your ${documentType}. Remarks: ${remarks || 'Review required.'}`,
           metadata: { applicationId: updatedApp.id } as any,
           recipientEmail: updatedApp.borrower.user.email,
           recipientName: updatedApp.borrower.user.name || updatedApp.borrower.firstName,
