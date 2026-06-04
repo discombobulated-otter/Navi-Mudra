@@ -58,7 +58,9 @@ struct AdminLoanConfigView: View {
         .navigationTitle("Loan Configuration")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
-            guard !viewModel.hasLoadedLoanConfig else { return }
+            // Skip only when products are already loaded; retry if the previous attempt
+            // returned nothing (e.g. a silent network failure on first launch).
+            guard !viewModel.hasLoadedLoanConfig || viewModel.loanConfigs.isEmpty else { return }
             await viewModel.loadLoanProducts()
             viewModel.hasLoadedLoanConfig = true
         }

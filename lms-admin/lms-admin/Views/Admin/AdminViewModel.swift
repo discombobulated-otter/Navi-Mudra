@@ -474,10 +474,11 @@ public final class AdminViewModel {
                 "quick":      ("bolt.fill",               Color(hex: "DC2626")),
                 "government": ("building.columns.fill",   Color(hex: "1D4ED8")),
             ]
-            DispatchQueue.main.async {
+            // Use MainActor.run so loanConfigs is assigned before the defer block
+            // sets isLoadingLoanProducts = false — preventing an empty-list flash.
+            await MainActor.run {
                 self.loanConfigs = products.map { p in
                     let meta = iconMap[p.loanType] ?? ("creditcard.fill", AppTheme.Colors.primary)
-                    // Map loanType string to LoanType enum
                     let loanTypeEnum = LoanType(rawValue: p.loanType) ?? .personal
                     return AdminLoanConfig(
                         id: UUID(),

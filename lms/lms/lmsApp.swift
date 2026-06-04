@@ -216,6 +216,7 @@ struct lmsApp: App {
                 if let kyc = fetchedKyc {
                     vm.session.kycProfile = kyc
                 }
+                await vm.fetchLoanProducts()
                 await vm.fetchProducts()
                 await vm.fetchApplications()
                 await vm.fetchActiveLoans()
