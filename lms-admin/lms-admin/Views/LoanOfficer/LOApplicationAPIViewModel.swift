@@ -36,9 +36,20 @@ class LOApplicationAPIViewModel {
     
     func getApplicationDetail(id: String) async -> LOServerApplication? {
         do {
-            let app: LOServerApplication = try await NetworkService.shared.request(
+            var app: LOServerApplication = try await NetworkService.shared.request(
                 path: "officer/applications/\(id)"
             )
+            // If risk score is not generated yet, auto-generate it
+            if app.riskScore == nil {
+                if let riskAssessment: AssessRiskResponse = try? await NetworkService.shared.request(
+                    path: "officer/applications/\(id)/assess-risk",
+                    method: "POST",
+                    body: NetworkService.EmptyData()
+                ) {
+                    app.riskScore = riskAssessment.riskScore
+                    app.aiRiskExplanation = riskAssessment.explanation
+                }
+            }
             return app
         } catch {
             self.errorMessage = "Failed to load application details: \(error.localizedDescription)"
@@ -146,6 +157,11 @@ class LOApplicationAPIViewModel {
 
 // MARK: - Server Response Models
 
+struct AssessRiskResponse: Codable {
+    let riskScore: Int
+    let explanation: String
+}
+
 struct LOServerApplication: Codable, Identifiable {
     let id: String
     let borrowerId: String
@@ -164,6 +180,9 @@ struct LOServerApplication: Codable, Identifiable {
     let applicationDate: Date?
     let createdAt: Date?
     let updatedAt: Date?
+    
+    var riskScore: Int?
+    var aiRiskExplanation: String?
     
     let borrower: LOServerBorrower?
     let loanProduct: LOServerLoanProduct?
@@ -242,11 +261,7 @@ struct LOServerApplication: Codable, Identifiable {
             : requestedAmount / nForRisk
         let dtiRatio = monthlyIncomeForRisk > 0 ? (existingDebtsForRisk + emiForRisk) / monthlyIncomeForRisk : 0.0
         
-        // Risk score: weighted from credit score (40%), DTI (30%), income (30%)
-        let creditScoreNorm = min(Double(max(creditScore - 300, 0)) / 600.0, 1.0)
-        let dtiScore = max(1.0 - dtiRatio, 0.0)
-        let incomeScore = min(monthlyIncomeForRisk / 200000.0, 1.0)
-        let riskScore = Int((creditScoreNorm * 0.4 + dtiScore * 0.3 + incomeScore * 0.3) * 100)
+        let computedRiskScore = self.riskScore ?? 0
         
         let incomeStability: String = {
             if monthlyIncomeForRisk > 100000 { return "Very Stable" }
@@ -270,9 +285,10 @@ struct LOServerApplication: Codable, Identifiable {
             repaymentHistory: creditLabel,
             debtToIncomeRatio: dtiRatio,
             existingLoans: existingDebtsForRisk > 0 ? 1 : 0,
-            riskScore: riskScore,
+            riskScore: computedRiskScore,
             maxEligibleAmount: "₹\(Int(maxEligible).formatted())",
-            recommendedTenure: "\(tenureMonths / 12) Years"
+            recommendedTenure: "\(tenureMonths / 12) Years",
+            aiRiskExplanation: self.aiRiskExplanation
         )
         
         let amountStr = formatIndianAmount(requestedAmount)

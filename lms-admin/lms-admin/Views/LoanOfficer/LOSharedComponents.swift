@@ -228,6 +228,7 @@ struct LOKYCDocumentRow: View {
 struct LORiskScoreGauge: View {
     let score: Int
     let maxScore: Int
+    var explanation: String? = nil
 
     var scoreColor: Color {
         if score <= 35 { return AppTheme.Colors.success }
@@ -266,9 +267,11 @@ struct LORiskScoreGauge: View {
 
                 Circle()
                     .trim(from: 0, to: 0.75 * clampedFraction)
-                    .stroke(LinearGradient(
-                        colors: [AppTheme.Colors.success, AppTheme.Colors.warning, AppTheme.Colors.danger],
-                        startPoint: .leading, endPoint: .trailing),
+                    .stroke(AngularGradient(
+                        gradient: Gradient(colors: [AppTheme.Colors.success, AppTheme.Colors.warning, AppTheme.Colors.danger]),
+                        center: .center,
+                        startAngle: .degrees(0),
+                        endAngle: .degrees(270)),
                             style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round))
                     .rotationEffect(.degrees(135))
                     .frame(width: gaugeSize, height: gaugeSize)
@@ -290,23 +293,13 @@ struct LORiskScoreGauge: View {
                 }
                 .frame(width: gaugeSize, height: gaugeSize)
 
-                VStack(spacing: 2) {
+                VStack(spacing: 4) {
                     Text("\(score)")
-                        .font(.system(size: 44, weight: .black))
+                        .font(.system(size: 42, weight: .bold, design: .rounded))
                         .foregroundStyle(AppTheme.Colors.textPrimary)
-                    Text("OUT OF \(maxScore)")
-                        .font(.system(size: 10, weight: .bold))
+                    Text("Out of \(maxScore)")
+                        .font(AppTheme.Font.caption)
                         .foregroundStyle(AppTheme.Colors.textSecondary)
-                        .tracking(1.0)
-                        .padding(.bottom, 4)
-                    Text(label.uppercased())
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(scoreColor)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .shadow(color: scoreColor.opacity(0.3), radius: 4, x: 0, y: 2)
                 }
                 .offset(y: 10)
             }
@@ -319,6 +312,15 @@ struct LORiskScoreGauge: View {
                 loLegendItem(title: "High Risk",   range: "66-100", color: AppTheme.Colors.danger)
             }
             .padding(.top, 8)
+            
+            if let explanation = explanation {
+                Text(explanation)
+                    .font(AppTheme.Font.footnote)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                    .padding(.horizontal)
+            }
         }
         .padding(.vertical, 4)
     }

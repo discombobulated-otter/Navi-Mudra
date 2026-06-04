@@ -321,7 +321,7 @@ struct LoanDetailView: View {
         return VStack(spacing: 16) {
 
             // Risk score gauge
-            LORiskScoreGauge(score: rp.riskScore, maxScore: 100)
+            LORiskScoreGauge(score: rp.riskScore, maxScore: 100, explanation: rp.aiRiskExplanation)
                 .managerCard()
 
             // Credit profile
@@ -665,7 +665,7 @@ struct LoanDetailView: View {
                     .font(.headline).foregroundStyle(.primary)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
                     .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
-                Button("Confirm Disbursement") {
+                Button("Confirm") {
                     showDisburse = false
                     if let api = apiViewModel, let sid = serverApplicationId {
                         Task {
@@ -687,7 +687,7 @@ struct LoanDetailView: View {
             }
         }
         .padding(24).padding(.top, 10)
-        .presentationDetents([.height(580)])
+        .presentationDetents([.height(680), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(30)
         .task {

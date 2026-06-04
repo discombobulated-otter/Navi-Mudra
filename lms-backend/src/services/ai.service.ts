@@ -134,7 +134,126 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
     const result = JSON.parse(text) as AiSuggestion;
     return result;
   } catch (error) {
-    console.error('Error generating AI interest rate suggestion:', error);
-    throw new ApiError(500, 'Failed to generate AI suggestion. Please try again.');
+    console.error('Error generating AI interest rate suggestion, falling back to mock:', error);
+    let mockRate = minRate + ((profile.riskScore / 100.0) * profile.penaltyRate);
+    mockRate = Math.round(mockRate * 10) / 10;
+    mockRate = Math.min(Math.max(mockRate, minRate), maxRate);
+    
+    let docExplanation = "";
+    if (profile.documents && profile.documents.length > 0) {
+      docExplanation = ` (Reviewed ${profile.documents.length} document(s): ${profile.documents.map(d => d.documentType).join(', ')})`;
+    }
+    
+    return {
+      suggestedRate: mockRate,
+      explanation: `Mocked AI suggestion (API call failed). Higher risk profile resulted in this rate within allowed product limits.${docExplanation}`,
+    };
   }
 };
+
+export interface AiRiskAssessment {
+  riskScore: number;
+  explanation: string;
+}
+
+export const assessRiskProfile = async (profile: Omit<RiskProfileData, 'riskScore' | 'productBaseRate' | 'penaltyRate'>): Promise<AiRiskAssessment> => {
+  // 1. ALWAYS compute risk score using heuristics
+  let computedRiskScore = 50;
+  if (profile.creditScore > 750) computedRiskScore -= 20;
+  if (profile.creditScore < 600) computedRiskScore += 20;
+  if (profile.debtToIncomeRatio > 0.4) computedRiskScore += 15;
+  computedRiskScore = Math.min(Math.max(computedRiskScore, 0), 100);
+
+  // 2. Prepare mock explanation fallback
+  let docExplanation = "";
+  if (profile.documents && profile.documents.length > 0) {
+    docExplanation = ` (Reviewed ${profile.documents.length} document(s): ${profile.documents.map(d => d.documentType).join(', ')})`;
+  }
+
+  if (!ai || !hasApiKey) {
+    return {
+      riskScore: computedRiskScore,
+      explanation: `Mocked AI risk assessment (API Key missing). Score is computed using basic heuristics.${docExplanation}`,
+    };
+  }
+
+  // 3. Ask Gemini for an explanation ONLY
+  const prompt = `
+You are a senior banking risk analyst AI. The borrower's computed risk score is ${computedRiskScore} out of 100 (where 0 is EXTREMELY SAFE/LOW RISK and 100 is EXTREMELY RISKY/HIGH RISK).
+Based on this score, the following borrower profile, and their uploaded documents, provide a brief 1-2 sentence explanation of the risk factors.
+Return ONLY a valid JSON object with exactly one key: "explanation". Do not wrap the JSON in markdown code blocks.
+
+Borrower Profile:
+- Loan Type: ${profile.loanType}
+- Loan Amount: ${profile.amount}
+- Credit Score: ${profile.creditScore} (Higher is better, usually 300-900)
+- Income Stability: ${profile.incomeStability}
+- Repayment History: ${profile.repaymentHistory}
+- Debt-to-Income Ratio: ${profile.debtToIncomeRatio}
+- Existing Loans: ${profile.existingLoans}
+
+Attached Documents:
+${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentType} (File: ${doc.name})`).join('\n') || 'None'}
+`;
+
+  const contents: any[] = [prompt];
+
+  if (profile.documents && profile.documents.length > 0) {
+    for (const doc of profile.documents) {
+      try {
+        const response = await fetch(doc.documentUrl);
+        if (!response.ok) {
+          console.warn(`Failed to download document from URL: ${doc.documentUrl}`);
+          continue;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const base64Data = buffer.toString('base64');
+        
+        const ext = (doc.name || doc.documentUrl).split('.').pop()?.toLowerCase();
+        let mimeType = 'image/jpeg';
+        if (ext === 'pdf') mimeType = 'application/pdf';
+        else if (ext === 'png') mimeType = 'image/png';
+        else if (ext === 'webp') mimeType = 'image/webp';
+        else if (ext === 'gif') mimeType = 'image/gif';
+        
+        contents.push({
+          inlineData: {
+            data: base64Data,
+            mimeType: mimeType
+          }
+        });
+      } catch (err) {
+        console.error(`Error downloading or encoding document ${doc.name}:`, err);
+      }
+    }
+  }
+
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: contents,
+      config: {
+          responseMimeType: 'application/json',
+      }
+    });
+
+    const text = response.text;
+    if (!text) {
+      throw new Error('Empty response from model');
+    }
+
+    const result = JSON.parse(text) as { explanation: string };
+    return {
+      riskScore: computedRiskScore,
+      explanation: result.explanation
+    };
+  } catch (error) {
+    console.error('Error generating AI risk explanation, falling back to mock:', error);
+    return {
+      riskScore: computedRiskScore,
+      explanation: `Mocked AI risk assessment (API call failed). Score is computed using basic heuristics.${docExplanation}`,
+    };
+  }
+};
+

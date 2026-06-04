@@ -409,7 +409,7 @@ export class AdminController {
 
     const product = await prisma.loanProduct.findUnique({ where: { id }, select: { name: true } });
     auditService.log({
-      action: 'loan_doc_added',
+      action: 'loan_config_updated',
       actorId: req.user!.userId,
       actorName: req.user!.name ?? 'Admin',
       actorRole: 'admin',
@@ -438,7 +438,7 @@ export class AdminController {
 
     const product = await prisma.loanProduct.findUnique({ where: { id }, select: { name: true } });
     auditService.log({
-      action: 'loan_doc_removed',
+      action: 'loan_config_updated',
       actorId: req.user!.userId,
       actorName: req.user!.name ?? 'Admin',
       actorRole: 'admin',
@@ -521,7 +521,7 @@ export class AdminController {
     }
 
     auditService.log({
-      action: 'loan_docs_seeded',
+      action: 'loan_config_updated',
       actorId: req.user!.userId,
       actorName: req.user!.name ?? 'Admin',
       actorRole: 'admin',

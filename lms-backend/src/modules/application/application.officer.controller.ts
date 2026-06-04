@@ -210,6 +210,113 @@ export class ApplicationOfficerController {
     );
   });
 
+  // POST /api/v1/officer/applications/:id/assess-risk
+  assessRisk = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+      include: {
+        borrower: {
+          include: { kycProfile: true },
+        },
+        loanProduct: true,
+        documents: true,
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // If already calculated, return it
+    if ((application as any).riskScore !== null && (application as any).aiRiskExplanation !== null) {
+      return res.status(HTTP_CODES.OK).json(
+        new ApiResponse(HTTP_CODES.OK, 'Risk assessment retrieved', {
+          riskScore: (application as any).riskScore,
+          explanation: (application as any).aiRiskExplanation
+        })
+      );
+    }
+
+    const kyc = application.borrower?.kycProfile;
+    if (!kyc) {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Borrower KYC profile is missing. Cannot assess risk.');
+    }
+
+    const creditScore = kyc.creditScore ?? 0;
+    const monthlyIncome = kyc.monthlyIncome ?? 0;
+    const existingDebts = kyc.existingDebts ?? 0;
+    
+    const rateForRisk = application.loanProduct.interestRate / 12 / 100;
+    const nForRisk = application.tenureMonths;
+    const emiForRisk = rateForRisk > 0
+      ? application.requestedAmount * rateForRisk * Math.pow(1 + rateForRisk, nForRisk) / (Math.pow(1 + rateForRisk, nForRisk) - 1)
+      : application.requestedAmount / nForRisk;
+    
+    const dtiRatio = monthlyIncome > 0 ? (existingDebts + emiForRisk) / monthlyIncome : 0.0;
+
+    let incomeStability = "Low";
+    if (monthlyIncome > 100000) incomeStability = "Very Stable";
+    else if (monthlyIncome > 50000) incomeStability = "Stable";
+    else if (monthlyIncome > 20000) incomeStability = "Variable";
+
+    let creditLabel = "Poor";
+    if (creditScore >= 750) creditLabel = "Excellent";
+    else if (creditScore >= 700) creditLabel = "Good";
+    else if (creditScore >= 650) creditLabel = "Fair";
+
+    const aiDocs = application.documents.map(d => ({
+      documentType: d.documentType,
+      name: d.name || d.documentType,
+      documentUrl: d.documentUrl
+    }));
+
+    const { assessRiskProfile } = require('../../services/ai.service');
+    
+    const assessment = await assessRiskProfile({
+      loanType: application.loanType,
+      amount: application.requestedAmount,
+      creditScore,
+      incomeStability,
+      repaymentHistory: creditLabel,
+      debtToIncomeRatio: dtiRatio,
+      existingLoans: existingDebts > 0 ? 1 : 0,
+      documents: aiDocs
+    });
+
+    await prisma.loanApplication.update({
+      where: { id: application.id },
+      data: {
+        riskScore: assessment.riskScore,
+        aiRiskExplanation: assessment.explanation
+      } as any
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Risk assessment generated', {
+        riskScore: assessment.riskScore,
+        explanation: assessment.explanation
+      })
+    );
+  });
+
+
   // PATCH /api/v1/officer/applications/:id/escalate
   escalateToManager = asyncHandler(async (req: Request, res: Response) => {
     const { id } = req.params;

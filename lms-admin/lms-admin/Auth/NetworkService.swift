@@ -11,7 +11,7 @@ public final class NetworkService {
     
     // Updated to point to the local backend running on port 3000, 
     // since the Cloudflare tunnel was pointing to an older environment.
-    public let baseURL = URL(string: "https://beautiful-increasing-evaluated-gotten.trycloudflare.com/api/v1")!
+    public let baseURL = URL(string: "http://localhost:3000/api/v1")!
 
 
     // Custom Error Types
