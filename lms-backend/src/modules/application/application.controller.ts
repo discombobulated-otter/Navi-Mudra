@@ -87,6 +87,18 @@ const getTrackingSteps = (app: any) => {
 };
 
 export class ApplicationController {
+  private async getSignedUrlSafe(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    try {
+      if (key.startsWith('http')) return key;
+      const { s3Service } = require('../../services/aws.service');
+      return await s3Service.getSignedUrl(key);
+    } catch (error) {
+      console.error('Error generating signed URL:', error);
+      return key;
+    }
+  }
+
   getApplications = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.user!.userId;
 
@@ -120,7 +132,7 @@ export class ApplicationController {
       },
     });
 
-    const { getSignedUrlSafe, decrypt } = require('../../utils/crypto');
+    const { decrypt } = require('../../utils/crypto');
 
     let kycDocsToInject: any[] = [];
     if (borrower.kycProfile) {
@@ -130,10 +142,10 @@ export class ApplicationController {
           id: `photo-${kyc.id}`,
           documentType: 'live_photo',
           name: 'Live Photo',
-          documentUrl: (await getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl,
+          documentUrl: (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl,
           uploadedBy: userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         });
@@ -143,10 +155,10 @@ export class ApplicationController {
           id: `sig-${kyc.id}`,
           documentType: 'signature',
           name: 'Digital Signature',
-          documentUrl: (await getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl,
+          documentUrl: (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl,
           uploadedBy: userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         });
@@ -157,7 +169,7 @@ export class ApplicationController {
             id: doc.id,
             documentType: doc.documentType,
             name: doc.filename || doc.documentType,
-            documentUrl: (await getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl,
+            documentUrl: (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl,
             uploadedBy: userId,
             uploadedAt: doc.uploadedAt,
             verified: doc.verificationStatus === 'approved',
@@ -172,7 +184,7 @@ export class ApplicationController {
       // Process application specific documents
       for (const doc of app.documents) {
         if (doc.documentUrl) {
-          doc.documentUrl = (await getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+          doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
         }
       }
 
