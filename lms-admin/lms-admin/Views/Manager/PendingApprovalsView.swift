@@ -41,66 +41,64 @@ struct PendingApprovalsView: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
-                VStack(spacing: 18) {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
 
-                    // MARK: - Search Bar
-                    searchBar
-                        .padding(.top, 4)
+                // MARK: - Search Bar
+                searchBar
+                    .padding(.top, 4)
 
-                    // MARK: - Segmented Filter
-                    Picker("Filter", selection: $selectedFilter) {
-                        Text("All").tag(ApprovalFilter.all)
-                        Text("Escalated").tag(ApprovalFilter.inReview)
-                        Text("Disbursed").tag(ApprovalFilter.approved)
-                        Text("Rejected").tag(ApprovalFilter.rejected)
-                    }
-                    .pickerStyle(.segmented)
-					ScrollView {
-
-                    // MARK: - Status Bar
-                    statusBar
-
-                    // MARK: - Approval Cards List
-                    ForEach(sortedItems) { item in
-                        let isPreview = isRunningInPreview()
-                        // Look in both escalated and all-applications lists
-                        let serverApp = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })
-                            ?? apiViewModel.allApplications.first(where: { UUID(uuidString: $0.id) == item.id })
-                        let detailItem = serverApp?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
-                        if let detailItem = detailItem {
-                            let appStatus = serverApp?.status ?? item.status
-                            NavigationLink(destination: LoanDetailView(
-                                detail: detailItem,
-                                serverApplication: serverApp,
-                                applicationStatus: appStatus,
-                                onApprove: { viewModel.processApplication(id: item.id) },
-                                onReject:  { viewModel.processApplication(id: item.id) },
-                                onSendBack: { viewModel.processApplication(id: item.id) },
-                                apiViewModel: apiViewModel,
-                                serverApplicationId: serverApp?.id
-                            )) {
-                                ApprovalCardView(
-                                    item: item,
-                                    showActions: selectedFilter == .all,
-                                    onApprove:  { viewModel.processApplication(id: item.id) },
-                                    onReject:   { viewModel.processApplication(id: item.id) },
-                                    onSendBack: { viewModel.processApplication(id: item.id) }
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            ApprovalCardView(item: item, showActions: selectedFilter == .all, onApprove: {}, onReject: {}, onSendBack: {})
-                        }
-                    }
+                // MARK: - Segmented Filter
+                Picker("Filter", selection: $selectedFilter) {
+                    Text("All").tag(ApprovalFilter.all)
+                    Text("Escalated").tag(ApprovalFilter.inReview)
+                    Text("Disbursed").tag(ApprovalFilter.approved)
+                    Text("Rejected").tag(ApprovalFilter.rejected)
                 }
-                .padding(.horizontal, 18)
-                .padding(.bottom, 30)
-                .refreshable {
-                    await apiViewModel.loadEscalatedApplications()
-                    await apiViewModel.loadAllApplications()
+                .pickerStyle(.segmented)
+
+                // MARK: - Status Bar
+                statusBar
+
+                // MARK: - Approval Cards List
+                ForEach(sortedItems) { item in
+                    let isPreview = isRunningInPreview()
+                    // Look in both escalated and all-applications lists
+                    let serverApp = apiViewModel.escalatedApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                        ?? apiViewModel.allApplications.first(where: { UUID(uuidString: $0.id) == item.id })
+                    let detailItem = serverApp?.toLoanDetailItem() ?? (isPreview ? viewModel.buildLoanDetail(for: item.id) : nil)
+                    if let detailItem = detailItem {
+                        let appStatus = serverApp?.status ?? item.status
+                        NavigationLink(destination: LoanDetailView(
+                            detail: detailItem,
+                            serverApplication: serverApp,
+                            applicationStatus: appStatus,
+                            onApprove: { viewModel.processApplication(id: item.id) },
+                            onReject:  { viewModel.processApplication(id: item.id) },
+                            onSendBack: { viewModel.processApplication(id: item.id) },
+                            apiViewModel: apiViewModel,
+                            serverApplicationId: serverApp?.id
+                        )) {
+                            ApprovalCardView(
+                                item: item,
+                                showActions: selectedFilter == .all,
+                                onApprove:  { viewModel.processApplication(id: item.id) },
+                                onReject:   { viewModel.processApplication(id: item.id) },
+                                onSendBack: { viewModel.processApplication(id: item.id) }
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        ApprovalCardView(item: item, showActions: selectedFilter == .all, onApprove: {}, onReject: {}, onSendBack: {})
+                    }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 30)
+        }
+        .refreshable {
+            await apiViewModel.loadEscalatedApplications()
+            await apiViewModel.loadAllApplications()
         }
         .background(
             // Light lavender background to match the home screen
@@ -115,22 +113,12 @@ struct PendingApprovalsView: View {
             await apiViewModel.loadAllApplications()
             hasLoadedOnce = true
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: { showingFilterSheet = true }) {
-                    Image(systemName: isFilterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .font(.title3)
-                        .foregroundStyle(isFilterActive ? AppTheme.Colors.primary : .primary)
-                }
-            }
-        }
         .sheet(isPresented: $showingFilterSheet) {
             ApplicationFilterSheet(
                 filterRiskLevel: $filterRiskLevel,
                 filterLoanType: $filterLoanType,
                 filterAmountRange: $filterAmountRange
             )
-            .presentationDetents([.medium, .large])
         }
     }
     
@@ -140,25 +128,35 @@ struct PendingApprovalsView: View {
     private var searchBar: some View {
         HStack {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
 
             TextField("Search borrower or loan...", text: $searchText)
-                .font(.subheadline)
+                .font(AppTheme.Font.body)
 
             if !searchText.isEmpty {
-                Button(action: { searchText = "" }) {
+                Button { searchText = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                }
+            }
+
+            Button { showingFilterSheet = true } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "slider.horizontal.3")
+                        .foregroundStyle(AppTheme.Colors.primary)
+                    if isFilterActive {
+                        Circle()
+                            .fill(AppTheme.Colors.danger)
+                            .frame(width: 8, height: 8)
+                            .offset(x: 4, y: -4)
+                    }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(uiColor: .systemBackground))
-                .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
-        )
+        .padding()
+        .background(AppTheme.Colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 50))
+        .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
     }
     
     // MARK: - Status Bar
@@ -327,163 +325,335 @@ struct ApplicationFilterSheet: View {
     
     @Environment(\.dismiss) private var dismiss
     
-    let riskLevels = ["All", "Low", "Medium", "High / Very High"]
-    let loanTypes = ["All", "Home", "Personal", "Business", "Vehicle", "Education", "Gold"]
-    let amountRanges = ["All", "Under ₹5L", "₹5L - ₹25L", "Above ₹25L"]
+    let riskLevels = ["Low", "Medium", "High / Very High"]
+    let loanTypes = ["Home", "Personal", "Business", "Vehicle", "Education", "Gold"]
+    let amountRanges = ["Under ₹5L", "₹5L - ₹25L", "Above ₹25L"]
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    
-                    // SECTION 1: Risk Assessment
-                    VStack(alignment: .leading, spacing: 12) {
-                        FilterSectionHeader(title: "Risk Assessment", icon: "exclamationmark.shield")
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
                         
-                        let riskColumns = [
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10)
-                        ]
-                        LazyVGrid(columns: riskColumns, spacing: 10) {
-                            ForEach(riskLevels, id: \.self) { level in
-                                FilterButton(
-                                    title: level,
-                                    isSelected: filterRiskLevel == level,
-                                    selectedColor: riskColor(for: level)
-                                ) {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
-                                        filterRiskLevel = level
+                        // SECTION 1: Risk Assessment
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Risk Assessment")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                                
+                                Spacer()
+                                
+                                if filterRiskLevel != "All" {
+                                    Button(action: {
+                                        filterRiskLevel = "All"
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            
+                            // ACTIVE RISK CHIPS
+                            if filterRiskLevel != "All" {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        HStack(spacing: 4) {
+                                            Text(filterRiskLevel)
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(AppTheme.Colors.primary)
+                                            Button(action: {
+                                                filterRiskLevel = "All"
+                                            }) {
+                                                Image(systemName: "xmark")
+                                                    .font(.system(size: 9, weight: .black))
+                                                    .foregroundStyle(
+                                                        AppTheme.Colors.primary.opacity(0.6)
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            AppTheme.Colors.primary.opacity(0.08)
+                                        )
+                                        .clipShape(Capsule())
+                                    }
+                                }
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+                            
+                            let riskColumns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            LazyVGrid(columns: riskColumns, spacing: 12) {
+                                ForEach(riskLevels, id: \.self) { level in
+                                    FilterButton(
+                                        title: level,
+                                        isSelected: filterRiskLevel == level,
+                                        selectedColor: AppTheme.Colors.primary
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filterRiskLevel == level {
+                                                filterRiskLevel = "All"
+                                            } else {
+                                                filterRiskLevel = level
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    .padding(.horizontal, 16)
-                    
-                    Divider()
-                        .padding(.horizontal, 16)
-                    
-                    // SECTION 2: Loan Product Type
-                    VStack(alignment: .leading, spacing: 12) {
-                        FilterSectionHeader(title: "Loan Product Type", icon: "doc.text.fill")
                         
-                        let columns = [
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10)
-                        ]
+                        Divider()
                         
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(loanTypes, id: \.self) { type in
-                                FilterCardButton(
-                                    title: type == "All" ? "All Types" : "\(type) Loan",
-                                    icon: loanIcon(for: type),
-                                    isSelected: filterLoanType == type
-                                ) {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
-                                        filterLoanType = type
+                        // SECTION 2: Loan Type
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Loan Type")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                                
+                                Spacer()
+                                
+                                if filterLoanType != "All" {
+                                    Button(action: {
+                                        filterLoanType = "All"
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            
+                            // ACTIVE LOAN TYPE CHIPS
+                            if filterLoanType != "All" {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        HStack(spacing: 4) {
+                                            Text("\(filterLoanType) Loan")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(AppTheme.Colors.primary)
+                                            Button(action: {
+                                                filterLoanType = "All"
+                                            }) {
+                                                Image(systemName: "xmark")
+                                                    .font(.system(size: 9, weight: .black))
+                                                    .foregroundStyle(
+                                                        AppTheme.Colors.primary.opacity(0.6)
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            AppTheme.Colors.primary.opacity(0.08)
+                                        )
+                                        .clipShape(Capsule())
+                                    }
+                                }
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+                            
+                            let columns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(loanTypes, id: \.self) { type in
+                                    FilterButton(
+                                        title: "\(type) Loan",
+                                        isSelected: filterLoanType == type,
+                                        selectedColor: AppTheme.Colors.primary
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filterLoanType == type {
+                                                filterLoanType = "All"
+                                            } else {
+                                                filterLoanType = type
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    .padding(.horizontal, 16)
-                    
-                    Divider()
-                        .padding(.horizontal, 16)
-                    
-                    // SECTION 3: Requested Amount Range
-                    VStack(alignment: .leading, spacing: 12) {
-                        FilterSectionHeader(title: "Requested Amount", icon: "indianrupeesign.circle")
                         
-                        let amountColumns = [
-                            GridItem(.flexible(), spacing: 10),
-                            GridItem(.flexible(), spacing: 10)
-                        ]
+                        Divider()
                         
-                        LazyVGrid(columns: amountColumns, spacing: 10) {
-                            ForEach(amountRanges, id: \.self) { range in
-                                FilterButton(
-                                    title: range,
-                                    isSelected: filterAmountRange == range,
-                                    selectedColor: AppTheme.Colors.primary
-                                ) {
-                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
-                                        filterAmountRange = range
+                        // SECTION 3: Requested Amount Range
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Requested Amount")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                                
+                                Spacer()
+                                
+                                if filterAmountRange != "All" {
+                                    Button(action: {
+                                        filterAmountRange = "All"
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            
+                            // ACTIVE AMOUNT CHIPS
+                            if filterAmountRange != "All" {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        HStack(spacing: 4) {
+                                            Text(filterAmountRange)
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(AppTheme.Colors.primary)
+                                            Button(action: {
+                                                filterAmountRange = "All"
+                                            }) {
+                                                Image(systemName: "xmark")
+                                                    .font(.system(size: 9, weight: .black))
+                                                    .foregroundStyle(
+                                                        AppTheme.Colors.primary.opacity(0.6)
+                                                    )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(
+                                            AppTheme.Colors.primary.opacity(0.08)
+                                        )
+                                        .clipShape(Capsule())
+                                    }
+                                }
+                                .padding(.top, -2)
+                                .padding(.bottom, 2)
+                            }
+                            
+                            let amountColumns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            
+                            LazyVGrid(columns: amountColumns, spacing: 12) {
+                                ForEach(amountRanges, id: \.self) { range in
+                                    FilterButton(
+                                        title: range,
+                                        isSelected: filterAmountRange == range,
+                                        selectedColor: AppTheme.Colors.primary
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filterAmountRange == range {
+                                                filterAmountRange = "All"
+                                            } else {
+                                                filterAmountRange = range
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                        
                     }
-                    .padding(.horizontal, 16)
-                    
-                }
-                .padding(.vertical, 20)
-            }
-            .background(Color(red: 0.97, green: 0.96, blue: 0.99))
-            .navigationTitle("Filter Applications")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                    .font(.body.bold())
-                    .foregroundStyle(AppTheme.Colors.primary)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
                 }
                 
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Reset") {
-                        withAnimation {
-                            filterRiskLevel = "All"
-                            filterLoanType = "All"
-                            filterAmountRange = "All"
+                // BOTTOM BUTTONS
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Button(action: {
+                            withAnimation {
+                                filterRiskLevel = "All"
+                                filterLoanType = "All"
+                                filterAmountRange = "All"
+                            }
+                        }) {
+                            Text("Clear All")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(AppTheme.Colors.primary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    AppTheme.Colors.primary.opacity(0.08)
+                                )
+                                .clipShape(Capsule())
                         }
+                        .buttonStyle(.plain)
+                        
+                        Button(action: {
+                            dismiss()
+                        }) {
+                            Text("Apply Filters")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(AppTheme.Colors.primary)
+                                .clipShape(Capsule())
+                                .shadow(
+                                    color: AppTheme.Colors.primary.opacity(0.18),
+                                    radius: 8,
+                                    x: 0,
+                                    y: 4
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                }
+            }
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("Filter")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .padding(8)
+                            .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+                            .background(AppTheme.Colors.primary)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
     }
     
-    private func riskColor(for level: String) -> Color {
-        switch level {
-        case "Low": return .green
-        case "Medium": return .orange
-        case "High / Very High": return .red
-        default: return AppTheme.Colors.primary
-        }
-    }
-    
-    private func loanIcon(for type: String) -> String {
-        switch type {
-        case "Home": return "house.fill"
-        case "Personal": return "person.fill"
-        case "Business": return "briefcase.fill"
-        case "Vehicle": return "car.fill"
-        case "Education": return "book.fill"
-        case "Gold": return "sparkles"
-        default: return "square.grid.2x2.fill"
-        }
-    }
+
 }
 
-// MARK: - Filter Section Header
-struct FilterSectionHeader: View {
-    let title: String
-    let icon: String
-    
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.footnote.bold())
-                .foregroundColor(AppTheme.Colors.primary)
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .bold))
-                .foregroundColor(.secondary)
-                .kerning(1.0)
-        }
-    }
-}
 
 // MARK: - Filter Button
 struct FilterButton: View {
@@ -495,57 +665,35 @@ struct FilterButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.subheadline)
-                .fontWeight(isSelected ? .semibold : .medium)
-                .foregroundColor(isSelected ? .white : .primary)
+                .font(.system(size: 13, weight: isSelected ? .bold : .semibold))
+                .foregroundStyle(isSelected ? .white : AppTheme.Colors.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
+                .padding(.vertical, 11)
+                .padding(.horizontal, 10)
                 .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(isSelected ? selectedColor : Color(uiColor: .systemBackground))
+                    isSelected ? selectedColor : AppTheme.Colors.surface
                 )
+                .clipShape(Capsule())
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .stroke(isSelected ? Color.clear : Color(.systemGray4), lineWidth: 0.5)
+                    Capsule()
+                        .stroke(
+                            isSelected ? selectedColor : Color.black.opacity(0.03),
+                            lineWidth: 1
+                        )
                 )
-                .shadow(color: isSelected ? selectedColor.opacity(0.25) : Color.clear, radius: 4, y: 2)
+                .shadow(
+                    color: Color.black.opacity(isSelected ? 0.08 : 0.015),
+                    radius: 3,
+                    x: 0,
+                    y: 1.5
+                )
+                .animation(.none, value: isSelected)
         }
         .buttonStyle(.plain)
     }
 }
 
-// MARK: - Filter Card Button
-struct FilterCardButton: View {
-    let title: String
-    let icon: String
-    let isSelected: Bool
-    let action: () -> Void
-    
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.body)
-                    .foregroundColor(isSelected ? .white : AppTheme.Colors.primary)
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(isSelected ? .semibold : .medium)
-                    .foregroundColor(isSelected ? .white : .primary)
-                Spacer()
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(isSelected ? AppTheme.Colors.primary : Color(uiColor: .systemBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(isSelected ? Color.clear : Color(.systemGray4), lineWidth: 0.5)
-            )
-            .shadow(color: isSelected ? AppTheme.Colors.primary.opacity(0.25) : Color.clear, radius: 4, y: 2)
-        }
-        .buttonStyle(.plain)
-    }
-}
+
 

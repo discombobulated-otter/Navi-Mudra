@@ -39,16 +39,17 @@ struct AdminAuditLogView: View {
         ZStack {
             AppTheme.Colors.background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 18) {
 
-                // ── Search + Filter button ──────────────────────────────
-                HStack(spacing: 10) {
-                    HStack(spacing: 8) {
+                    // ── Search + Filter button ──────────────────────────────
+                    HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(AppTheme.Colors.textSecondary)
                         TextField("Search logs…", text: $searchText)
+                            .font(AppTheme.Font.body)
                             .autocorrectionDisabled()
-                            .autocapitalization(.none)
+                            .textInputAutocapitalization(.never)
                             .onChange(of: searchText) { _, newValue in
                                 searchTask?.cancel()
                                 searchTask = Task {
@@ -58,99 +59,88 @@ struct AdminAuditLogView: View {
                                     await viewModel.loadAuditLogs(filters: filters)
                                 }
                             }
-                    }
-                    .padding(12)
-                    .background(AppTheme.Colors.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .shadow(color: .black.opacity(0.04), radius: 6)
-
-                    HStack(spacing: 12) {
-                        Button(action: { showFilterSheet = true }) {
+                        
+                        if !searchText.isEmpty {
+                            Button { searchText = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                            }
+                        }
+                        
+                        Button { showFilterSheet = true } label: {
                             ZStack(alignment: .topTrailing) {
-                                Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(
-                                        activeFilterCount > 0
-                                            ? AppTheme.Colors.primary
-                                            : AppTheme.Colors.textSecondary
-                                    )
+                                Image(systemName: "slider.horizontal.3")
+                                    .foregroundStyle(AppTheme.Colors.primary)
                                 if activeFilterCount > 0 {
-                                    ZStack {
-                                        Circle()
-                                            .fill(AppTheme.Colors.danger)
-                                            .frame(width: 12, height: 12)
-                                        Text("\(activeFilterCount)")
-                                            .font(.system(size: 8, weight: .bold))
-                                            .foregroundStyle(.white)
+                                    Circle()
+                                        .fill(AppTheme.Colors.danger)
+                                        .frame(width: 8, height: 8)
+                                        .offset(x: 4, y: -4)
+                                }
+                            }
+                        }
+                    }
+                    .padding()
+                    .background(AppTheme.Colors.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 50))
+                    .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
+
+                    // ── Active filter chips ─────────────────────────────────
+                    if activeFilterCount > 0 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                if let et = filters.entityType {
+                                    filterChip(label: et.displayName, color: et.color) {
+                                        filters.entityType = nil
+                                        reload()
                                     }
-                                    .offset(x: 4, y: -4)
+                                }
+                                if let r = filters.actorRole {
+                                    filterChip(label: r.displayName, color: r.color) {
+                                        filters.actorRole = nil
+                                        reload()
+                                    }
+                                }
+                                if let a = filters.action, a != .all {
+                                    filterChip(label: a.displayName, color: AppTheme.Colors.primary) {
+                                        filters.action = nil
+                                        reload()
+                                    }
+                                }
+                                if filters.dateFilter != .allTime {
+                                    filterChip(label: filters.dateFilter.rawValue, color: AppTheme.Colors.primary) {
+                                        filters.dateFilter = .allTime
+                                        reload()
+                                    }
+                                }
+                                Button(action: clearFilters) {
+                                    Text("Clear All")
+                                        .font(.caption)
+                                        .fontWeight(.medium)
+                                        .foregroundStyle(AppTheme.Colors.danger)
                                 }
                             }
+                            .padding(.horizontal, 2)
                         }
+                        .padding(.top, -6)
                     }
 
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-
-                // ── Active filter chips ─────────────────────────────────
-                if activeFilterCount > 0 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            if let et = filters.entityType {
-                                filterChip(label: et.displayName, color: et.color) {
-                                    filters.entityType = nil
-                                    reload()
-                                }
-                            }
-                            if let r = filters.actorRole {
-                                filterChip(label: r.displayName, color: r.color) {
-                                    filters.actorRole = nil
-                                    reload()
-                                }
-                            }
-                            if let a = filters.action, a != .all {
-                                filterChip(label: a.displayName, color: AppTheme.Colors.primary) {
-                                    filters.action = nil
-                                    reload()
-                                }
-                            }
-                            if filters.dateFilter != .allTime {
-                                filterChip(label: filters.dateFilter.rawValue, color: AppTheme.Colors.primary) {
-                                    filters.dateFilter = .allTime
-                                    reload()
-                                }
-                            }
-                            Button(action: clearFilters) {
-                                Text("Clear All")
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                                    .foregroundStyle(AppTheme.Colors.danger)
-                            }
+                    // ── Log count ───────────────────────────────────────────
+                    HStack {
+                        if viewModel.isLoadingAuditLogs && viewModel.auditLogs.isEmpty {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                                .padding(.trailing, 4)
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 8)
+                        Text("\(viewModel.auditLogs.count) of \(viewModel.auditLogsTotal) logs")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
                     }
-                }
+                    .padding(.horizontal, 2)
+                    .padding(.top, -6)
 
-                // ── Log count ───────────────────────────────────────────
-                HStack {
-                    if viewModel.isLoadingAuditLogs && viewModel.auditLogs.isEmpty {
-                        ProgressView()
-                            .scaleEffect(0.7)
-                            .padding(.trailing, 4)
-                    }
-                    Text("\(viewModel.auditLogs.count) of \(viewModel.auditLogsTotal) logs")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 6)
-
-                // ── Log entries ─────────────────────────────────────────
-                ScrollView {
+                    // ── Log entries ─────────────────────────────────────────
                     LazyVStack(spacing: 10) {
                         if viewModel.auditLogs.isEmpty && !viewModel.isLoadingAuditLogs {
                             ContentUnavailableView(
@@ -188,12 +178,13 @@ struct AdminAuditLogView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 30)
                 }
-                .refreshable {
-                    await viewModel.loadAuditLogs(filters: filters)
-                }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 30)
+            }
+            .refreshable {
+                await viewModel.loadAuditLogs(filters: filters)
             }
         }
         .navigationTitle("Audit Logs")
@@ -206,7 +197,7 @@ struct AdminAuditLogView: View {
                             .controlSize(.small)
                     } else {
                         Image(systemName: "square.and.arrow.up")
-                            .foregroundStyle(AppTheme.Colors.primary)
+                            .foregroundStyle(.black)
                     }
                 }
                 .disabled(isExporting)
@@ -251,12 +242,12 @@ struct AdminAuditLogView: View {
         Task {
             do {
                 let fileURL = try await viewModel.exportAuditLogsCSV(filters: filters, limit: limit)
-                DispatchQueue.main.async {
+                await MainActor.run {
                     self.exportedFileURL = fileURL
                     self.isExporting = false
                 }
             } catch {
-                DispatchQueue.main.async {
+                await MainActor.run {
                     self.isExporting = false
                     print("Failed to export logs: \(error)")
                 }
@@ -423,152 +414,358 @@ struct AuditFilterSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                // Entity Type
-                Section(header: Label("Entity Type", systemImage: "square.grid.2x2")) {
-                    filterRow(label: "All Types", isSelected: filters.entityType == nil) {
-                        filters.entityType = nil
-                    }
-                    ForEach(AuditEntityType.allCases, id: \.self) { type in
-                        entityTypeRow(type: type)
-                    }
-                }
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 24) {
 
-                // Actor Role
-                Section(header: Label("Actor Role", systemImage: "person.badge.shield.checkmark")) {
-                    filterRow(label: "All Roles", isSelected: filters.actorRole == nil) {
-                        filters.actorRole = nil
-                    }
-                    ForEach(AuditActorRole.allCases, id: \.self) { role in
-                        roleRow(role: role)
-                    }
-                }
+                        // SECTION 1: Entity Type
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Entity Type")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
 
-                // Action Type
-                Section(header: Label("Action", systemImage: "bolt.circle")) {
-                    filterRow(label: "All Actions", isSelected: filters.action == nil || filters.action == .all) {
-                        filters.action = nil
-                    }
-                    ForEach(AuditActionFilter.allCases.filter { $0 != .all }, id: \.self) { action in
-                        actionRow(action: action)
-                    }
-                }
+                                Spacer()
 
-                // Date Range
-                Section(header: Label("Date Range", systemImage: "calendar")) {
-                    ForEach(AuditDateFilter.allCases, id: \.self) { filter in
-                        filterRow(label: filter.rawValue, isSelected: filters.dateFilter == filter) {
-                            filters.dateFilter = filter
+                                if filters.entityType != nil {
+                                    Button(action: {
+                                        filters.entityType = nil
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // Active entity chip
+                            if let et = filters.entityType {
+                                activeChip(label: et.displayName) {
+                                    filters.entityType = nil
+                                }
+                            }
+
+                            let columns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(AuditEntityType.allCases, id: \.self) { type in
+                                    auditFilterChip(
+                                        label: type.displayName,
+                                        isSelected: filters.entityType == type
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filters.entityType == type {
+                                                filters.entityType = nil
+                                            } else {
+                                                filters.entityType = type
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        // SECTION 2: Actor Role
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Actor Role")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
+                                Spacer()
+
+                                if filters.actorRole != nil {
+                                    Button(action: {
+                                        filters.actorRole = nil
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // Active role chip
+                            if let r = filters.actorRole {
+                                activeChip(label: r.displayName) {
+                                    filters.actorRole = nil
+                                }
+                            }
+
+                            let columns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(AuditActorRole.allCases, id: \.self) { role in
+                                    auditFilterChip(
+                                        label: role.displayName,
+                                        isSelected: filters.actorRole == role
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filters.actorRole == role {
+                                                filters.actorRole = nil
+                                            } else {
+                                                filters.actorRole = role
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        // SECTION 3: Action Type
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Action")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
+                                Spacer()
+
+                                if filters.action != nil && filters.action != .all {
+                                    Button(action: {
+                                        filters.action = nil
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // Active action chip
+                            if let a = filters.action, a != .all {
+                                activeChip(label: a.displayName) {
+                                    filters.action = nil
+                                }
+                            }
+
+                            let columns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(AuditActionFilter.allCases.filter { $0 != .all }, id: \.self) { action in
+                                    auditFilterChip(
+                                        label: action.displayName,
+                                        isSelected: filters.action == action
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            if filters.action == action {
+                                                filters.action = nil
+                                            } else {
+                                                filters.action = action
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        // SECTION 4: Date Range
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center) {
+                                Text("Date Range")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+
+                                Spacer()
+
+                                if filters.dateFilter != .allTime {
+                                    Button(action: {
+                                        filters.dateFilter = .allTime
+                                    }) {
+                                        Text("Clear")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(.red)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            // Active date chip
+                            if filters.dateFilter != .allTime {
+                                activeChip(label: filters.dateFilter.rawValue) {
+                                    filters.dateFilter = .allTime
+                                }
+                            }
+
+                            let columns = [
+                                GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)
+                            ]
+                            LazyVGrid(columns: columns, spacing: 12) {
+                                ForEach(AuditDateFilter.allCases, id: \.self) { dateFilter in
+                                    auditFilterChip(
+                                        label: dateFilter.rawValue,
+                                        isSelected: filters.dateFilter == dateFilter
+                                    ) {
+                                        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) {
+                                            filters.dateFilter = dateFilter
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
                 }
 
-                // Clear All
-                Section {
-                    Button(action: {
-                        filters = AdminViewModel.AuditFilters()
-                    }) {
-                        HStack {
-                            Spacer()
-                            Text("Clear All Filters")
-                                .foregroundStyle(AppTheme.Colors.danger)
-                                .fontWeight(.medium)
-                            Spacer()
+                // BOTTOM BUTTONS
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Button(action: {
+                            withAnimation {
+                                filters = AdminViewModel.AuditFilters()
+                            }
+                        }) {
+                            Text("Clear All")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(AppTheme.Colors.primary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    AppTheme.Colors.primary.opacity(0.08)
+                                )
+                                .clipShape(Capsule())
                         }
+                        .buttonStyle(.plain)
+
+                        Button(action: {
+                            onApply()
+                            dismiss()
+                        }) {
+                            Text("Apply Filters")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(AppTheme.Colors.primary)
+                                .clipShape(Capsule())
+                                .shadow(
+                                    color: AppTheme.Colors.primary.opacity(0.18),
+                                    radius: 8,
+                                    x: 0,
+                                    y: 4
+                                )
+                        }
+                        .buttonStyle(.plain)
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
                 }
             }
-            .navigationTitle("Filter Logs")
+            .background(AppTheme.Colors.background.ignoresSafeArea())
+            .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Reset") {
-                        filters = AdminViewModel.AuditFilters()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .padding(8)
+                            .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
                     }
-                    .foregroundStyle(AppTheme.Colors.danger)
+                    .buttonStyle(.plain)
                 }
+
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Apply") {
+                    Button {
                         onApply()
                         dismiss()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+                            .background(AppTheme.Colors.primary)
+                            .clipShape(Circle())
                     }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(AppTheme.Colors.primary)
+                    .buttonStyle(.plain)
                 }
             }
         }
         .presentationDetents([.large])
     }
 
-    // MARK: Row Builders
+    // MARK: - Chip Helpers
 
-    private func filterRow(label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+    private func activeChip(label: String, onRemove: @escaping () -> Void) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(AppTheme.Colors.primary)
+
+            Button(action: onRemove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .black))
+                    .foregroundStyle(AppTheme.Colors.primary.opacity(0.6))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(AppTheme.Colors.primary.opacity(0.08))
+        .clipShape(Capsule())
+        .padding(.top, -2)
+        .padding(.bottom, 2)
+    }
+
+    private func auditFilterChip(label: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(label)
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(AppTheme.Colors.primary)
-                        .fontWeight(.semibold)
-                }
+                    .font(.system(size: 13, weight: isSelected ? .bold : .semibold))
+                    .foregroundStyle(isSelected ? .white : AppTheme.Colors.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-        }
-    }
-
-    private func entityTypeRow(type: AuditEntityType) -> some View {
-        Button(action: { filters.entityType = type }) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(type.color.opacity(0.12))
-                        .frame(width: 30, height: 30)
-                    Image(systemName: type.icon)
-                        .font(.caption)
-                        .foregroundStyle(type.color)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 10)
+            .background(
+                Group {
+                    if isSelected {
+                        AppTheme.Colors.primary
+                    } else {
+                        AppTheme.Colors.surface
+                    }
                 }
-                Text(type.displayName)
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-                Spacer()
-                if filters.entityType == type {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(AppTheme.Colors.primary)
-                        .fontWeight(.semibold)
-                }
-            }
+            )
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .stroke(
+                        isSelected ? AppTheme.Colors.primary : Color.black.opacity(0.03),
+                        lineWidth: 1
+                    )
+            )
+            .shadow(
+                color: Color.black.opacity(isSelected ? 0.08 : 0.015),
+                radius: 3,
+                x: 0,
+                y: 1.5
+            )
+            .animation(.none, value: isSelected)
         }
-    }
-
-    private func roleRow(role: AuditActorRole) -> some View {
-        Button(action: { filters.actorRole = role }) {
-            HStack {
-                Text(role.displayName)
-                    .foregroundStyle(role.color)
-                    .fontWeight(.medium)
-                Spacer()
-                if filters.actorRole == role {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(AppTheme.Colors.primary)
-                        .fontWeight(.semibold)
-                }
-            }
-        }
-    }
-
-    private func actionRow(action: AuditActionFilter) -> some View {
-        Button(action: { filters.action = action }) {
-            HStack {
-                Text(action.displayName)
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-                Spacer()
-                if filters.action == action {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(AppTheme.Colors.primary)
-                        .fontWeight(.semibold)
-                }
-            }
-        }
+        .buttonStyle(.plain)
     }
 }
 

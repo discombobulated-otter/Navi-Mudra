@@ -52,9 +52,17 @@ struct AdminDashboardView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     // Profile navigation button
                     NavigationLink(destination: AdminProfileView(dataStore: dataStore)) {
-                        Image(systemName: "person.crop.circle.fill")
-                            .font(.title)
+                        ZStack {
+                            Circle()
+                                .stroke(.black, lineWidth: 1.5)
+                                .frame(width: 32, height: 32)
+                            
+                            Image(systemName: "person.fill")
+                                .font(.caption)
+                                .foregroundStyle(.black)
+                        }
                     }
+                    .buttonStyle(.plain)
                 }
                 //.sharedBackgroundVisibility(.hidden)
             }
@@ -65,24 +73,15 @@ struct AdminDashboardView: View {
 
     private var headerSection: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.greetingText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                 Text(viewModel.adminName)
-                    .font(.title2)
-                    .fontWeight(.bold)
+                    .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(AppTheme.Colors.textPrimary)
             }
             Spacer()
-            Text("SYSTEM ADMIN")
-                .font(.system(size: 9, weight: .black))
-                .kerning(1.2)
-                .foregroundStyle(AppTheme.Colors.primary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(AppTheme.Colors.primaryLight)
-                .clipShape(Capsule())
         }
         .padding(.top, 8)
     }
@@ -99,62 +98,39 @@ struct AdminProfileView: View {
         List {
             // MARK: Avatar + Title
             Section {
-                HStack(spacing: 18) {
+                HStack(spacing: 16) {
                     ZStack {
                         Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .frame(width: 70, height: 70)
-                        Image(systemName: "person.badge.shield.checkmark.fill")
-                            .font(.system(size: 28))
+                            .fill(Color(red: 0.48, green: 0.18, blue: 0.95))
+                            .frame(width: 60, height: 60)
+                        
+                        Text("S")
+                            .font(.title)
+                            .fontWeight(.bold)
                             .foregroundStyle(.white)
                     }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("System Admin")
-                            .font(.title3)
-                            .fontWeight(.bold)
-                            .foregroundStyle(AppTheme.Colors.textPrimary)
-                        Text("SYSTEM ADMINISTRATOR")
-                            .font(.system(size: 9, weight: .black))
-                            .kerning(1.2)
-                            .foregroundStyle(AppTheme.Colors.primary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(AppTheme.Colors.primaryLight)
-                            .clipShape(Capsule())
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(dataStore.currentSession?.employee.fullName ?? "System Admin")
+                            .font(.headline)
+                        Text("System Administrator")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
             }
 
             // MARK: Credentials
-            Section(header: Label("Credentials", systemImage: "key.fill")) {
-                LabeledContent("Email") {
-                    Text(dataStore.currentSession?.employee.email ?? "admin@lms.demo")
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
-                        .font(.subheadline)
-                }
-                LabeledContent("Password") {
-                    Text(String(repeating: "•", count: 8))
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
-                        .font(.subheadline)
-                }
-                LabeledContent("Role") {
-                    Text("Administrator")
-                        .foregroundStyle(AppTheme.Colors.primary)
-                        .fontWeight(.semibold)
-                        .font(.subheadline)
-                }
+            Section("Credentials") {
+                profileDetailRow(icon: "envelope.fill", label: "Email", value: dataStore.currentSession?.employee.email ?? "admin@lms.demo")
+                profileDetailRow(icon: "lock.fill", label: "Password", value: String(repeating: "•", count: 8))
+                profileDetailRow(icon: "person.badge.shield.checkmark.fill", label: "Role", value: "Administrator")
             }
 
             // MARK: Logout
             Section {
-                Button(role: .destructive, action: {
+                Button(action: {
                     withAnimation(.easeInOut(duration: 0.4)) {
                         dataStore.endSession()
                     }
@@ -162,17 +138,32 @@ struct AdminProfileView: View {
                 }) {
                     HStack {
                         Spacer()
-                        Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.red)
+                        HStack(spacing: 8) {
+                            Text("Log Out")
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                        }
+                        .foregroundStyle(.red)
+                        .fontWeight(.medium)
                         Spacer()
                     }
                 }
             }
         }
         .navigationTitle("Profile")
-        .toolbarTitleDisplayMode(.inlineLarge)
-        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func profileDetailRow(icon: String, label: String, value: String) -> some View {
+        HStack {
+            Image(systemName: icon)
+                .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
+                .frame(width: 24)
+            Text(label)
+                .foregroundStyle(.primary)
+            Spacer()
+            Text(value)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -208,13 +199,7 @@ struct BankOverviewHeroCard: View {
             }
         }
         .padding(20)
-        .background(
-            LinearGradient(
-                colors: [AppTheme.Colors.primary, AppTheme.Colors.primary.opacity(0.8)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        )
+        .background(AppTheme.Colors.primary)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: AppTheme.Colors.primary.opacity(0.35), radius: 12, y: 6)
     }

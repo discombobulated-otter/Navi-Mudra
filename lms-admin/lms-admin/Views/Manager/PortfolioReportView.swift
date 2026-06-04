@@ -53,7 +53,7 @@ struct PortfolioReportView: View {
             Color(red: 0.95, green: 0.93, blue: 0.99)
                 .ignoresSafeArea()
         )
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
     
     // MARK: - Header
@@ -64,7 +64,7 @@ struct PortfolioReportView: View {
                 Image(systemName: "chevron.left")
                     .font(.title3)
                     .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.black)
             }
             
             Spacer()

@@ -27,13 +27,12 @@ struct PortfolioHealthReportView: View {
                 statCard(title: "Loans at Risk", value: "\(data.loansAtRisk)", color: .orange)
             }
             
-            // Vertical Stack of Charts (Portrait optimized)
-            VStack(spacing: 20) {
-                // 1. Delinquency Aging (Full Width)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Delinquency Aging")
-                        .font(.headline)
-                    
+            // 1. Delinquency Aging (Full Width)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Delinquency Aging")
+                    .padding(.leading, 4)
+                
+                VStack {
                     Chart {
                         ForEach(data.delinquencyAging) { item in
                             BarMark(
@@ -57,58 +56,57 @@ struct PortfolioHealthReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+            }
+            
+            // 2. Risk Distribution (Full Width - Donut Left, Legend Right)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Risk Distribution")
+                    .padding(.leading, 4)
                 
-                // 2. Risk Distribution (Full Width - Donut Left, Legend Right)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Risk Distribution")
-                        .font(.headline)
-                    
-                    HStack(spacing: 0) {
-                        ZStack {
-                            Chart(data.riskDistribution) { segment in
-                                SectorMark(
-                                    angle: .value("Amount", segment.amount),
-                                    innerRadius: .ratio(0.65),
-                                    angularInset: 2
-                                )
-                                .foregroundStyle(segment.color)
-                            }
-                            .frame(width: 120, height: 120)
-                            
-                            VStack(spacing: 2) {
-                                Text("Portfolio")
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.secondary)
-                                Text(formatCompactAmount(data.totalOutstanding))
-                                    .font(.system(size: 10, weight: .bold))
-                            }
+                HStack(spacing: 0) {
+                    ZStack {
+                        Chart(data.riskDistribution) { segment in
+                            SectorMark(
+                                angle: .value("Amount", segment.amount),
+                                innerRadius: .ratio(0.65),
+                                angularInset: 2
+                            )
+                            .foregroundStyle(segment.color)
                         }
-                        .frame(width: 140)
+                        .frame(width: 120, height: 120)
                         
-                        Spacer(minLength: 20)
-                        
-                        // Legend List
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(data.riskDistribution) { segment in
-                                HStack(spacing: 8) {
-                                    Circle()
-                                        .fill(segment.color)
-                                        .frame(width: 8, height: 8)
+                        VStack(spacing: 2) {
+                            Text("Portfolio")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            Text(formatCompactAmount(data.totalOutstanding))
+                                .font(.system(size: 13, weight: .bold))
+                        }
+                    }
+                    .frame(width: 140)
+                    
+                    Spacer(minLength: 20)
+                    
+                    // Legend List
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(data.riskDistribution) { segment in
+                            HStack(spacing: 8) {
+                                Circle()
+                                    .fill(segment.color)
+                                    .frame(width: 8, height: 8)
+                                
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(segment.type)
+                                        .font(.system(size: 13, weight: .semibold))
                                     
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(segment.type)
-                                            .font(.caption)
-                                            .fontWeight(.medium)
-                                        
-                                        let ratioText = data.totalOutstanding > 0 
-                                            ? String(format: "%.1f%%", (segment.amount / data.totalOutstanding) * 100)
-                                            : "0.0%"
-                                        
-                                        Text("\(segment.count) Loans • \(ratioText)")
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(.secondary)
-                                    }
+                                    let ratioText = data.totalOutstanding > 0 
+                                        ? String(format: "%.1f%%", (segment.amount / data.totalOutstanding) * 100)
+                                        : "0.0%"
+                                    
+                                    Text("\(segment.count) Loans • \(ratioText)")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -116,14 +114,13 @@ struct PortfolioHealthReportView: View {
                 }
                 .padding()
                 .background(Color(uiColor: .systemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
-            .frame(height: 520)
             
             // Risk Migration Table (Compactly formatted)
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Risk Migration Table")
-                    .font(.headline)
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel(text: "Risk Migration Table")
+                    .padding(.leading, 4)
                 
                 VStack(spacing: 0) {
                     // Header Row
@@ -136,8 +133,7 @@ struct PortfolioHealthReportView: View {
                         Spacer()
                         Text("Change").frame(width: 80, alignment: .trailing)
                     }
-                    .font(.caption)
-                    .fontWeight(.bold)
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
                     
@@ -146,25 +142,25 @@ struct PortfolioHealthReportView: View {
                     ForEach(data.migrations) { row in
                         HStack {
                             Text("Grade \(row.grade)")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(.system(size: 14, weight: .medium))
                                 .frame(width: 50, alignment: .leading)
                             
                             Spacer()
                             
                             Text(formatCompactAmount(row.lastMonth))
-                                .font(.system(size: 12))
+                                .font(.system(size: 14))
                                 .frame(width: 80, alignment: .trailing)
                             
                             Spacer()
                             
                             Text(formatCompactAmount(row.thisMonth))
-                                .font(.system(size: 12))
+                                .font(.system(size: 14))
                                 .frame(width: 80, alignment: .trailing)
                             
                             Spacer()
                             
                             Text(row.change > 0 ? "+\(formatCompactAmount(row.change))" : formatCompactAmount(row.change))
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(row.change > 0 ? .red : .green)
                                 .frame(width: 80, alignment: .trailing)
                         }
@@ -175,26 +171,26 @@ struct PortfolioHealthReportView: View {
                         }
                     }
                 }
+                .padding()
+                .background(Color(uiColor: .systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 20))
             }
-            .padding()
-            .background(Color(uiColor: .systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
     
     private func statCard(title: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 11))
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color(uiColor: .systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.02), radius: 3, y: 1)
     }
 }

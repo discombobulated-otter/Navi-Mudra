@@ -68,50 +68,54 @@ struct AdminUserManagementView: View {
         ZStack(alignment: .bottomTrailing) {
             AppTheme.Colors.background.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                // Segment Picker
-                Picker("Segment", selection: $segment) {
-                    ForEach(UserSegment.allCases, id: \.self) { s in
-                        Text(s.rawValue).tag(s)
+            ScrollView {
+                VStack(spacing: 18) {
+                    // Search Bar
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                        TextField(
+                            segment == .branches
+                                ? "Search branch name or IFSC…"
+                                : "Search by name or email…",
+                            text: $searchText
+                        )
+                        .font(AppTheme.Font.body)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        
+                        if !searchText.isEmpty {
+                            Button { searchText = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                            }
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                    .padding()
+                    .background(AppTheme.Colors.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 50))
+                    .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
 
-                // Search Bar
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(AppTheme.Colors.textSecondary)
-                    TextField(
-                        segment == .branches
-                            ? "Search branch name or IFSC…"
-                            : "Search by name or email…",
-                        text: $searchText
-                    )
-                    .autocorrectionDisabled()
-                    .autocapitalization(.none)
-                }
-                .padding(12)
-                .background(AppTheme.Colors.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.04), radius: 6)
-                .padding(.horizontal, 18)
-                .padding(.bottom, 8)
-
-                if segment == .branches {
-                    // ── Branch count label
-                    HStack {
-                        Text("\(filteredBranches.count) branches")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
+                    // Segment Picker
+                    Picker("Segment", selection: $segment) {
+                        ForEach(UserSegment.allCases, id: \.self) { s in
+                            Text(s.rawValue).tag(s)
+                        }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 4)
+                    .pickerStyle(.segmented)
 
-                    // ── Branch list
-                    ScrollView {
+                    if segment == .branches {
+                        // ── Branch count label
+                        HStack {
+                            Text("\(filteredBranches.count) branches")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 2)
+                        .padding(.bottom, -8)
+
+                        // ── Branch list
                         LazyVStack(spacing: 12) {
                             if filteredBranches.isEmpty {
                                 if viewModel.isLoadingBranches {
@@ -135,23 +139,18 @@ struct AdminUserManagementView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.bottom, 100)
-                    }
+                    } else {
+                        // ── User count label
+                        HStack {
+                            Text("\(filteredUsers.count) \(segment.rawValue.lowercased())")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 2)
+                        .padding(.bottom, -8)
 
-                } else {
-                    // ── User count label
-                    HStack {
-                        Text("\(filteredUsers.count) \(segment.rawValue.lowercased())")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 4)
-
-                    // ── User list
-                    ScrollView {
+                        // ── User list
                         LazyVStack(spacing: 10) {
                             if filteredUsers.isEmpty {
                                 if viewModel.isLoadingUsers {
@@ -178,10 +177,11 @@ struct AdminUserManagementView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 100) // Space for FAB
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 100) // Space for FAB
             }
 
             // FAB Add Button
@@ -203,7 +203,7 @@ struct AdminUserManagementView: View {
             .padding(.trailing, 20)
             .padding(.bottom, 28)
         }
-        .navigationTitle("User Management")
+        .navigationTitle("Users")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
             guard !viewModel.hasLoadedUserManagement else { return }
@@ -369,7 +369,7 @@ struct AdminAddUserSheet: View {
                         .autocorrectionDisabled()
                     TextField("Email Address", text: $email)
                         .keyboardType(.emailAddress)
-                        .autocapitalization(.none)
+                        .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
 
@@ -399,40 +399,41 @@ struct AdminAddUserSheet: View {
                         }
                     }
                 }
-
-                Section {
-                    Button(action: submit) {
-                        HStack {
-                            Spacer()
-                            if isSubmitting {
-                                ProgressView().tint(.white)
-                            } else {
-                                Text(isEmployee ? "Send Invite" : "Create Borrower Account")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.white)
-                            }
-                            Spacer()
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .listRowBackground(isFormValid ? AppTheme.Colors.primary : Color.gray.opacity(0.4))
-                    .disabled(!isFormValid || isSubmitting)
-                }
             }
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle(isEmployee ? "Add Employee" : "Add Borrower")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: { isPresented = false }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .symbolRenderingMode(.hierarchical)
+                            .padding(8)
+                            .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
                     }
+                    .buttonStyle(.plain)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: submit) {
+                        if isSubmitting {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(8)
+                                .background(isFormValid ? AppTheme.Colors.primary : AppTheme.Colors.primary.opacity(0.4))
+                                .clipShape(Circle())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isFormValid || isSubmitting)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 
     private func submit() {
@@ -630,6 +631,7 @@ struct AdminUserDetailView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.title3)
+                        .foregroundStyle(.black)
                 }
             }
         }

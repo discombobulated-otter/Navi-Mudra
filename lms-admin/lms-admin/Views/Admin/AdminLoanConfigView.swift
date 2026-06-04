@@ -224,27 +224,35 @@ struct AdminLoanConfigEditView: View {
                     doubleRow(label: "Max DTI Ratio (%)", value: $config.maxDtiRatio)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.Colors.background.ignoresSafeArea())
             .navigationTitle("Edit \(config.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: { dismiss() }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title3)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppTheme.Colors.textSecondary)
-                            .symbolRenderingMode(.hierarchical)
+                            .padding(8)
+                            .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
                     }
+                    .buttonStyle(.plain)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: {
                         onSave(config)
                         dismiss()
                     }) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(AppTheme.Colors.primary)
-                            .symbolRenderingMode(.hierarchical)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+                            .background(AppTheme.Colors.primary)
+                            .clipShape(Circle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }

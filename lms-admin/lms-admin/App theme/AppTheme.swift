@@ -93,7 +93,7 @@ struct CardStyle: ViewModifier {
         content
             .padding(padding)
             .background(AppTheme.Colors.surface)
-            .cornerRadius(AppTheme.Radius.card)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
     }
 }
 
@@ -109,7 +109,7 @@ struct SectionLabel: View {
     var body: some View {
         Text(text.uppercased())
             .font(.system(size: 11, weight: .bold))
-            .foregroundColor(AppTheme.Colors.primary)
+            .foregroundStyle(AppTheme.Colors.primary)
             .kerning(1.2)
     }
 }

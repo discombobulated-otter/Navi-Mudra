@@ -26,9 +26,12 @@ struct AdminSignInView: View {
                 VStack(spacing: 32) {
                     // Header Section
                     VStack(spacing: 12) {
-                        Image(systemName: "nairasign.bank.building")
-                            .font(.system(size: 64))
-                            .foregroundStyle(AppTheme.Colors.primary)
+                        Image("AppLogo")
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 100, height: 100)
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                            .shadow(color: AppTheme.Colors.primary.opacity(0.3), radius: 12, y: 4)
                             .padding(.top, 40)
                         
                         Text("LMS Admin Portal")
