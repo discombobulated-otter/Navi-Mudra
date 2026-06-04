@@ -51,9 +51,12 @@ struct LOOfficerProfileScreen: View {
                 }) {
                     HStack {
                         Spacer()
-                        Text("Log Out")
-                            .foregroundStyle(.red)
-                            .fontWeight(.medium)
+                        HStack(spacing: 8) {
+                            Text("Log Out")
+                            Image(systemName: "rectangle.portrait.and.arrow.right")
+                        }
+                        .foregroundStyle(.red)
+                        .fontWeight(.medium)
                         Spacer()
                     }
                 }

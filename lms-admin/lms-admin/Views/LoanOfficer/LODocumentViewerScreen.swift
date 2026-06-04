@@ -36,7 +36,7 @@ struct LODocumentViewerScreen: View {
                                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                                     .padding(10)
                                     .background(Color.black.opacity(0.6))
-                                    .foregroundColor(.white)
+                                    .foregroundStyle(.white)
                                     .clipShape(Circle())
                             }
                             .padding(8)
@@ -81,7 +81,7 @@ struct LODocumentViewerScreen: View {
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
+                        .foregroundStyle(AppTheme.Colors.textPrimary)
                 }
             }
         }
@@ -162,13 +162,13 @@ struct LODocumentViewerScreen: View {
             VStack(spacing: 12) {
                 Image(systemName: "doc.text.fill")
                     .font(.system(size: 56))
-                    .foregroundColor(AppTheme.Colors.primary.opacity(0.6))
+                    .foregroundStyle(AppTheme.Colors.primary.opacity(0.6))
                 Text(document.name)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(message)
                     .font(.system(size: 13))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
         }
     }
@@ -183,7 +183,7 @@ struct LODocumentViewerScreen: View {
             } label: {
                 Text("Resubmit")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.warning)
+                    .foregroundStyle(AppTheme.Colors.warning)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(AppTheme.Colors.warning.opacity(0.12))
@@ -223,7 +223,7 @@ struct LODocumentViewerScreen: View {
                     Text("Verify")
                 }
                 .font(.system(size: 15, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
                 .background(AppTheme.Colors.success)
@@ -237,9 +237,9 @@ struct LODocumentViewerScreen: View {
 
     func detailRow(label: String, value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 14)).foregroundColor(AppTheme.Colors.textSecondary)
+            Text(label).font(.system(size: 14)).foregroundStyle(AppTheme.Colors.textSecondary)
             Spacer()
-            Text(value).font(.system(size: 14, weight: .semibold)).foregroundColor(AppTheme.Colors.textPrimary)
+            Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(AppTheme.Colors.textPrimary)
         }
     }
 }

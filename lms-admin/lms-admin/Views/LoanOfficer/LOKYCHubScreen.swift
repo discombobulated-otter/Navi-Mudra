@@ -21,41 +21,37 @@ struct LOKYCHubScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("KYC", selection: $selectedTab) {
-                Text("Applications").tag(0)
-                Text("Approved").tag(1)
-                Text("Rejected").tag(2)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 16)
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 8) {
-                    switch selectedTab {
-                    case 0:
-                        kycList(pendingApplications,
-                                emptyIcon: "doc.text.viewfinder",
-                                emptyTitle: "No Pending KYC",
-                                emptySubtitle: "All applications have been reviewed.")
-                    case 1:
-                        kycList(approvedApplications,
-                                emptyIcon: "checkmark.seal.fill",
-                                emptyTitle: "No Approved KYC",
-                                emptySubtitle: "No applications have been fully approved yet.")
-                    case 2:
-                        kycList(rejectedApplications,
-                                emptyIcon: "xmark.seal.fill",
-                                emptyTitle: "No Rejected KYC",
-                                emptySubtitle: "No applications have rejected documents.")
-                    default:
-                        EmptyView()
-                    }
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 8) {
+                Picker("KYC", selection: $selectedTab) {
+                    Text("Applications").tag(0)
+                    Text("Approved").tag(1)
+                    Text("Rejected").tag(2)
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 20)
+                .pickerStyle(.segmented)
+                .padding(.bottom, 8)
+
+                switch selectedTab {
+                case 0:
+                    kycList(pendingApplications,
+                            emptyIcon: "doc.text.viewfinder",
+                            emptyTitle: "No Pending KYC",
+                            emptySubtitle: "All applications have been reviewed.")
+                case 1:
+                    kycList(approvedApplications,
+                            emptyIcon: "checkmark.seal.fill",
+                            emptyTitle: "No Approved KYC",
+                            emptySubtitle: "No applications have been fully approved yet.")
+                case 2:
+                    kycList(rejectedApplications,
+                            emptyIcon: "xmark.seal.fill",
+                            emptyTitle: "No Rejected KYC",
+                            emptySubtitle: "No applications have rejected documents.")
+                default:
+                    EmptyView()
+                }
             }
+            .padding()
         }
         .background(AppTheme.Colors.background)
         .navigationTitle("KYC")
@@ -97,16 +93,16 @@ struct LOKYCHubScreen: View {
                     .fill(hasRejected ? AppTheme.Colors.danger.opacity(0.1) : AppTheme.Colors.primaryLight)
                     .frame(width: 44, height: 44)
                 Image(systemName: "person.fill")
-                    .foregroundColor(hasRejected ? AppTheme.Colors.danger : AppTheme.Colors.primary)
+                    .foregroundStyle(hasRejected ? AppTheme.Colors.danger : AppTheme.Colors.primary)
                     .font(.system(size: 18))
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(profile.borrowerName)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(String(profile.id.prefix(8)))
                     .font(.system(size: 12))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
@@ -115,11 +111,11 @@ struct LOKYCHubScreen: View {
                     .foregroundColor(verified == total ? AppTheme.Colors.success : AppTheme.Colors.warning)
                 Text(verified == total ? "KYC Approved" : "Pending")
                     .font(.system(size: 11))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Image(systemName: "chevron.right")
                 .font(.system(size: 12))
-                .foregroundColor(AppTheme.Colors.textSecondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
         }
         .padding()
         .background(AppTheme.Colors.surface)

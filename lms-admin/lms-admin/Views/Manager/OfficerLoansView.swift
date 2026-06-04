@@ -42,7 +42,8 @@ struct OfficerLoansView: View {
         }
         .navigationTitle(officer.fullName)
         .navigationBarTitleDisplayMode(.inline)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(AppTheme.Colors.background.ignoresSafeArea())
+        .scrollContentBackground(.hidden)
     }
     
     private func loanRow(for loan: ApplicationSummary) -> some View {

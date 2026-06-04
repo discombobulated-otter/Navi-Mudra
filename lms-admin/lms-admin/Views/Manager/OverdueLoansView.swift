@@ -76,7 +76,7 @@ struct OverdueLoansView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Color(red: 0.90, green: 0.20, blue: 0.15).opacity(0.1))
-                .cornerRadius(8)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             
             Divider()
@@ -106,7 +106,7 @@ struct OverdueLoansView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
                 .background(Color(red: 0.48, green: 0.18, blue: 0.95).opacity(0.1))
-                .cornerRadius(10)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
         }
         .padding(20)

@@ -41,7 +41,7 @@ struct AlertBanner: View {
             Image(systemName: "chevron.right")
                 .font(.caption)
                 .fontWeight(.semibold)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.black)
         }
         .padding(16)
         .contentShape(RoundedRectangle(cornerRadius: 16))

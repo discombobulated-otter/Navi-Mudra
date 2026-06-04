@@ -18,20 +18,20 @@ struct LONotificationsScreen: View {
                             .padding(.top, 60)
                         Text("Loading notifications…")
                             .font(AppTheme.Font.subhead)
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                 } else if notificationViewModel.notifications.isEmpty {
                     VStack(spacing: 16) {
                         Image(systemName: "bell.slash")
                             .font(.system(size: 48))
-                            .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.5))
+                            .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
                         Text("No Notifications")
                             .font(AppTheme.Font.title3)
-                            .foregroundColor(AppTheme.Colors.textPrimary)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
                         Text("You're all caught up!")
                             .font(AppTheme.Font.body)
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 60)
@@ -66,24 +66,24 @@ struct LONotificationsScreen: View {
                     .fill(statusColor.opacity(0.1))
                     .frame(width: 44, height: 44)
                 Image(systemName: icon)
-                    .foregroundColor(statusColor)
+                    .foregroundStyle(statusColor)
                     .font(.subheadline)
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(item.title)
                         .font(AppTheme.Font.body.bold())
-                        .foregroundColor(AppTheme.Colors.textPrimary)
+                        .foregroundStyle(AppTheme.Colors.textPrimary)
                     Spacer()
                     if let date = item.createdAt {
                         Text(relativeTime(date))
                             .font(AppTheme.Font.caption)
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
                 }
                 Text(item.message)
                     .font(AppTheme.Font.subhead)
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                     .lineLimit(2)
             }
         }

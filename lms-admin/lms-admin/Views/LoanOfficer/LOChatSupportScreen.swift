@@ -33,7 +33,7 @@ struct ChatSupportScreen: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(.black)
+                            .foregroundStyle(.black)
                     }
                 }
             }
@@ -62,56 +62,53 @@ extension ChatSupportScreen {
     }
 
     var conversationListView: some View {
-        VStack(spacing: 0) {
-            // Search bar
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(AppTheme.Colors.textSecondary)
-                TextField("Search by name or loan ID…", text: $searchText)
-                    .autocorrectionDisabled()
-                    .autocapitalization(.none)
-                if !searchText.isEmpty {
-                    Button { searchText = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(AppTheme.Colors.textSecondary)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                // Search bar
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                    TextField("Search by name or ID", text: $searchText)
+                        .font(AppTheme.Font.body)
+
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
+                        }
                     }
                 }
-            }
-            .padding(12)
-            .background(AppTheme.Colors.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.04), radius: 6)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+                .padding()
+                .background(AppTheme.Colors.surface)
+                .clipShape(RoundedRectangle(cornerRadius: 50))
+                .shadow(color: Color.black.opacity(0.01), radius: 4, x: 0, y: 2)
 
-            ScrollView {
-                VStack(spacing: 12) {
-                    if chatViewModel.isLoading && chatViewModel.conversations.isEmpty {
-                        VStack(spacing: 16) {
-                            ProgressView()
-                                .padding(.top, 60)
-                            Text("Loading conversations…")
-                                .font(AppTheme.Font.subhead)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                    } else if filteredConversations.isEmpty {
-                        VStack(spacing: 16) {
-                            Image(systemName: "bubble.left.and.bubble.right")
-                                .font(.system(size: 48))
-                                .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.5))
-                            Text(searchText.isEmpty ? "No Conversations" : "No Results")
-                                .font(AppTheme.Font.title3)
-                                .foregroundColor(AppTheme.Colors.textPrimary)
-                            Text(searchText.isEmpty ? "Chats with borrowers will appear here." : "Try a different search term.")
-                                .font(AppTheme.Font.body)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else {
+                if chatViewModel.isLoading && chatViewModel.conversations.isEmpty {
+                    VStack(spacing: 16) {
+                        ProgressView()
+                            .padding(.top, 60)
+                        Text("Loading conversations…")
+                            .font(AppTheme.Font.subhead)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                } else if filteredConversations.isEmpty {
+                    VStack(spacing: 16) {
+                        Image(systemName: "bubble.left.and.bubble.right")
+                            .font(.system(size: 48))
+                            .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.5))
+                        Text(searchText.isEmpty ? "No Conversations" : "No Results")
+                            .font(AppTheme.Font.title3)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        Text(searchText.isEmpty ? "Chats with borrowers will appear here." : "Try a different search term.")
+                            .font(AppTheme.Font.body)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 60)
+                } else {
+                    VStack(spacing: 14) {
                         ForEach(filteredConversations) { conversation in
                             Button {
                                 selectedConversation = conversation
@@ -121,8 +118,8 @@ extension ChatSupportScreen {
                         }
                     }
                 }
-                .padding()
             }
+            .padding()
         }
         .task {
             await chatViewModel.loadConversations()
@@ -143,7 +140,7 @@ extension ChatSupportScreen {
                     .frame(width: 48, height: 48)
                 Text(initials)
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.primary)
+                    .foregroundStyle(AppTheme.Colors.primary)
             }
             
             VStack(alignment: .leading, spacing: 4) {
@@ -175,7 +172,7 @@ extension ChatSupportScreen {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(AppTheme.Colors.primaryLight)
-                        .foregroundColor(AppTheme.Colors.primary)
+                        .foregroundStyle(AppTheme.Colors.primary)
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                 }
             }
@@ -231,13 +228,13 @@ struct LOChatThreadView: View {
                         VStack(spacing: 12) {
                             Image(systemName: "bubble.left")
                                 .font(.system(size: 36))
-                                .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
+                                .foregroundStyle(AppTheme.Colors.textSecondary.opacity(0.4))
                             Text("No messages yet")
                                 .font(AppTheme.Font.subhead)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                             Text("Send a message to start the conversation.")
                                 .font(AppTheme.Font.caption)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
@@ -327,7 +324,7 @@ struct LOChatThreadView: View {
             VStack(alignment: isOfficer ? .trailing : .leading, spacing: 3) {
                 Text(msg.message)
                     .font(.body)
-                    .foregroundColor(isOfficer ? .white : AppTheme.Colors.textPrimary)
+                    .foregroundStyle(isOfficer ? .white : AppTheme.Colors.textPrimary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
                     .background(isOfficer ? AppTheme.Colors.primary : AppTheme.Colors.surface)
@@ -336,7 +333,7 @@ struct LOChatThreadView: View {
                 if let date = msg.createdAt {
                     Text(formatTime(date))
                         .font(.caption2)
-                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                         .padding(isOfficer ? .trailing : .leading, 4)
                 }
             }

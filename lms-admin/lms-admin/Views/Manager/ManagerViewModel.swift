@@ -178,19 +178,21 @@ public class ManagerViewModel {
                 let phone: String?
                 let status: String
                 let createdAt: String
+                let handledApplications: Int?
+                let approvalRate: Double?
             }
             
             let response: [ServerOfficer] = try await NetworkService.shared.request(
                 path: "manager/applications/officers"
             )
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.apiOfficers = response.map { serverOff in
                     let nameParts = serverOff.name.components(separatedBy: " ")
                     let firstName = nameParts.first ?? serverOff.name
                     let lastName = nameParts.dropFirst().joined(separator: " ")
                     
-                    return BankEmployee(
+                    var employee = BankEmployee(
                         userId: UUID(uuidString: serverOff.userId) ?? UUID(),
                         employeeCode: serverOff.employeeCode ?? "EMP-000",
                         firstName: firstName,
@@ -202,6 +204,9 @@ public class ManagerViewModel {
                         region: "Region",
                         role: .officer
                     )
+                    employee.handledApplications = serverOff.handledApplications ?? 0
+                    employee.approvalRate = serverOff.approvalRate ?? 0
+                    return employee
                 }
             }
             
@@ -469,9 +474,9 @@ public class ManagerViewModel {
         let manager = BankEmployee(
             userId: UUID(),
             employeeCode: "MGR001",
-            firstName: "Shreya",
-            lastName: "Singh",
-            email: "shreya.singh@bank.com",
+            firstName: "Nancy",
+            lastName: "",
+            email: "nancy@bank.com",
             phoneNumber: "+91-9876543210",
             branchName: "Mumbai Central",
             branchId: "BR001",

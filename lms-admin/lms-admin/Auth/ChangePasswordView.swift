@@ -34,11 +34,11 @@ public struct ChangePasswordView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Change Password")
                                 .font(AppTheme.Font.title)
-                                .foregroundColor(AppTheme.Colors.textPrimary)
+                                .foregroundStyle(AppTheme.Colors.textPrimary)
                             
                             Text("Since this is your first time logging in, you must change your temporary password to continue.")
                                 .font(AppTheme.Font.body)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         .padding(.top, 40)
                         .padding(.bottom, 16)
@@ -53,15 +53,15 @@ public struct ChangePasswordView: View {
                             .padding()
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(AppTheme.Colors.danger.opacity(0.1))
-                            .foregroundColor(AppTheme.Colors.danger)
-                            .cornerRadius(8)
+                            .foregroundStyle(AppTheme.Colors.danger)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
                         }
                         
                         // Current Password
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Current Password")
                                 .font(AppTheme.Font.caption)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack {
                                 if isCurrentPasswordVisible {
@@ -74,12 +74,12 @@ public struct ChangePasswordView: View {
                                     isCurrentPasswordVisible.toggle()
                                 } label: {
                                     Image(systemName: isCurrentPasswordVisible ? "eye.slash.fill" : "eye.fill")
-                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                        .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
-                            .cornerRadius(12)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(Color.gray.opacity(0.3), lineWidth: 1)
@@ -90,7 +90,7 @@ public struct ChangePasswordView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("New Password")
                                 .font(AppTheme.Font.caption)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack {
                                 if isNewPasswordVisible {
@@ -103,12 +103,12 @@ public struct ChangePasswordView: View {
                                     isNewPasswordVisible.toggle()
                                 } label: {
                                     Image(systemName: isNewPasswordVisible ? "eye.slash.fill" : "eye.fill")
-                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                        .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
-                            .cornerRadius(12)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(Color.gray.opacity(0.3), lineWidth: 1)
@@ -119,7 +119,7 @@ public struct ChangePasswordView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Confirm New Password")
                                 .font(AppTheme.Font.caption)
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                             
                             HStack {
                                 if isConfirmPasswordVisible {
@@ -132,12 +132,12 @@ public struct ChangePasswordView: View {
                                     isConfirmPasswordVisible.toggle()
                                 } label: {
                                     Image(systemName: isConfirmPasswordVisible ? "eye.slash.fill" : "eye.fill")
-                                        .foregroundColor(AppTheme.Colors.textSecondary)
+                                        .foregroundStyle(AppTheme.Colors.textSecondary)
                                 }
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
-                            .cornerRadius(12)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(Color.gray.opacity(0.3), lineWidth: 1)
@@ -168,9 +168,9 @@ public struct ChangePasswordView: View {
                             .frame(maxWidth: .infinity)
                             .padding()
                             .background(AppTheme.Colors.primary)
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
                             .font(.headline)
-                            .cornerRadius(12)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
                         .disabled(authViewModel.isLoading || currentPassword.isEmpty || newPassword.isEmpty || confirmPassword.isEmpty)
                         .opacity(authViewModel.isLoading || currentPassword.isEmpty || newPassword.isEmpty || confirmPassword.isEmpty ? 0.6 : 1)
@@ -181,7 +181,7 @@ public struct ChangePasswordView: View {
                     .padding(24)
                 }
             }
-            .navigationBarHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
             .onDisappear {
                 authViewModel.clearError()
             }

@@ -12,10 +12,10 @@ import { randomUUID } from 'crypto';
 // Helper function to build tracking steps dynamically based on status
 const getTrackingSteps = (app: any) => {
   const { status, requestedAmount, loanType, applicationDate, approvalDate, disbursementDate, updatedAt, officerRemarks, managerRemarks, rejectionReason } = app;
-  
+
   const steps: any[] = [];
   const reqAmount = requestedAmount || 0;
-  
+
   // Format loan type name nicely (e.g. "home" -> "Home")
   const typeStr = (loanType || 'Home').charAt(0).toUpperCase() + (loanType || 'Home').slice(1).toLowerCase();
 
@@ -87,11 +87,24 @@ const getTrackingSteps = (app: any) => {
 };
 
 export class ApplicationController {
+  private async getSignedUrlSafe(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    try {
+      if (key.startsWith('http')) return key;
+      const { s3Service } = require('../../services/aws.service');
+      return await s3Service.getSignedUrl(key);
+    } catch (error) {
+      console.error('Error generating signed URL:', error);
+      return key;
+    }
+  }
+
   getApplications = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.user!.userId;
-    
+
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
+      include: { kycProfile: { include: { documents: true } } },
     });
 
     if (!borrower) {
@@ -119,9 +132,72 @@ export class ApplicationController {
       },
     });
 
-    const applicationsWithTracking = applications.map(app => ({
-      ...app,
-      trackingSteps: getTrackingSteps(app)
+    const { decrypt } = require('../../utils/crypto');
+
+    let kycDocsToInject: any[] = [];
+    if (borrower.kycProfile) {
+      const kyc = borrower.kycProfile;
+      if (kyc.userPhotoUrl) {
+        kycDocsToInject.push({
+          id: `photo-${kyc.id}`,
+          documentType: 'live_photo',
+          name: 'Live Photo',
+          documentUrl: (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl,
+          uploadedBy: userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        });
+      }
+      if (kyc.digitalSignatureUrl) {
+        kycDocsToInject.push({
+          id: `sig-${kyc.id}`,
+          documentType: 'signature',
+          name: 'Digital Signature',
+          documentUrl: (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl,
+          uploadedBy: userId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        });
+      }
+      if (kyc.documents) {
+        for (const doc of kyc.documents) {
+          kycDocsToInject.push({
+            id: doc.id,
+            documentType: doc.documentType,
+            name: doc.filename || doc.documentType,
+            documentUrl: (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl,
+            uploadedBy: userId,
+            uploadedAt: doc.uploadedAt,
+            verified: doc.verificationStatus === 'approved',
+            verifiedBy: doc.verifiedBy,
+            remarks: null
+          });
+        }
+      }
+    }
+
+    const applicationsWithTracking = await Promise.all(applications.map(async app => {
+      // Process application specific documents
+      for (const doc of app.documents) {
+        if (doc.documentUrl) {
+          doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
+        }
+      }
+
+      const appDocs = [...app.documents];
+      for (const kycDoc of kycDocsToInject) {
+        appDocs.push({ ...kycDoc, applicationId: app.id });
+      }
+
+      return {
+        ...app,
+        documents: appDocs,
+        trackingSteps: getTrackingSteps(app)
+      };
     }));
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Applications retrieved successfully', applicationsWithTracking));
@@ -255,7 +331,7 @@ export class ApplicationController {
       if (!borrower.kycProfile || borrower.kycProfile.overallStatus !== 'verified') {
         throw new ApiError(HTTP_CODES.FORBIDDEN, 'Your KYC must be verified by a loan officer before you can submit a loan application.');
       }
-      
+
       const appIfsc = application.ifscCode || borrower.ifscCode;
 
       // ── Officer: prefer the officer who completed this borrower's KYC

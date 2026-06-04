@@ -45,10 +45,7 @@ struct OfficerView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            Color(red: 0.95, green: 0.93, blue: 0.99)
-                .ignoresSafeArea()
-        )
+        .background(AppTheme.Colors.background.ignoresSafeArea())
         .navigationTitle("Officers")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
@@ -111,7 +108,7 @@ struct OfficerView: View {
                 
                 Image(systemName: "chevron.right")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.black)
                     .padding(.leading, 8)
             }
             

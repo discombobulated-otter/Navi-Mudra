@@ -101,7 +101,7 @@ struct AdminAddBorrowerSheet: View {
                 Section(header: Label("Contact Details", systemImage: "phone.fill")) {
                     TextField("Email *", text: $email)
                         .keyboardType(.emailAddress)
-                        .autocapitalization(.none)
+                        .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
 
                     TextField("Phone *", text: $phone)

@@ -78,32 +78,29 @@ struct LoanDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            headerBar
-
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 20) {
 
                     // ── Application header ──────────────────────────────
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(detail.applicationCode)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(detail.borrowerName)
-                            .font(.title2.bold())
-                        HStack(spacing: 6) {
-                            Image(systemName: "calendar").foregroundStyle(.secondary)
-                            Text("Submitted \(formattedDate(detail.submittedDate))")
-                                .foregroundStyle(.secondary)
+                            .font(AppTheme.Font.title.bold())
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        Text("Customer ID: \(detail.applicationCode)")
+                            .font(AppTheme.Font.subhead)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
+                        HStack(spacing: 16) {
+                            Label(detail.loanType, systemImage: "building.columns")
+                            Label(detail.tenureText, systemImage: "calendar")
                         }
-                        .font(.subheadline)
+                        .font(AppTheme.Font.footnote)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
+                        Text(ManagerViewModel.formatIndianAmount(detail.amount))
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(AppTheme.Colors.primary)
                     }
-                    .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 20)
-                            .fill(Color(uiColor: .systemBackground))
-                            .shadow(color: .black.opacity(0.03), radius: 8, y: 2)
-                    )
+                    .padding(.top, 16)
 
                     // ── Tab picker ──────────────────────────────────────
                     Picker("Section", selection: $selectedTab) {
@@ -132,9 +129,9 @@ struct LoanDetailView: View {
                 .padding(.bottom, 20)
             }
         }
-        .background(Color(red: 0.95, green: 0.93, blue: 0.99).ignoresSafeArea())
+        .background(AppTheme.Colors.background.ignoresSafeArea())
         .overlay(alignment: .bottom) { bottomActions }
-        .navigationBarHidden(true)
+        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             disburseAmount = "\(Int(detail.amount))"
         }
@@ -163,30 +160,6 @@ struct LoanDetailView: View {
         } message: { Text(successMessage) }
     }
 
-    // MARK: - Header Bar
-
-    private var headerBar: some View {
-        HStack {
-            Button { dismiss() } label: {
-                ZStack {
-                    Circle()
-                        .fill(Color(uiColor: .systemBackground))
-                        .frame(width: 40, height: 40)
-                        .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
-                    Image(systemName: "chevron.left")
-                        .font(.body.bold())
-                        .foregroundStyle(.primary)
-                }
-            }
-            Spacer()
-            Text("Loan Details").font(.title3.bold())
-            Spacer()
-            Circle().frame(width: 40, height: 40).opacity(0)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
-    }
-
     // MARK: - Info Tab
 
     private var infoSection: some View {
@@ -194,7 +167,7 @@ struct LoanDetailView: View {
 
             // Personal info
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Personal Information")
+                SectionLabel(text: "Personal Information")
                 infoRow("Phone",   currentServerApp?.borrower?.phone ?? "N/A")
                 Divider()
                 infoRow("Email",   currentServerApp?.borrower?.user?.email ?? "N/A")
@@ -209,7 +182,7 @@ struct LoanDetailView: View {
 
             // Employment
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Employment Details")
+                SectionLabel(text: "Employment Details")
                 let kyc = currentServerApp?.borrower?.kycProfile
                 infoRow("Occupation",     kyc?.occupation ?? "N/A")
                 Divider()
@@ -221,7 +194,7 @@ struct LoanDetailView: View {
 
             // Loan details
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Loan Details")
+                SectionLabel(text: "Loan Details")
                 infoRow("Type",    detail.loanType)
                 Divider()
                 infoRow("Amount",  ManagerViewModel.formatIndianAmount(detail.amount))
@@ -238,13 +211,26 @@ struct LoanDetailView: View {
 
             // Officer remarks if present
             if let remarks = currentServerApp?.officerRemarks, !remarks.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    sectionHeader("Officer Remarks")
-                    Text(remarks)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(text: "Officer Remarks")
+                        .padding(.leading, 18)
+                    
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "bubble.left.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(AppTheme.Colors.primary)
+                            .padding(.top, 2)
+                        
+                        Text(remarks)
+                            .font(AppTheme.Font.body)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                            .lineSpacing(3)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppTheme.Colors.primary.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
                 }
-                .managerCard()
             }
         }
     }
@@ -289,7 +275,7 @@ struct LoanDetailView: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.caption.bold())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.black)
                         }
                         .padding()
                         .background(Color(uiColor: .systemBackground))
@@ -319,7 +305,7 @@ struct LoanDetailView: View {
 
             // Credit profile
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Credit Profile")
+                SectionLabel(text: "Credit Profile")
 
                 // Credit score bar
                 VStack(alignment: .leading, spacing: 6) {
@@ -356,7 +342,7 @@ struct LoanDetailView: View {
 
             // Eligibility
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Eligibility")
+                SectionLabel(text: "Eligibility")
                 infoRow("Max Eligible Amount",  rp.maxEligibleAmount, valueColor: Color(red: 0.48, green: 0.18, blue: 0.95))
                 Divider()
                 infoRow("Recommended Tenure",   rp.recommendedTenure)
@@ -369,7 +355,7 @@ struct LoanDetailView: View {
 
             // Risk factor breakdown
             VStack(alignment: .leading, spacing: 14) {
-                sectionHeader("Risk Factor Breakdown")
+                SectionLabel(text: "Risk Factor Breakdown")
                 LORiskFactorBar(label: "Credit Score",     value: creditNorm,    color: creditColor)
                 LORiskFactorBar(label: "Income Stability", value: incomeScore,   color: .green)
                 LORiskFactorBar(label: "Debt Ratio",       value: rp.debtToIncomeRatio,
@@ -447,7 +433,7 @@ struct LoanDetailView: View {
                         } label: {
                             Text("Reject")
                                 .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(Color.red)
+                                .foregroundStyle(Color.red)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 16)
                                 .background(Color.red.opacity(0.12))
@@ -467,7 +453,7 @@ struct LoanDetailView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 14)
                                 .background(Color(red: 0.48, green: 0.18, blue: 0.95))
-                                .cornerRadius(25)
+                                .clipShape(RoundedRectangle(cornerRadius: 25))
                         }
                         .disabled(isSubmitting)
                     }
@@ -516,13 +502,13 @@ struct LoanDetailView: View {
                 .lineLimit(5...10)
                 .padding(16)
                 .background(Color(uiColor: .systemGray6))
-                .cornerRadius(16)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
             Spacer()
             HStack(spacing: 14) {
                 Button("Cancel") { showSendBack = false }
                     .font(.headline).foregroundStyle(.primary)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(Color(uiColor: .systemGray5)).cornerRadius(25)
+                    .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
                 Button("Send Back") {
                     showSendBack = false
                     if let api = apiViewModel, let sid = serverApplicationId {
@@ -536,7 +522,7 @@ struct LoanDetailView: View {
                 }
                 .font(.headline).foregroundStyle(.white)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Color(red: 0.48, green: 0.18, blue: 0.95)).cornerRadius(25)
+                .background(Color(red: 0.48, green: 0.18, blue: 0.95)).clipShape(RoundedRectangle(cornerRadius: 25))
             }
         }
         .padding(24).padding(.top, 10)
@@ -556,14 +542,14 @@ struct LoanDetailView: View {
                 Text("Manager Remarks (optional)").font(.caption.bold()).foregroundStyle(.secondary)
                 TextField("Remarks...", text: $remarks, axis: .vertical)
                     .lineLimit(3...5).padding(12)
-                    .background(Color(uiColor: .systemGray6)).cornerRadius(12)
+                    .background(Color(uiColor: .systemGray6)).clipShape(RoundedRectangle(cornerRadius: 12))
             }
             Spacer()
             HStack(spacing: 14) {
                 Button("Cancel") { showDisburse = false }
                     .font(.headline).foregroundStyle(.primary)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(Color(uiColor: .systemGray5)).cornerRadius(25)
+                    .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
                 Button("Confirm Disbursement") {
                     showDisburse = false
                     if let api = apiViewModel, let sid = serverApplicationId {
@@ -582,7 +568,7 @@ struct LoanDetailView: View {
                 }
                 .font(.headline).foregroundStyle(.white)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(Color(red: 0.13, green: 0.7, blue: 0.45)).cornerRadius(25)
+                .background(Color(red: 0.13, green: 0.7, blue: 0.45)).clipShape(RoundedRectangle(cornerRadius: 25))
             }
         }
         .padding(24).padding(.top, 10)
@@ -593,12 +579,7 @@ struct LoanDetailView: View {
 
     // MARK: - Helpers
 
-    private func sectionHeader(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.caption.bold())
-            .tracking(1.2)
-            .foregroundStyle(Color(red: 0.48, green: 0.18, blue: 0.95))
-    }
+
 
     private func infoRow(_ label: String, _ value: String, valueColor: Color = .primary) -> some View {
         HStack {
@@ -616,7 +597,7 @@ struct LoanDetailView: View {
                 .keyboardType(keyboard)
                 .padding(12)
                 .background(Color(uiColor: .systemGray6))
-                .cornerRadius(12)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 
