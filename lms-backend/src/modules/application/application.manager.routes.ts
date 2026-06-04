@@ -18,6 +18,9 @@ router.get('/', applicationManagerController.listEscalatedApplications);
 // GET /api/v1/manager/applications/:id
 router.get('/:id', applicationManagerController.getApplicationDetail);
 
+// GET /api/v1/manager/applications/:id/suggest-rate
+router.get('/:id/suggest-rate', applicationManagerController.suggestInterestRate);
+
 // PATCH /api/v1/manager/applications/:id/disburse
 router.patch('/:id/disburse', applicationManagerController.disburseApplication);
 

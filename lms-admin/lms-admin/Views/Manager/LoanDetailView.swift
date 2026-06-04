@@ -41,6 +41,11 @@ struct LoanDetailView: View {
     @State private var mutableSelectedDoc: LOKYCDocument? = nil
     @State private var localServerApplication: LOServerApplication? = nil
     
+    // AI Suggestion State
+    @State private var suggestedRate: Double? = nil
+    @State private var suggestionExplanation: String? = nil
+    @State private var isLoadingSuggestion = false
+    
     private var currentServerApp: LOServerApplication? {
         localServerApplication ?? serverApplication
     }
@@ -594,7 +599,60 @@ struct LoanDetailView: View {
             Text("Confirm disbursement for \(detail.borrowerName).")
                 .font(.subheadline).foregroundStyle(.secondary)
             labeledField("Approved Amount", binding: $disburseAmount, keyboard: .numberPad)
-            labeledField("Interest Rate (%)", binding: $disburseRate, keyboard: .decimalPad)
+            
+            VStack(alignment: .leading, spacing: 8) {
+                labeledField("Interest Rate (%)", binding: $disburseRate, keyboard: .decimalPad)
+                
+                // AI Suggestion Box
+                if isLoadingSuggestion {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .scaleEffect(0.7)
+                        Text("Generating AI suggestion...")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 4)
+                } else if let rate = suggestedRate {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Image(systemName: "sparkles")
+                                .foregroundStyle(.purple)
+                            Text("AI Suggested Rate: \(String(format: "%.1f", rate))%")
+                                .font(.caption.bold())
+                                .foregroundStyle(.purple)
+                            
+                            Spacer()
+                            
+                            Button("Apply") {
+                                disburseRate = String(format: "%.1f", rate)
+                            }
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.purple.opacity(0.1))
+                            .foregroundStyle(.purple)
+                            .clipShape(Capsule())
+                        }
+                        
+                        if let explanation = suggestionExplanation {
+                            Text(explanation)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(10)
+                    .background(Color.purple.opacity(0.05))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(Color.purple.opacity(0.2), lineWidth: 1)
+                    )
+                    .padding(.top, 4)
+                }
+            }
+            
             VStack(alignment: .leading, spacing: 8) {
                 Text("Manager Remarks (optional)").font(.caption.bold()).foregroundStyle(.secondary)
                 TextField("Remarks...", text: $remarks, axis: .vertical)
@@ -629,9 +687,19 @@ struct LoanDetailView: View {
             }
         }
         .padding(24).padding(.top, 10)
-        .presentationDetents([.height(520)])
+        .presentationDetents([.height(580)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(30)
+        .task {
+            if suggestedRate == nil, let api = apiViewModel, let sid = serverApplicationId {
+                isLoadingSuggestion = true
+                if let (rate, expl) = await api.getSuggestedInterestRate(applicationId: sid) {
+                    suggestedRate = rate
+                    suggestionExplanation = expl
+                }
+                isLoadingSuggestion = false
+            }
+        }
     }
 
     // MARK: - Helpers
