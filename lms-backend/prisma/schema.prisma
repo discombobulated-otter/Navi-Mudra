@@ -663,6 +663,7 @@ enum AuditAction {
   loan_doc_added
   loan_doc_removed
   loan_docs_seeded
+  application_reassigned
   user_suspended
   user_reactivated
   user_deactivation_requested
