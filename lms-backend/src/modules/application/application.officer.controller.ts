@@ -143,10 +143,13 @@ export class ApplicationOfficerController {
       if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
       if (kyc.aadharNumber) kyc.aadharNumber = decrypt(kyc.aadharNumber);
 
-      if (kyc.userPhotoUrl) {
+      const hasLivePhotoDoc = kyc.documents?.some((d: any) => d.documentType === 'live_photo' || d.documentType === 'Live Photograph');
+      const hasSignatureDoc = kyc.documents?.some((d: any) => d.documentType === 'signature' || d.documentType === 'Digital Signature');
+
+      if (kyc.userPhotoUrl && !hasLivePhotoDoc) {
         kyc.userPhotoUrl = (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl;
         application.documents.push({
-          id: `photo-${kyc.id}`,
+          id: require('crypto').randomUUID(),
           applicationId: application.id,
           documentType: 'live_photo',
           name: 'Live Photo',
@@ -158,10 +161,10 @@ export class ApplicationOfficerController {
           remarks: null
         } as any);
       }
-      if (kyc.digitalSignatureUrl) {
+      if (kyc.digitalSignatureUrl && !hasSignatureDoc) {
         kyc.digitalSignatureUrl = (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl;
         application.documents.push({
-          id: `sig-${kyc.id}`,
+          id: require('crypto').randomUUID(),
           applicationId: application.id,
           documentType: 'signature',
           name: 'Digital Signature',

@@ -91,6 +91,9 @@ struct IndividualLoanDetailedView: View {
                         // ── Loan Sanction Letter Card
                         sanctionLetterCard(loan: loan)
                         
+                        // ── Closure Certificate Card (Only for Closed/Prepaid)
+                        closureCertificateCard(loan: loan)
+                        
                         // ── Uploaded Documents Card
                         uploadedDocumentsCard(loan: loan)
 
@@ -717,6 +720,51 @@ struct IndividualLoanDetailedView: View {
                 paymentErrorMessage = "EMI payment was completed, but verification failed. Please refresh and check your history.\n\(error.localizedDescription)"
                 paymentSheetData = nil
             }
+        }
+    }
+
+    // MARK: - Closure Certificate Card
+    @ViewBuilder
+    private func closureCertificateCard(loan: ActiveLoan) -> some View {
+        if loan.loanStatus == .closed || loan.loanStatus == .prepaid {
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(AppTheme.Colors.success.opacity(0.12))
+                        .frame(width: 44, height: 44)
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.system(size: 18))
+                        .foregroundColor(AppTheme.Colors.success)
+                }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Closure Certificate")
+                        .font(.subheadline.bold())
+                        .foregroundColor(AppTheme.Colors.textPrimary)
+                    Text("Account Closed · No Dues")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+                
+                Spacer()
+                
+                NavigationLink {
+                    BorrowerClosureCertificateView(loanId: loan.id, viewModel: viewModel)
+                } label: {
+                    Text("View")
+                        .font(.caption.bold())
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(AppTheme.Colors.success)
+                        .cornerRadius(16)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(16)
+            .background(AppTheme.Colors.surface)
+            .cornerRadius(AppTheme.Radius.card)
+            .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
         }
     }
 
