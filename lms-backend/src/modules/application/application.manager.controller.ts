@@ -113,7 +113,33 @@ export class ApplicationManagerController {
       orderBy: { createdAt: 'desc' }
     });
 
-    return res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Officers retrieved successfully', officers));
+    const officersWithStats = await Promise.all(officers.map(async (officer) => {
+      const stats = await prisma.loanApplication.groupBy({
+        by: ['status'],
+        where: { assignedOfficerId: officer.id },
+        _count: true
+      });
+
+      let totalAssigned = 0;
+      let approvedCount = 0;
+      
+      stats.forEach(s => {
+        totalAssigned += s._count;
+        if (s.status === 'approved' || s.status === 'disbursed' || s.status === 'escalated') {
+           approvedCount += s._count;
+        }
+      });
+      
+      const approvalRate = totalAssigned > 0 ? (approvedCount / totalAssigned) * 100 : 0;
+      
+      return {
+        ...officer,
+        handledApplications: totalAssigned,
+        approvalRate: Math.round(approvalRate * 10) / 10
+      };
+    }));
+
+    return res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Officers retrieved successfully', officersWithStats));
   });
 
   // GET /api/v1/manager/applications
