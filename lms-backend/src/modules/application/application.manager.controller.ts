@@ -1055,6 +1055,12 @@ export class ApplicationManagerController {
       where: { id },
       include: {
         loanProduct: true,
+        documents: true,
+        borrower: {
+          include: {
+            kycProfile: true,
+          },
+        },
       },
     });
 
@@ -1062,20 +1068,28 @@ export class ApplicationManagerController {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
     }
 
-    // Default risk score and basic data mapping if some fields are missing
-    const riskScore = application.riskScore || 50;
+    const borrower = application.borrower;
+    const creditScore = borrower?.kycProfile?.creditScore || 700;
+    const riskScore = Math.max(0, Math.min(100, Math.round((900 - creditScore) / 6)));
     
     const profile = {
       loanType: application.loanProduct?.name || 'Personal Loan',
-      amount: application.amount,
-      creditScore: application.creditScore || 700,
-      incomeStability: 'Stable', // Usually pulled from borrower profile
+      amount: application.requestedAmount,
+      creditScore: creditScore,
+      incomeStability: borrower?.kycProfile?.occupation || 'Stable',
       repaymentHistory: 'Good',
-      debtToIncomeRatio: 0.35,
-      existingLoans: 1,
+      debtToIncomeRatio: borrower?.kycProfile?.existingDebts && borrower?.kycProfile?.monthlyIncome 
+        ? borrower.kycProfile.existingDebts / borrower.kycProfile.monthlyIncome 
+        : 0.35,
+      existingLoans: borrower?.kycProfile?.existingDebts ? 1 : 0,
       riskScore: riskScore,
       productBaseRate: application.loanProduct?.interestRate || 8.0,
       penaltyRate: application.loanProduct?.penaltyRate || 2.0,
+      documents: application.documents.map(d => ({
+        documentType: d.documentType,
+        name: d.name,
+        documentUrl: d.documentUrl,
+      })),
     };
 
     const aiSuggestion = await suggestInterestRateFromService(profile);

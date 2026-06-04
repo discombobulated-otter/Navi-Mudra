@@ -15,6 +15,12 @@ if (hasApiKey) {
   }
 }
 
+export interface RiskProfileDocument {
+  documentType: string;
+  name: string;
+  documentUrl: string;
+}
+
 export interface RiskProfileData {
   loanType: string;
   amount: number;
@@ -26,6 +32,7 @@ export interface RiskProfileData {
   riskScore: number;
   productBaseRate: number;
   penaltyRate: number;
+  documents?: RiskProfileDocument[];
 }
 
 export interface AiSuggestion {
@@ -45,18 +52,23 @@ export const suggestInterestRate = async (profile: RiskProfileData): Promise<AiS
     mockRate = Math.round(mockRate * 10) / 10;
     mockRate = Math.min(Math.max(mockRate, minRate), maxRate);
     
+    let docExplanation = "";
+    if (profile.documents && profile.documents.length > 0) {
+      docExplanation = ` (Reviewed ${profile.documents.length} document(s): ${profile.documents.map(d => d.documentType).join(', ')})`;
+    }
+    
     return {
       suggestedRate: mockRate,
-      explanation: "Mocked AI suggestion (API Key missing). Higher risk profile resulted in this rate within allowed product limits.",
+      explanation: `Mocked AI suggestion (API Key missing). Higher risk profile resulted in this rate within allowed product limits.${docExplanation}`,
     };
   }
 
   const prompt = `
-You are a senior banking risk analyst AI. Based on the following borrower risk profile, suggest an optimal interest rate for their loan.
+You are a senior banking risk analyst AI. Based on the following borrower risk profile and their uploaded documents, suggest an optimal interest rate for their loan.
 CRITICAL INSTRUCTION: The standard base interest rate for this product is ${profile.productBaseRate}%.
 You MUST suggest a rate strictly between ${minRate}% and ${maxRate}%. 
 Do not suggest a rate outside of this range under any circumstances.
-Return ONLY a valid JSON object with exactly two keys: "suggestedRate" (a number, representing the percentage, e.g., 9.5) and "explanation" (a brief 1-2 sentence string explaining why). Do not wrap the JSON in markdown code blocks.
+Return ONLY a valid JSON object with exactly two keys: "suggestedRate" (a number, representing the percentage, e.g., 9.5) and "explanation" (a brief 1-2 sentence string explaining why, including specific details/findings found in the uploaded documents). Do not wrap the JSON in markdown code blocks.
 
 Borrower Profile:
 - Loan Type: ${profile.loanType}
@@ -67,12 +79,48 @@ Borrower Profile:
 - Debt-to-Income Ratio: ${profile.debtToIncomeRatio}
 - Existing Loans: ${profile.existingLoans}
 - Computed Risk Score: ${profile.riskScore} (0-100, lower is safer)
+
+Attached Documents:
+${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentType} (File: ${doc.name})`).join('\n') || 'None'}
 `;
+
+  const contents: any[] = [prompt];
+
+  if (profile.documents && profile.documents.length > 0) {
+    for (const doc of profile.documents) {
+      try {
+        const response = await fetch(doc.documentUrl);
+        if (!response.ok) {
+          console.warn(`Failed to download document from URL: ${doc.documentUrl}`);
+          continue;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const base64Data = buffer.toString('base64');
+        
+        const ext = (doc.name || doc.documentUrl).split('.').pop()?.toLowerCase();
+        let mimeType = 'image/jpeg';
+        if (ext === 'pdf') mimeType = 'application/pdf';
+        else if (ext === 'png') mimeType = 'image/png';
+        else if (ext === 'webp') mimeType = 'image/webp';
+        else if (ext === 'gif') mimeType = 'image/gif';
+        
+        contents.push({
+          inlineData: {
+            data: base64Data,
+            mimeType: mimeType
+          }
+        });
+      } catch (err) {
+        console.error(`Error downloading or encoding document ${doc.name}:`, err);
+      }
+    }
+  }
 
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
-      contents: prompt,
+      contents: contents,
       config: {
           responseMimeType: 'application/json',
       }
