@@ -125,7 +125,9 @@ class ManagerApplicationAPIViewModel {
 
     // MARK: - Fetch All Applications (for portfolio metrics)
 
-    func loadAllApplications() async {
+    func loadAllApplications(forceRefresh: Bool = false) async {
+        if hasLoadedOnce && !forceRefresh { return }
+        
         do {
             let response: [LOServerApplication] = try await NetworkService.shared.request(
                 path: "manager/applications/all"

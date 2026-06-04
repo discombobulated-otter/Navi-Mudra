@@ -101,15 +101,7 @@ struct ManagerHomeScreen: View {
                     
 
                     
-//                    // MARK: - Quick Actions Section
-//                    VStack(alignment: .leading, spacing: 12) {
-//                        Text("Quick Actions")
-//                            .font(.headline)
-//                            .foregroundStyle(.primary)
-//                        
-//                        ActionGridView(viewModel: viewModel)
-//                    }
-//                    .padding(.top, 8)
+
                     
                     // MARK: - Weekly Disbursals Chart
                     VStack(alignment: .leading, spacing: 12) {

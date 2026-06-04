@@ -117,35 +117,39 @@ export async function createNotification(opts: CreateNotificationOptions): Promi
   // 2. Emit WebSocket event for real-time update
   socketService.sendToUser(recipientId, 'new_notification', notification);
 
-  // 3. Send Push Notification if FCM token exists
-  try {
-    const user = await prisma.user.findUnique({ where: { id: recipientId }, select: { fcmToken: true } });
-    if (user?.fcmToken) {
-      await pushNotificationService.sendPushNotification(user.fcmToken, title, message, {
-        notificationId: notification.id,
-        type: notification.type,
-      });
+  // 3. Send Push Notification (Fire-and-forget)
+  Promise.resolve().then(async () => {
+    try {
+      const user = await prisma.user.findUnique({ where: { id: recipientId }, select: { fcmToken: true } });
+      if (user?.fcmToken) {
+        await pushNotificationService.sendPushNotification(user.fcmToken, title, message, {
+          notificationId: notification.id,
+          type: notification.type,
+        });
+      }
+    } catch (err) {
+      logger.warn({ recipientId }, '[NotificationService] Failed to send push notification');
     }
-  } catch (err) {
-    logger.warn({ recipientId }, '[NotificationService] Failed to send push notification');
-  }
+  });
 
-  // 2. Send email if we have an address
+  // 4. Send email if we have an address (Fire-and-forget)
   if (recipientEmail) {
     const name = recipientName ?? 'User';
     const { subject, text, html } = buildNotificationEmail(type, name, title, message);
 
-    try {
-      await transporter.sendMail({
-        from: env.EMAIL_USER,
-        to: recipientEmail,
-        subject,
-        text,
-        html,
-      });
-    } catch (err) {
-      // Log but never throw — email is best-effort
-      logger.warn({ recipientEmail }, '[NotificationService] Failed to send email');
-    }
+    Promise.resolve().then(async () => {
+      try {
+        await transporter.sendMail({
+          from: env.EMAIL_USER,
+          to: recipientEmail,
+          subject,
+          text,
+          html,
+        });
+      } catch (err) {
+        // Log but never throw — email is best-effort
+        logger.warn({ recipientEmail }, '[NotificationService] Failed to send email');
+      }
+    });
   }
 }
