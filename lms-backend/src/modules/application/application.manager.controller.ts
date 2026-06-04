@@ -233,10 +233,10 @@ export class ApplicationManagerController {
         doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
       }
     }
-    
+
     if (application.borrower?.kycProfile) {
       const kyc = application.borrower.kycProfile;
-      
+
       // Decrypt secured fields for the manager to view
       const { decrypt } = require('../../utils/crypto');
       if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
@@ -277,7 +277,7 @@ export class ApplicationManagerController {
           if (doc.documentUrl) {
             doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
           }
-          
+
           // Map KYCDocument to look like LoanDocument so it appears in the same UI list
           application.documents.push({
             id: doc.id,
@@ -682,7 +682,7 @@ export class ApplicationManagerController {
     let totalOutstanding = 0;
     let npaCount = 0;
     let loansAtRisk = 0;
-    
+
     // Delinquency aging buckets
     let delCurrent = { count: 0, amount: 0 };
     let del1to30 = { count: 0, amount: 0 };
@@ -713,10 +713,10 @@ export class ApplicationManagerController {
         // Check EMIs for delinquency
         const emiSchedule = activeLoan.emiSchedule || [];
         const overdueEMIs = emiSchedule.filter(emi => emi.status === 'overdue');
-        
+
         if (overdueEMIs.length > 0) {
           loansAtRisk++;
-          
+
           // Calculate oldest overdue age in days
           const nowTime = new Date().getTime();
           let maxOverdueDays = 0;
@@ -829,7 +829,7 @@ export class ApplicationManagerController {
       }
 
       stat.assigned++;
-      
+
       if (app.status === 'disbursed' || app.status === 'approved' || app.status === 'rejected') {
         stat.closed++;
         totalClosedApps++;
@@ -900,12 +900,12 @@ export class ApplicationManagerController {
     }
 
     const typeDisbMap = new Map();
-    
+
     for (const app of applications) {
       if (app.status === 'disbursed' && app.disbursementDate) {
         const dDate = new Date(app.disbursementDate);
         const amt = app.disbursedAmount || app.approvedAmount || app.requestedAmount;
-        
+
         if (dDate.getFullYear() === now.getFullYear() && dDate.getMonth() === now.getMonth()) {
           disbursedThisMonth += amt;
         }
@@ -928,7 +928,7 @@ export class ApplicationManagerController {
           }
         }
 
-        const fee = app.loanProduct?.processingFee 
+        const fee = app.loanProduct?.processingFee
           ? (app.loanProduct.processingFee / 100) * amt
           : 0.015 * amt;
         expectedProcessingFees += fee;

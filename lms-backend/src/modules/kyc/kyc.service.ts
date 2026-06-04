@@ -261,10 +261,12 @@ export class KycService {
     });
 
     if (hasAllDocs) {
-      await prisma.kYCProfile.update({
-        where: { id: kycProfileId },
-        data: { overallStatus: 'submitted' },
-      });
+      if (kyc.overallStatus !== 'verified') {
+        await prisma.kYCProfile.update({
+          where: { id: kycProfileId },
+          data: { overallStatus: 'submitted' },
+        });
+      }
       await this.assignLoanOfficerIfNone(kycProfileId);
       return true;
     }
