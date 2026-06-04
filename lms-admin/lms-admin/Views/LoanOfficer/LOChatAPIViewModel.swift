@@ -1,6 +1,8 @@
 import SwiftUI
 
-// Connects to GET /officer/messages for history, and uses WebSocket exclusively for message exchanges.
+// MARK: - Loan Officer Chat API ViewModel
+// Manages chat conversations and messages between the loan officer and borrowers.
+// Connects to GET/POST /officer/messages endpoints.
 
 @Observable @MainActor
 class LOChatAPIViewModel {
@@ -321,7 +323,7 @@ class LOChatWebSocketService {
             
             let envelope = try decoder.decode(WSMessageEnvelope.self, from: data)
             if envelope.type == "new_message", let chatMsg = envelope.message {
-                DispatchQueue.main.async {
+                Task { @MainActor in
                     self.onMessageReceived?(chatMsg)
                 }
             }

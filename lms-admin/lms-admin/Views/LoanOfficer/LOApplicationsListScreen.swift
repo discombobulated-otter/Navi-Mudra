@@ -83,21 +83,21 @@ struct LOApplicationsListScreen: View {
                 // Search bar
                 HStack {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(AppTheme.Colors.textSecondary)
+                        .foregroundStyle(AppTheme.Colors.textSecondary)
                     TextField("Search by name or ID", text: $searchText)
                         .font(AppTheme.Font.body)
                         
                     if !searchText.isEmpty {
                         Button { searchText = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                     }
                     
                     Button { showFilterSheet = true } label: {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: "slider.horizontal.3")
-                                .foregroundColor(AppTheme.Colors.primary)
+                                .foregroundStyle(AppTheme.Colors.primary)
                             if hasActiveFilters {
                                 Circle()
                                     .fill(AppTheme.Colors.danger)
@@ -140,7 +140,7 @@ struct LOApplicationsListScreen: View {
                             } label: {
                                 Text("Clear All")
                                     .font(AppTheme.Font.footnote.bold())
-                                    .foregroundColor(AppTheme.Colors.danger)
+                                    .foregroundStyle(AppTheme.Colors.danger)
                             }
                         }
                     }
@@ -148,7 +148,7 @@ struct LOApplicationsListScreen: View {
 
                 Text("\(filteredApplications.count) applications found")
                     .font(AppTheme.Font.subhead.bold())
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
 
                 if filteredApplications.isEmpty {
                     LOEmptyStateView(
@@ -239,11 +239,11 @@ struct LOApplicationsListScreen: View {
 //                        } label: {
 //                            HStack {
 //                                Text(order.rawValue)
-//                                    .foregroundColor(AppTheme.Colors.textPrimary)
+//                                    .foregroundStyle(AppTheme.Colors.textPrimary)
 //                                Spacer()
 //                                if sortOrder == order {
 //                                    Image(systemName: "checkmark")
-//                                        .foregroundColor(AppTheme.Colors.primary)
+//                                        .foregroundStyle(AppTheme.Colors.primary)
 //                                }
 //                            }
 //                        }
@@ -603,19 +603,63 @@ struct LOFilterSheetView: View {
             .navigationTitle("Filter")
             .navigationBarTitleDisplayMode(.inline)
 
+//            .toolbar {
+//                ToolbarItem(placement: .cancellationAction) {
+//                    Button(action: {
+//                        dismiss()
+//                    }) {
+//                        Image(systemName: "xmark")
+//                            .font(.system(size: 15, weight: .bold))
+//                            .foregroundStyle(AppTheme.Colors.textSecondary)
+//                            .padding(8)
+//                            .background(Color.black.opacity(0.04))
+//                            .clipShape(Circle())
+//                    }
+//                    .buttonStyle(.plain)
+//                }
+//
+//                ToolbarItem(placement: .confirmationAction) {
+//
+//                    Button(action: {
+//                        dismiss()
+//                    }) {
+//
+//                        Image(systemName: "arrow.up")
+//                            .font(.system(size: 15, weight: .bold))
+//                            .foregroundStyle(.white)
+//                            .padding(8)
+//                            .background(.blue)
+//                            .clipShape(Circle())
+//                    }
+//                    .buttonStyle(.plain)
+//                }
+//            }
+            
             .toolbar {
-
-                ToolbarItem(placement: .confirmationAction) {
-
-                    Button(action: {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
                         dismiss()
-                    }) {
-
+                    } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppTheme.Colors.textSecondary)
                             .padding(8)
                             .background(Color.black.opacity(0.04))
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(8)
+//                            .background(.blue)
+                            .background(AppTheme.Colors.primary)
                             .clipShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -680,6 +724,7 @@ struct LOFilterSheetView: View {
                 x: 0,
                 y: 1.5
             )
+            .animation(.none, value: isSelected)
         }
         .buttonStyle(.plain)
     }

@@ -6,10 +6,6 @@
 	objectVersion = 77;
 	objects = {
 
-/* Begin PBXBuildFile section */
-		C2CDF0C42FD0426100383FBB /* RazorpayCheckout in Frameworks */ = {isa = PBXBuildFile; productRef = C2CDF0C32FD0426100383FBB /* RazorpayCheckout */; };
-/* End PBXBuildFile section */
-
 /* Begin PBXContainerItemProxy section */
 		53AA907D2FCD5CC50039F66B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -39,7 +35,6 @@
 		53AA90862FCD5D260039F66B /* lms-UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "lms-UITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		53B9E29E2FCD49F3006EE372 /* lmsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = lmsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		53EF86A32FBC27C6008B8B65 /* lms.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = lms.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		C2CDEF1F2FD036F400383FBB /* razorpay-pod */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "razorpay-pod"; path = "/Users/adityabansal/Documents/GitHub/Team-06-lms/lms/razorpay-pod"; sourceTree = "<absolute>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -86,7 +81,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C2CDF0C42FD0426100383FBB /* RazorpayCheckout in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -99,7 +93,6 @@
 				53EF86A52FBC27C6008B8B65 /* lms */,
 				53B9E29F2FCD49F3006EE372 /* lmsTests */,
 				53AA90872FCD5D260039F66B /* lms-UITests */,
-				C2CDEF1C2FD036EC00383FBB /* Frameworks */,
 				53EF86A42FBC27C6008B8B65 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -113,14 +106,6 @@
 				53AA90862FCD5D260039F66B /* lms-UITests.xctest */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		C2CDEF1C2FD036EC00383FBB /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				C2CDEF1F2FD036F400383FBB /* razorpay-pod */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -209,7 +194,6 @@
 			);
 			name = lms;
 			packageProductDependencies = (
-				C2CDF0C32FD0426100383FBB /* RazorpayCheckout */,
 			);
 			productName = lms;
 			productReference = 53EF86A32FBC27C6008B8B65 /* lms.app */;
@@ -251,9 +235,6 @@
 			);
 			mainGroup = 53EF869A2FBC27C6008B8B65;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				C2CDF0C22FD0425500383FBB /* XCRemoteSwiftPackageReference "razorpay-pod" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 53EF86A42FBC27C6008B8B65 /* Products */;
 			projectDirPath = "";
@@ -710,25 +691,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		C2CDF0C22FD0425500383FBB /* XCRemoteSwiftPackageReference "razorpay-pod" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/razorpay/razorpay-pod";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.5.3;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		C2CDF0C32FD0426100383FBB /* RazorpayCheckout */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C2CDF0C22FD0425500383FBB /* XCRemoteSwiftPackageReference "razorpay-pod" */;
-			productName = RazorpayCheckout;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 53EF869B2FBC27C6008B8B65 /* Project object */;
 }

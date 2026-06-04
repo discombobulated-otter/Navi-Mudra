@@ -30,10 +30,10 @@ struct LOKYCReviewScreen: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(profile.borrowerName)
                             .font(.system(size: 24, weight: .bold))
-                            .foregroundColor(AppTheme.Colors.textPrimary)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
                         Text("Customer ID: \(String(profile.id.prefix(8)))")
                             .font(.system(size: 13))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
 
                         HStack(spacing: 12) {
                             HStack(spacing: 4) {
@@ -58,14 +58,14 @@ struct LOKYCReviewScreen: View {
                             }
                             Text("\(verifiedCount)/\(documents.count)")
                                 .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(AppTheme.Colors.success)
+                                .foregroundStyle(AppTheme.Colors.success)
                                 .layoutPriority(1)
                         }
                         .padding(.vertical, 4)
 
                         Text("\(verifiedCount) of \(documents.count) documents verified")
                             .font(.system(size: 12))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                     }
 
                     SectionLabel(text: "Documents").padding(.top, 10)
@@ -213,21 +213,21 @@ struct LOKYCReviewScreen: View {
                     .frame(width: 40, height: 40)
                 Image(systemName: doc.status.icon)
                     .font(.system(size: 16))
-                    .foregroundColor(doc.status.color)
+                    .foregroundStyle(doc.status.color)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(doc.name)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(doc.type)
                     .font(.system(size: 12))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
             Spacer()
             LOStatusBadge(text: doc.status.rawValue, color: doc.status.color)
             Image(systemName: "chevron.right")
                 .font(.system(size: 12))
-                .foregroundColor(AppTheme.Colors.textSecondary)
+                .foregroundStyle(AppTheme.Colors.textSecondary)
         }
         .padding()
         .background(AppTheme.Colors.surface)

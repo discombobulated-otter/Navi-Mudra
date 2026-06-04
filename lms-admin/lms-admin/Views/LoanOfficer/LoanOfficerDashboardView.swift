@@ -34,10 +34,10 @@ struct LoanOfficerDashboardView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(greetingText)
                             .font(.system(size: 13, weight: .regular))
-                            .foregroundColor(AppTheme.Colors.textSecondary)
+                            .foregroundStyle(AppTheme.Colors.textSecondary)
                         Text(officer.firstName)
                             .font(.system(size: 34, weight: .bold))
-                            .foregroundColor(AppTheme.Colors.textPrimary)
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, -12)
@@ -155,15 +155,15 @@ extension LoanOfficerDashboardView {
                     VStack(spacing: 1) {
                         Text("\(percentInt)%")
                             .font(.system(size: 19, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
                         Text("Processed")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(.white.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.8))
                     }
                 }
                 Text("Tasks")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.white.opacity(0.9))
+                    .foregroundStyle(.white.opacity(0.9))
             }
             .frame(width: 90)
 
@@ -179,7 +179,7 @@ extension LoanOfficerDashboardView {
 
                 Text("Today's Pipeline")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .padding(.bottom, 2)
 
                 VStack(spacing: 10) {
@@ -217,20 +217,20 @@ extension LoanOfficerDashboardView {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 11, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(Color.white.opacity(0.15))
                 .clipShape(Circle())
 
             Text(label)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.85))
+                .foregroundStyle(.white.opacity(0.85))
 
             Spacer()
 
             Text(value)
                 .font(.system(size: 17, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundStyle(.white)
         }
     }
 }
@@ -251,15 +251,15 @@ extension LoanOfficerDashboardView {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Monthly Disbursement Target")
                                 .font(.system(size: 13, weight: .semibold))
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                             Text("₹8.4 Cr / ₹10.0 Cr Reached")
                                 .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(AppTheme.Colors.textPrimary)
+                                .foregroundStyle(AppTheme.Colors.textPrimary)
                         }
                         Spacer()
                         Text("84%")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundColor(AppTheme.Colors.primary)
+                            .foregroundStyle(AppTheme.Colors.primary)
                     }
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -293,21 +293,21 @@ extension LoanOfficerDashboardView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Repayment & Portfolio Health")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(AppTheme.Colors.textPrimary)
+                        .foregroundStyle(AppTheme.Colors.textPrimary)
 
                     HStack(spacing: 20) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 Text("98.2%")
                                     .font(.system(size: 26, weight: .bold))
-                                    .foregroundColor(AppTheme.Colors.success)
+                                    .foregroundStyle(AppTheme.Colors.success)
                                 Image(systemName: "arrow.up.forward.circle.fill")
                                     .font(.system(size: 16))
-                                    .foregroundColor(AppTheme.Colors.success)
+                                    .foregroundStyle(AppTheme.Colors.success)
                             }
                             Text("Collection Efficiency")
                                 .font(.system(size: 11))
-                                .foregroundColor(AppTheme.Colors.textSecondary)
+                                .foregroundStyle(AppTheme.Colors.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -338,17 +338,17 @@ extension LoanOfficerDashboardView {
                         .frame(width: 32, height: 32)
                     Image(systemName: icon)
                         .font(.system(size: 13))
-                        .foregroundColor(iconColor)
+                        .foregroundStyle(iconColor)
                 }
                 Spacer()
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
                 Text(label)
                     .font(.system(size: 12))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
             }
         }
         .padding(14)
@@ -362,11 +362,11 @@ extension LoanOfficerDashboardView {
             HStack {
                 Text(label)
                     .font(.system(size: 12))
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
                 Spacer()
                 Text(value)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(AppTheme.Colors.textPrimary)
+                    .foregroundStyle(AppTheme.Colors.textPrimary)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
@@ -419,10 +419,10 @@ extension LoanOfficerDashboardView {
                     VStack(spacing: 8) {
                         Image(systemName: "clock.badge.exclamationmark")
                             .font(.title3)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                         Text("No recent activity")
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 20)

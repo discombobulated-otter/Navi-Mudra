@@ -113,21 +113,21 @@ extension LOSanctionLetterScreen {
                 Text("Approval Terms").font(.headline)
 
                 HStack {
-                    Text("Interest Rate").foregroundColor(.gray)
+                    Text("Interest Rate").foregroundStyle(.gray)
                     Spacer()
                     TextField("e.g. 8.5%", text: $editableRate)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 120)
                 }
                 HStack {
-                    Text("Tenure").foregroundColor(.gray)
+                    Text("Tenure").foregroundStyle(.gray)
                     Spacer()
                     TextField("e.g. 20 Years", text: $editableTenure)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 120)
                 }
 
-                Text("Terms & Conditions").foregroundColor(.gray)
+                Text("Terms & Conditions").foregroundStyle(.gray)
 
                 TextEditor(text: $termsText)
                     .frame(height: 120)
@@ -160,10 +160,10 @@ extension LOSanctionLetterScreen {
                     VStack(spacing: 4) {
                         Image(systemName: "building.columns.fill")
                             .font(.title)
-                            .foregroundColor(.indigoTwilight)
+                            .foregroundStyle(Color.indigoTwilight)
                         Text("LOAN SANCTION LETTER")
                             .font(.headline.bold())
-                            .foregroundColor(.indigoTwilight)
+                            .foregroundStyle(Color.indigoTwilight)
                     }
                     Spacer()
                 }
@@ -171,14 +171,14 @@ extension LOSanctionLetterScreen {
                 Divider()
 
                 Text("Date: \(Date().formatted(date: .long, time: .omitted))")
-                    .font(.subheadline).foregroundColor(.gray)
+                    .font(.subheadline).foregroundStyle(.gray)
                 Text("Ref: \(application.id)")
-                    .font(.subheadline).foregroundColor(.gray)
+                    .font(.subheadline).foregroundStyle(.gray)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("To,")
                     Text(application.borrower.name).fontWeight(.bold)
-                    Text(application.borrower.address).font(.subheadline).foregroundColor(.gray)
+                    Text(application.borrower.address).font(.subheadline).foregroundStyle(.gray)
                 }
 
                 Divider()
@@ -198,20 +198,20 @@ extension LOSanctionLetterScreen {
                 .clipShape(RoundedRectangle(cornerRadius: 14))
 
                 Text("Terms & Conditions:").font(.subheadline.bold())
-                Text(termsText).font(.caption).foregroundColor(.gray)
+                Text(termsText).font(.caption).foregroundStyle(.gray)
 
                 Divider()
 
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Authorized Signatory").font(.caption).foregroundColor(.gray)
+                        Text("Authorized Signatory").font(.caption).foregroundStyle(.gray)
                         Text("Loan Officer").fontWeight(.bold)
-                        Text("Senior Loan Officer").font(.caption).foregroundColor(.gray)
+                        Text("Senior Loan Officer").font(.caption).foregroundStyle(.gray)
                     }
                     Spacer()
                     Image(systemName: "seal.fill")
                         .font(.system(size: 40))
-                        .foregroundColor(.indigoTwilight.opacity(0.3))
+                        .foregroundStyle(Color.indigoTwilight.opacity(0.3))
                 }
             }
             .padding(20)
@@ -240,7 +240,7 @@ extension LOSanctionLetterScreen {
                         Image(systemName: "square.and.arrow.up")
                         Text("Share PDF").fontWeight(.semibold)
                     }
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding()
                     .background(Color.indigoTwilight)
@@ -252,7 +252,7 @@ extension LOSanctionLetterScreen {
 
     func letterDetailRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.subheadline).foregroundColor(.gray)
+            Text(label).font(.subheadline).foregroundStyle(.gray)
             Spacer()
             Text(value).font(.subheadline.bold())
         }

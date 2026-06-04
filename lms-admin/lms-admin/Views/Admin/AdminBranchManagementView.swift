@@ -34,7 +34,7 @@ struct AdminBranchManagementView: View {
                         .foregroundStyle(AppTheme.Colors.textSecondary)
                     TextField("Search branch name or IFSC…", text: $searchText)
                         .autocorrectionDisabled()
-                        .autocapitalization(.none)
+                        .textInputAutocapitalization(.never)
                 }
                 .padding(12)
                 .background(AppTheme.Colors.surface)
@@ -133,7 +133,7 @@ struct BranchRowCard: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(AppTheme.Colors.success.opacity(0.12))
-                        .cornerRadius(4)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
 
                     if let city = branch.city, !city.isEmpty {
                         Text("•")

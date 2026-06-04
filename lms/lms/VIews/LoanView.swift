@@ -64,8 +64,13 @@ struct LoanView: View {
 
     private var isKYCVerified: Bool { viewModel.session.kycProfile?.overallStatus == .verified }
 
+    // Effective product list: prefer network-fetched, fall back to seeded mock products
+    private var effectiveProducts: [LoanProduct] {
+        viewModel.loanProducts.isEmpty ? viewModel.dataStore.products : viewModel.loanProducts
+    }
+
     // Computed from selected product
-    private var product: LoanProduct? { selectedProduct ?? viewModel.loanProducts.first }
+    private var product: LoanProduct? { selectedProduct ?? effectiveProducts.first }
     private var interestRate: Double   { product?.interestRate ?? 8.5 }
     private var maxAmount:    Double   { product?.maximumAmount ?? 1_000_000 }
     private var minAmount:    Double   { product?.minimumAmount ?? 10_000 }
@@ -121,7 +126,7 @@ struct LoanView: View {
                                 .overlay(ProgressView())
                         } else {
                             LoanTypeGrid(
-                                products: Array(viewModel.loanProducts.prefix(4))
+                                products: Array(effectiveProducts.prefix(4))
                             ) { product in
                                 targetFlowProduct = product
                                 if isKYCVerified {
@@ -139,7 +144,7 @@ struct LoanView: View {
 
                         EMICalculatorView(
                             selectedProduct: selectedProduct,
-                            allProducts: viewModel.loanProducts
+                            allProducts: effectiveProducts
                         )
                     }
                 }
@@ -152,11 +157,12 @@ struct LoanView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .onTapGesture { amountFieldFocused = false }
             .task {
-                guard !hasLoadedProducts else { return }
+                // Skip only if products are already loaded; retry if previous fetch returned nothing
+                guard !hasLoadedProducts || viewModel.loanProducts.isEmpty else { return }
                 await viewModel.fetchLoanProducts()
                 await viewModel.fetchProducts()
                 // Default selection once loaded
-                if selectedProduct == nil, let first = viewModel.loanProducts.first {
+                if selectedProduct == nil, let first = effectiveProducts.first {
                     selectedProduct = first
                     let opts = tenureOptions(for: first)
                     selectedTenure = opts.contains(24) ? 24 : (opts.first ?? 24)
@@ -175,7 +181,7 @@ struct LoanView: View {
             }
             .navigationDestination(isPresented: $showAllCategories) {
                 AllLoanCategoriesPage(
-                    products: viewModel.loanProducts,
+                    products: effectiveProducts,
                     selectedProduct: Binding(
                         get:  { selectedProduct ?? viewModel.loanProducts.first },
                         set:  { selectedProduct = $0 }
