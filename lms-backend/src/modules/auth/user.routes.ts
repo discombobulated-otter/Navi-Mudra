@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { prisma } from '../../config/prisma';
 import { auditService } from '../audit/audit.service';
+import { logger } from '../../config/logger';
 import { sendDeactivationRequestConfirmationEmail } from '../../services/email.service';
 
 const userRouter = Router();
@@ -77,7 +78,7 @@ userRouter.post(
     // Send confirmation email (non-blocking)
     const name = `${profile.firstName} ${profile.lastName}`;
     sendDeactivationRequestConfirmationEmail(profile.user.email, name).catch((err) =>
-      console.error('Deactivation email failed:', err)
+      logger.warn({ email: profile.user.email }, 'Deactivation confirmation email failed')
     );
 
     // Audit log

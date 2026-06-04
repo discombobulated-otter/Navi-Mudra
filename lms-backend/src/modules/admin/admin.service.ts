@@ -4,6 +4,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../config/prisma';
+import { logger } from '../../config/logger';
 import {
   sendEmployeeCredentials,
   sendBorrowerCredentials,
@@ -13,7 +14,6 @@ import {
 
 export class AdminService {
   async inviteEmployee(data: { name: string; email: string; role: string; branch?: string; ifscCode?: string }) {
-    console.log('[DEBUG] inviteEmployee payload received:', data);
     const existingUser = await authRepository.findUserByEmail(data.email);
     if (existingUser) {
       throw new ApiError(HTTP_CODES.CONFLICT, 'User with this email already exists');
@@ -55,15 +55,14 @@ export class AdminService {
     try {
       await sendEmployeeCredentials(data.email, data.role, tempPassword);
     } catch (error) {
-      console.error('Failed to send employee credentials email:', error);
+      logger.warn({ email: data.email, role: data.role }, 'Failed to send employee credentials email');
     }
 
-    console.log(`\n========================================`);
-    console.log(`NEW EMPLOYEE CREATED: ${data.email} / ${tempPassword}`);
-    console.log(`========================================\n`);
+    logger.info({ email: data.email, role: data.role, employeeCode }, 'New employee account created');
 
     return { message: 'Employee invited successfully', employee: result.employee };
   }
+
 
   async getEmployees(roleFilter?: string) {
     return adminRepository.getEmployees(roleFilter);
@@ -88,7 +87,7 @@ export class AdminService {
     await prisma.bankEmployee.update({ where: { id }, data: { status: 'suspended' } });
 
     try { await sendAccountSuspensionEmail(employee.email, employee.name); }
-    catch (err) { console.error('Suspension email failed:', err); }
+    catch (err) { logger.warn({ email: employee.email }, 'Employee suspension email failed'); }
 
     return { email: employee.email, name: employee.name };
   }
@@ -101,7 +100,7 @@ export class AdminService {
     await prisma.bankEmployee.update({ where: { id }, data: { status: 'active' } });
 
     try { await sendAccountReactivationEmail(employee.email, employee.name); }
-    catch (err) { console.error('Reactivation email failed:', err); }
+    catch (err) { logger.warn({ email: employee.email }, 'Employee reactivation email failed'); }
 
     return { email: employee.email, name: employee.name };
   }
@@ -124,7 +123,7 @@ export class AdminService {
 
     const name = `${profile.firstName} ${profile.lastName}`;
     try { await sendAccountSuspensionEmail(profile.user.email, name); }
-    catch (err) { console.error('Suspension email failed:', err); }
+    catch (err) { logger.warn({ email: profile.user.email }, 'Borrower suspension email failed'); }
 
     return { email: profile.user.email, name };
   }
@@ -141,7 +140,7 @@ export class AdminService {
 
     const name = `${profile.firstName} ${profile.lastName}`;
     try { await sendAccountReactivationEmail(profile.user.email, name); }
-    catch (err) { console.error('Reactivation email failed:', err); }
+    catch (err) { logger.warn({ email: profile.user.email }, 'Borrower reactivation email failed'); }
 
     return { email: profile.user.email, name };
   }
@@ -264,7 +263,7 @@ export class AdminService {
       // They remain linked to the (now-anonymized) BorrowerProfile for regulatory records.
     });
 
-    console.log(`[ADMIN] User anonymized: ${originalEmail} (ID: ${userId}) by admin ${adminId}`);
+    logger.info({ userId, adminId }, '[Admin] User anonymized successfully');
   }
 
   async listBorrowers() {
@@ -317,12 +316,10 @@ export class AdminService {
     try {
       await sendBorrowerCredentials(data.email, fullName, tempPassword);
     } catch (error) {
-      console.error('Failed to send borrower credentials email:', error);
+      logger.warn({ email: data.email }, 'Failed to send borrower credentials email');
     }
 
-    console.log(`\n========================================`);
-    console.log(`NEW BORROWER CREATED: ${data.email} / ${tempPassword}`);
-    console.log(`========================================\n`);
+    logger.info({ email: data.email }, 'New borrower account created');
 
     return { message: 'Borrower account created and credentials sent', borrower: result.borrowerProfile };
   }

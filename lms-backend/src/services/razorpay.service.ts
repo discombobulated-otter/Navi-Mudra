@@ -1,5 +1,6 @@
 import Razorpay from 'razorpay';
 import { env } from '../config/env';
+import { logger } from '../config/logger';
 
 const keyId = env.RAZORPAY_KEY_ID;
 const keySecret = env.RAZORPAY_KEY_SECRET;
@@ -10,6 +11,8 @@ const razorpayClient = keyId && keySecret
 
 const MAX_RECEIPT_LENGTH = 40;
 
+logger.info({ hasKeyId: Boolean(keyId), hasKeySecret: Boolean(keySecret) }, '[Razorpay] Client initialized');
+
 export const buildEMIReceipt = (loanId: string, emiNumber: number, suffix?: string) => {
   const shortLoanId = loanId.replace(/[^A-Za-z0-9]/g, '').slice(0, 8).toUpperCase();
   const safeSuffix = (suffix || String(Date.now())).replace(/[^A-Za-z0-9]/g, '').slice(-8);
@@ -18,21 +21,14 @@ export const buildEMIReceipt = (loanId: string, emiNumber: number, suffix?: stri
   return receipt.length > MAX_RECEIPT_LENGTH ? receipt.slice(0, MAX_RECEIPT_LENGTH) : receipt;
 };
 
-console.log('[EMI-Razorpay] env status', {
-  hasKeyId: Boolean(keyId),
-  hasKeySecret: Boolean(keySecret),
-  keyIdPreview: keyId ? `${keyId.slice(0, 6)}...` : null,
-});
-
 export const createRazorpayOrder = async (amount: number, receipt: string, notes: Record<string, string>) => {
-  console.log('[EMI-Razorpay] createRazorpayOrder called', { amount, receipt, notes });
   if (!razorpayClient) {
-    console.error('[EMI-Razorpay] Razorpay client unavailable');
+    logger.error('[Razorpay] Client unavailable — missing credentials');
     throw new Error('Razorpay is not configured. Please set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in your environment.');
   }
 
   const amountInPaise = Math.round(amount * 100);
-  console.log('[EMI-Razorpay] amount in paise', { amountInPaise });
+  logger.debug({ amountInPaise, receipt }, '[Razorpay] Creating order');
 
   return razorpayClient.orders.create({
     amount: amountInPaise,
@@ -40,7 +36,7 @@ export const createRazorpayOrder = async (amount: number, receipt: string, notes
     receipt,
     notes,
   }).then((order) => {
-    console.log('[EMI-Razorpay] order API response', { orderId: order?.id, receipt: order?.receipt, status: order?.status });
+    logger.debug({ orderId: order?.id, status: order?.status }, '[Razorpay] Order created');
     return order;
   });
 };
