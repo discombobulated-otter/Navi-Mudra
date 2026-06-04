@@ -137,9 +137,10 @@ export class ApplicationController {
     let kycDocsToInject: any[] = [];
     if (borrower.kycProfile) {
       const kyc = borrower.kycProfile;
-      if (kyc.userPhotoUrl) {
+      const hasLivePhotoDoc = kyc.documents?.some((d: any) => d.documentType === 'live_photo' || d.documentType === 'Live Photograph');
+      if (kyc.userPhotoUrl && !hasLivePhotoDoc) {
         kycDocsToInject.push({
-          id: `photo-${kyc.id}`,
+          id: randomUUID(),
           documentType: 'live_photo',
           name: 'Live Photo',
           documentUrl: (await this.getSignedUrlSafe(kyc.userPhotoUrl)) || kyc.userPhotoUrl,
@@ -150,9 +151,10 @@ export class ApplicationController {
           remarks: null
         });
       }
-      if (kyc.digitalSignatureUrl) {
+      const hasSignatureDoc = kyc.documents?.some((d: any) => d.documentType === 'signature' || d.documentType === 'Digital Signature');
+      if (kyc.digitalSignatureUrl && !hasSignatureDoc) {
         kycDocsToInject.push({
-          id: `sig-${kyc.id}`,
+          id: randomUUID(),
           documentType: 'signature',
           name: 'Digital Signature',
           documentUrl: (await this.getSignedUrlSafe(kyc.digitalSignatureUrl)) || kyc.digitalSignatureUrl,
@@ -577,6 +579,38 @@ export class ApplicationController {
             remarks: doc.officerNotes
           } as any);
         }
+      }
+      
+      const hasLivePhotoDoc = kyc.documents?.some((d: any) => d.documentType === 'live_photo' || d.documentType === 'Live Photograph');
+      if (kyc.userPhotoUrl && !hasLivePhotoDoc) {
+        application.documents.push({
+          id: randomUUID(),
+          applicationId: application.id,
+          documentType: 'live_photo',
+          name: 'Live Photo',
+          documentUrl: kyc.userPhotoUrl,
+          uploadedBy: application.borrowerId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
+      }
+      
+      const hasSignatureDoc = kyc.documents?.some((d: any) => d.documentType === 'signature' || d.documentType === 'Digital Signature');
+      if (kyc.digitalSignatureUrl && !hasSignatureDoc) {
+        application.documents.push({
+          id: randomUUID(),
+          applicationId: application.id,
+          documentType: 'signature',
+          name: 'Digital Signature',
+          documentUrl: kyc.digitalSignatureUrl,
+          uploadedBy: application.borrowerId,
+          uploadedAt: kyc.updatedAt,
+          verified: kyc.overallStatus === 'verified',
+          verifiedBy: kyc.officerAssignedId,
+          remarks: null
+        } as any);
       }
     }
 
