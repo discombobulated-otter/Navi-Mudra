@@ -33,7 +33,14 @@ router.delete('/branches/:id', adminController.deleteBranch);
 // ── Stats & loan product configuration ────────────────────────────────────
 router.get('/stats', adminController.getStats);
 router.get('/loan-products', adminController.listLoanProducts);
+// IMPORTANT: /seed-documents must be registered before /:id to avoid param collision
+router.post('/loan-products/seed-documents', adminController.seedProductDocuments);
 router.patch('/loan-products/:id', adminController.updateLoanProduct);
+
+// ── Document checklist ────────────────────────────────────────────────────
+router.get('/loan-products/:id/documents', adminController.getProductDocuments);
+router.post('/loan-products/:id/documents', adminController.addProductDocument);
+router.delete('/loan-products/:id/documents/:docId', adminController.deleteProductDocument);
 
 // ── Audit logs ─────────────────────────────────────────────────────────────
 router.use('/audit-logs', auditRouter);

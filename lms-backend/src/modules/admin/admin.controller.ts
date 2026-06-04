@@ -318,11 +318,10 @@ export class AdminController {
   listLoanProducts = asyncHandler(async (_req: Request, res: Response) => {
     const products = await prisma.loanProduct.findMany({
       orderBy: { createdAt: 'asc' },
-      select: {
-        id: true, name: true, loanType: true, interestRate: true, processingFee: true,
-        penaltyRate: true, minimumAmount: true, maximumAmount: true, minimumTenure: true,
-        maximumTenure: true, minimumSalary: true, minimumCreditScore: true, maxDtiRatio: true,
-        isActive: true, isClosed: true, createdAt: true, updatedAt: true,
+      include: {
+        requiredDocuments: {
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan products retrieved', products));
@@ -370,6 +369,170 @@ export class AdminController {
       req,
     });
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Loan product updated', product));
+  });
+  // ── Document checklist management ──────────────────────────────────────────
+
+  getProductDocuments = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const docs = await prisma.loanProductDocument.findMany({
+      where: { loanProductId: id },
+      orderBy: { createdAt: 'asc' },
+    });
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Documents retrieved', docs));
+  });
+
+  addProductDocument = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { documentType, isMandatory } = req.body;
+
+    if (!documentType || typeof documentType !== 'string' || !documentType.trim()) {
+      res.status(HTTP_CODES.BAD_REQUEST).json(new ApiResponse(HTTP_CODES.BAD_REQUEST, 'documentType is required', null));
+      return;
+    }
+
+    // Prevent exact duplicates on the same product
+    const existing = await prisma.loanProductDocument.findFirst({
+      where: { loanProductId: id, documentType: documentType.trim() },
+    });
+    if (existing) {
+      res.status(HTTP_CODES.BAD_REQUEST).json(new ApiResponse(HTTP_CODES.BAD_REQUEST, 'Document type already exists for this product', null));
+      return;
+    }
+
+    const doc = await prisma.loanProductDocument.create({
+      data: {
+        loanProductId: id,
+        documentType: documentType.trim(),
+        isMandatory: isMandatory !== false, // default true
+      },
+    });
+
+    const product = await prisma.loanProduct.findUnique({ where: { id }, select: { name: true } });
+    auditService.log({
+      action: 'loan_doc_added',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'loan_config',
+      entityId: id,
+      entityRef: product?.name ?? id,
+      details: `Document "${doc.documentType}" added to ${product?.name ?? id} (mandatory: ${doc.isMandatory})`,
+      req,
+    });
+
+    res.status(HTTP_CODES.CREATED).json(new ApiResponse(HTTP_CODES.CREATED, 'Document added', doc));
+  });
+
+  deleteProductDocument = asyncHandler(async (req: Request, res: Response) => {
+    const { id, docId } = req.params;
+
+    const doc = await prisma.loanProductDocument.findFirst({
+      where: { id: docId, loanProductId: id },
+    });
+    if (!doc) {
+      res.status(HTTP_CODES.NOT_FOUND).json(new ApiResponse(HTTP_CODES.NOT_FOUND, 'Document not found', null));
+      return;
+    }
+
+    await prisma.loanProductDocument.delete({ where: { id: docId } });
+
+    const product = await prisma.loanProduct.findUnique({ where: { id }, select: { name: true } });
+    auditService.log({
+      action: 'loan_doc_removed',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'loan_config',
+      entityId: id,
+      entityRef: product?.name ?? id,
+      details: `Document "${doc.documentType}" removed from ${product?.name ?? id}`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Document removed', null));
+  });
+
+  // ── Seed per-type documents for existing products ──────────────────────────
+  // Called once via POST /admin/loan-products/seed-documents
+  seedProductDocuments = asyncHandler(async (req: Request, res: Response) => {
+    const PER_TYPE_DOCS: Record<string, Array<{ documentType: string; isMandatory: boolean }>> = {
+      personal: [],
+      quick:    [],
+      home: [
+        { documentType: 'Property Documents',    isMandatory: true  },
+        { documentType: 'Building Plan',         isMandatory: true  },
+        { documentType: 'Encumbrance Certificate', isMandatory: true },
+        { documentType: 'NOC Builder',           isMandatory: false },
+      ],
+      vehicle: [
+        { documentType: 'Vehicle Quotation',  isMandatory: true  },
+        { documentType: 'RC Book',            isMandatory: false },
+        { documentType: 'Insurance Document', isMandatory: false },
+      ],
+      education: [
+        { documentType: 'Admission Letter', isMandatory: true },
+        { documentType: 'Fee Structure',    isMandatory: true },
+        { documentType: 'Academic Records', isMandatory: true },
+      ],
+      business: [
+        { documentType: 'Business Registration',   isMandatory: true },
+        { documentType: 'GST Returns',             isMandatory: true },
+        { documentType: 'Business Bank Statement', isMandatory: true },
+      ],
+      gold: [
+        { documentType: 'Gold Valuation',       isMandatory: true  },
+        { documentType: 'Gold Ownership Proof', isMandatory: false },
+      ],
+      insurance: [
+        { documentType: 'Insurance Policy',  isMandatory: true },
+        { documentType: 'Premium Receipts', isMandatory: true },
+      ],
+      taxation: [
+        { documentType: 'Tax Demand Notice', isMandatory: true },
+      ],
+      government: [
+        { documentType: 'Government ID',       isMandatory: true },
+        { documentType: 'Service Certificate', isMandatory: true },
+      ],
+    };
+
+    // Common docs every product must have
+    const COMMON_DOCS = [
+      { documentType: 'Income Proof',   isMandatory: true },
+      { documentType: 'Bank Statement', isMandatory: true },
+    ];
+
+    const products = await prisma.loanProduct.findMany({ select: { id: true, loanType: true, name: true } });
+    let seeded = 0;
+
+    for (const product of products) {
+      // Wipe existing auto-seeded generic docs and replace with correct ones
+      await prisma.loanProductDocument.deleteMany({ where: { loanProductId: product.id } });
+
+      const typeDocs = PER_TYPE_DOCS[product.loanType] ?? [];
+      const allDocs = [...COMMON_DOCS, ...typeDocs];
+
+      for (const doc of allDocs) {
+        await prisma.loanProductDocument.create({
+          data: { loanProductId: product.id, ...doc },
+        });
+      }
+      seeded += allDocs.length;
+    }
+
+    auditService.log({
+      action: 'loan_docs_seeded',
+      actorId: req.user!.userId,
+      actorName: req.user!.name ?? 'Admin',
+      actorRole: 'admin',
+      entityType: 'loan_config',
+      entityId: 'bulk',
+      entityRef: 'all-products',
+      details: `Seeded ${seeded} document requirements across ${products.length} loan products`,
+      req,
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, `Seeded ${seeded} documents across ${products.length} products`, { seeded, products: products.length }));
   });
 }
 
