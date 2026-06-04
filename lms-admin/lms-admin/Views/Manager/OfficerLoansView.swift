@@ -70,6 +70,9 @@ struct OfficerLoansView: View {
         .task {
             await apiViewModel.loadAllApplications()
         }
+        .refreshable {
+            await apiViewModel.loadAllApplications(forceRefresh: true)
+        }
         .sheet(item: $selectedLoanForReassign) { loan in
             ReassignOfficerSheet(
                 loan: loan,

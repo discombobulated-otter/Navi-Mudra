@@ -192,85 +192,10 @@ struct LOApplicationsListScreen: View {
             hasLoadedOnce = true
         }
         .refreshable {
-            await apiViewModel.loadApplications()
+            await apiViewModel.loadApplications(forceRefresh: true)
         }
     }
 }
-
-// MARK: - LO Filter Sheet
-
-//struct LOFilterSheetView: View {
-//    @Binding var selectedStatuses:  Set<String>
-//    @Binding var selectedLoanTypes: Set<String>
-//    @Binding var sortOrder: LOApplicationsListScreen.LOSortOrder?
-//    @Environment(\.dismiss) private var dismiss
-//
-//    var body: some View {
-//        NavigationStack {
-//            Form {
-//                Section("Status") {
-//                    ForEach(ApplicationStage.allCases) { stage in
-//                        Toggle(stage.rawValue, isOn: Binding(
-//                            get: { selectedStatuses.contains(stage.rawValue) },
-//                            set: { on in
-//                                if on { selectedStatuses.insert(stage.rawValue) }
-//                                else  { selectedStatuses.remove(stage.rawValue) }
-//                            }
-//                        ))
-//                        .tint(AppTheme.Colors.primary)
-//                    }
-//                }
-//                Section("Loan Type") {
-//                    ForEach(LOLoanType.allCases) { type in
-//                        Toggle(type.rawValue, isOn: Binding(
-//                            get: { selectedLoanTypes.contains(type.rawValue) },
-//                            set: { on in
-//                                if on { selectedLoanTypes.insert(type.rawValue) }
-//                                else  { selectedLoanTypes.remove(type.rawValue) }
-//                            }
-//                        ))
-//                        .tint(AppTheme.Colors.primary)
-//                    }
-//                }
-//                Section("Sort") {
-//                    ForEach(LOApplicationsListScreen.LOSortOrder.allCases, id: \.self) { order in
-//                        Button {
-//                            sortOrder = (sortOrder == order) ? nil : order
-//                        } label: {
-//                            HStack {
-//                                Text(order.rawValue)
-//                                    .foregroundStyle(AppTheme.Colors.textPrimary)
-//                                Spacer()
-//                                if sortOrder == order {
-//                                    Image(systemName: "checkmark")
-//                                        .foregroundStyle(AppTheme.Colors.primary)
-//                                }
-//                            }
-//                        }
-//                    }
-//                }
-//            }
-//            .navigationTitle("Filter")
-//            .navigationBarTitleDisplayMode(.inline)
-//            .toolbar {
-//                ToolbarItem(placement: .confirmationAction) {
-//                    Button(action:{ dismiss() })
-//                        {
-//                            Image(systemName: "xmark")
-//                                .font(.system(size: 15, weight: .bold))
-//                                .foregroundStyle(AppTheme.Colors.textSecondary)
-//                                .padding(8)
-//                                .background(Color.black.opacity(0.04))
-//                                .clipShape(Circle())
-//                        }
-//                        .buttonStyle(.plain)
-//                    
-//                }
-//            }
-//        }
-//    }
-//}
-
 
 // MARK: - LO Filter Sheet
 

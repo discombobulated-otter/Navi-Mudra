@@ -13,7 +13,9 @@ class LOApplicationAPIViewModel {
     
     // MARK: - Fetch Applications
     
-    func loadApplications() async {
+    func loadApplications(forceRefresh: Bool = false) async {
+        if hasLoadedOnce && !forceRefresh { return }
+        
         isLoading = true
         errorMessage = nil
         
