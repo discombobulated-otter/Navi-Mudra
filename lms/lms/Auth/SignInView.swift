@@ -32,6 +32,7 @@ struct SignInView: View {
                             .font(.system(size: 64))
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 24)
+                            .accessibilityHidden(true)
                         
                         Text("Welcome to Navi Mudra")
                             .font(.title)
@@ -56,6 +57,7 @@ struct SignInView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "envelope.fill")
                                     .foregroundStyle(focusedField == .email ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .accessibilityHidden(true)
                                 
                                 TextField("someone@example.com",text: $email)
                                     .textInputAutocapitalization(.never)
@@ -89,6 +91,7 @@ struct SignInView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: "lock.fill")
                                     .foregroundStyle(focusedField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                    .accessibilityHidden(true)
                                 
                                 if showPassword {
                                     TextField("••••••••", text: $password)
@@ -110,6 +113,8 @@ struct SignInView: View {
                                     Image(systemName: showPassword ? "eye.slash.fill" : "eye.fill")
                                         .foregroundColor(AppTheme.Colors.textSecondary)
                                 }
+                                .accessibilityLabel("Password visibility")
+                                .accessibilityValue(showPassword ? "Visible" : "Hidden")
                             }
                             .padding()
                             .background(AppTheme.Colors.surface)
@@ -145,6 +150,7 @@ struct SignInView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .foregroundStyle(.red)
+                                .accessibilityHidden(true)
                             Text(errorMessage)
                                 .font(.footnote)
                                 .foregroundStyle(.red)
@@ -238,6 +244,7 @@ struct CheckboxToggleStyle: ToggleStyle {
                 Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
                     .foregroundStyle(configuration.isOn ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
                     .font(.body)
+                    .accessibilityHidden(true)
                 configuration.label
             }
         }

@@ -24,6 +24,7 @@ struct ForgotPasswordView: View {
                             .font(.system(size: 64))
                             .foregroundStyle(AppTheme.Colors.primary)
                             .padding(.top, 24)
+                            .accessibilityHidden(true)
                         
                         Text("Forgot Password?")
                             .font(.largeTitle)
@@ -51,6 +52,7 @@ struct ForgotPasswordView: View {
                         HStack(spacing: 12) {
                             Image(systemName: "envelope.badge.shield.half.filled")
                                 .foregroundColor(isFieldFocused ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                .accessibilityHidden(true)
                             
                             TextField("Enter email", text: $emailOrPhone)
                                 .textInputAutocapitalization(.never)
@@ -75,6 +77,7 @@ struct ForgotPasswordView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .foregroundStyle(.red)
+                                .accessibilityHidden(true)
                             Text(errorMessage)
                                 .font(.footnote)
                                 .foregroundStyle(.red)

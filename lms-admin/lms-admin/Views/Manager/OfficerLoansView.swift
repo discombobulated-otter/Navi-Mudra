@@ -17,6 +17,7 @@ struct OfficerLoansView: View {
                     Image(systemName: "doc.text.magnifyingglass")
                         .font(.system(size: 48))
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                     Text("No loans assigned to this officer.")
                         .font(.headline)
                         .foregroundStyle(.secondary)

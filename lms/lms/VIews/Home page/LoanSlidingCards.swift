@@ -141,12 +141,8 @@ private struct LoanSlideCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
 
-            // ── Header row: REQ ID + risk badge
+            // ── Header row: risk badge
             HStack(alignment: .center) {
-                Text(loanIdShort)
-                    .font(.caption2.bold())
-                    .foregroundColor(AppTheme.Colors.textSecondary)
-
                 Spacer()
 
                 if isOverdue {

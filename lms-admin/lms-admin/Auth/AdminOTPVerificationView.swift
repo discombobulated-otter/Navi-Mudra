@@ -38,6 +38,7 @@ struct AdminOTPVerificationView: View {
                                 .font(.system(size: 64))
                                 .foregroundStyle(AppTheme.Colors.primary)
                                 .padding(.top, 40)
+                                .accessibilityHidden(true)
                             
                             Text("MFA Verification")
                                 .font(.largeTitle)
@@ -99,6 +100,7 @@ struct AdminOTPVerificationView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: "exclamationmark.circle.fill")
                                     .foregroundStyle(.red)
+                                    .accessibilityHidden(true)
                                     Text(errorMessage)
                                     .font(.footnote)
                                     .foregroundStyle(.red)
@@ -160,6 +162,7 @@ struct AdminOTPVerificationView: View {
                                     .font(.system(size: 64))
                                     .foregroundStyle(AppTheme.Colors.primary)
                                     .padding(.top, 24)
+                                    .accessibilityHidden(true)
                                 
                                 Text("Create New Password")
                                     .font(.largeTitle)
@@ -188,6 +191,7 @@ struct AdminOTPVerificationView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: "lock.fill")
                                             .foregroundStyle(activeResetField == .password ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                            .accessibilityHidden(true)
                                         SecureField("Minimum 6 characters", text: $newPassword)
                                             .focused($activeResetField, equals: .password)
                                             .submitLabel(.next)
@@ -216,6 +220,7 @@ struct AdminOTPVerificationView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: "lock.shield.fill")
                                             .foregroundStyle(activeResetField == .confirmPassword ? AppTheme.Colors.primary : AppTheme.Colors.textSecondary)
+                                            .accessibilityHidden(true)
                                         SecureField("Repeat password", text: $confirmNewPassword)
                                             .focused($activeResetField, equals: .confirmPassword)
                                             .submitLabel(.done)
@@ -236,6 +241,7 @@ struct AdminOTPVerificationView: View {
                                 HStack(spacing: 8) {
                                     Image(systemName: "exclamationmark.circle.fill")
                                         .foregroundStyle(.red)
+                                        .accessibilityHidden(true)
                                     Text(errorMessage)
                                         .font(.footnote)
                                         .foregroundStyle(.red)
@@ -276,6 +282,7 @@ struct AdminOTPVerificationView: View {
                                 .font(.system(size: 80))
                                 .foregroundStyle(AppTheme.Colors.primary)
                                 .padding(.top, 48)
+                                .accessibilityHidden(true)
                             
                             Text("Password Reset Successfully!")
                                 .font(.title)

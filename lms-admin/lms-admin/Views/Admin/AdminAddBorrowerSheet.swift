@@ -138,6 +138,7 @@ struct AdminAddBorrowerSheet: View {
                             .foregroundStyle(.secondary)
                             .symbolRenderingMode(.hierarchical)
                     }
+                    .accessibilityLabel("Close")
                 }
             }
         }
