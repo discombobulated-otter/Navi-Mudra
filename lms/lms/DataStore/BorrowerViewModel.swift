@@ -248,14 +248,41 @@ public final class BorrowerViewModel {
             paymentMethod: paymentMethod
         )
 
-        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+        _ = try await NetworkService.shared.request(
             path: "loans/verify-razorpay-payment",
             method: "POST",
             body: body,
             requiresAuth: true
-        )
-
+        ) as NetworkService.EmptyData
+        
         await fetchActiveLoans()
+    }
+
+    public struct AiSuggestionResponse: Codable {
+        public let suggestedRate: Double
+        public let explanation: String
+    }
+
+    public struct RiskProfileDocument: Codable {
+        public let documentType: String
+        public let name: String
+        public let documentUrl: String
+    }
+
+    public struct SuggestRateBody: Codable {
+        public let productId: String
+        public let amount: Double
+        public let documents: [RiskProfileDocument]?
+    }
+
+    public func getSuggestedInterestRate(productId: String, amount: Double, documents: [RiskProfileDocument]?) async throws -> AiSuggestionResponse {
+        let body = SuggestRateBody(productId: productId, amount: amount, documents: documents)
+        return try await NetworkService.shared.request(
+            path: "applications/suggest-rate",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
     }
 
     
