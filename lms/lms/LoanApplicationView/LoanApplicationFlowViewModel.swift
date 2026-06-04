@@ -262,18 +262,22 @@ final class LoanApplicationFlowViewModel {
 
     init(product: LoanProduct, existingApplication: LoanApplication? = nil) {
         self.product = product
-        self.existingApplicationId = existingApplication?.id
         self.requestedAmount = existingApplication?.requestedAmount ?? (product.minimumAmount + product.maximumAmount) / 2
         self.tenureMonths = existingApplication?.tenureMonths ?? (product.minimumTenure + product.maximumTenure) / 2
+
         if let existing = existingApplication {
-            self.draftApplication = existing
-            
-            // Map existing documents so the user doesn't have to re-upload them.
+            // For rejected applications: pre-fill fields as a convenience but DO NOT
+            // carry over the application ID. submit() will create a brand-new application
+            // on the server (you cannot re-submit a rejected application).
+            let isRejected = existing.status == .rejected
+            self.existingApplicationId = isRejected ? nil : existing.id
+            self.draftApplication      = isRejected ? nil : existing
+
+            // Pre-fill documents from the previous application regardless of status,
+            // but only map loan documents (not KYC docs injected by the server).
             let requirements = LoanDocumentRequirement.requirements(for: product.loanType)
             self.uploadedDocuments = existing.documents.compactMap { doc in
                 guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
-                // Use a dummy local URL for the sake of the UI model; when submitted, we can skip re-uploading these
-                // if they are remote URLs. The UI can display remote URLs if we adjust it, but for now just map it.
                 let fileType: AttachedFileType = doc.documentUrl.lowercased().hasSuffix(".pdf") ? .pdf : .image
                 return UploadedDocumentItem(
                     requiredType: req,
@@ -282,6 +286,9 @@ final class LoanApplicationFlowViewModel {
                     fileType: fileType
                 )
             }
+        } else {
+            self.existingApplicationId = nil
+            self.draftApplication      = nil
         }
     }
 

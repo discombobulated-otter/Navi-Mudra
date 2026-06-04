@@ -8,21 +8,23 @@ struct ApplicationTrackerCard: View {
     var viewModel: BorrowerViewModel
     var onCorrectApplication: (() -> Void)? = nil
 
+    @State private var navigateToChat = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+
+            // ── Header ────────────────────────────────────────────────
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("APPLICATION TRACKER")
                         .font(.caption2.bold())
                         .foregroundColor(AppTheme.Colors.primary)
                         .kerning(1.2)
-                    
                     Text("\(application.loanType.rawValue.capitalized) Loan Status")
                         .font(.title3.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
                 }
                 Spacer()
-                
                 Text("₹\(Int(application.requestedAmount).formatted())")
                     .font(.subheadline.bold())
                     .foregroundColor(AppTheme.Colors.primary)
@@ -31,7 +33,8 @@ struct ApplicationTrackerCard: View {
                     .background(AppTheme.Colors.primaryLight)
                     .cornerRadius(8)
             }
-            
+
+            // ── Timeline steps ────────────────────────────────────────
             VStack(alignment: .leading, spacing: 0) {
                 let steps = application.trackingSteps ?? []
                 ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
@@ -42,8 +45,12 @@ struct ApplicationTrackerCard: View {
                     )
                 }
             }
-            
-            if application.status == .draft, let officerRemarks = application.officerRemarks, !officerRemarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
+            // ── Draft returned for corrections ────────────────────────
+            if application.status == .draft,
+               let officerRemarks = application.officerRemarks,
+               !officerRemarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -65,24 +72,25 @@ struct ApplicationTrackerCard: View {
                     RoundedRectangle(cornerRadius: AppTheme.Radius.medium)
                         .stroke(AppTheme.Colors.warning.opacity(0.4), lineWidth: 1)
                 )
-                
+
                 Button {
                     onCorrectApplication?()
                 } label: {
-                    HStack {
-                        Spacer()
-                        Image(systemName: "pencil.and.ellipsis.rectangle")
-                        Text("Correct & Resubmit Application")
-                            .font(.subheadline.bold())
-                        Spacer()
-                    }
-                    .foregroundColor(.white)
-                    .padding()
-                    .background(AppTheme.Colors.primary)
-                    .cornerRadius(AppTheme.Radius.medium)
+                    Label("Correct & Resubmit Application",
+                          systemImage: "pencil.and.ellipsis.rectangle")
+                        .font(.subheadline.bold())
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(AppTheme.Colors.primary)
+                        .cornerRadius(AppTheme.Radius.medium)
                 }
                 .buttonStyle(.plain)
+
+            // ── Rejected ──────────────────────────────────────────────
             } else if application.status == .rejected {
+
+                // Rejection banner
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Image(systemName: "xmark.octagon.fill")
@@ -91,15 +99,15 @@ struct ApplicationTrackerCard: View {
                             .font(.subheadline.bold())
                             .foregroundColor(AppTheme.Colors.textPrimary)
                     }
-                    
-                    if let reason = application.rejectionReason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if let reason = application.rejectionReason,
+                       !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("Reason: \(reason)")
                             .font(.footnote)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    
-                    if let mgrRemarks = application.managerRemarks, !mgrRemarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    if let mgrRemarks = application.managerRemarks,
+                       !mgrRemarks.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text("Remarks: \(mgrRemarks)")
                             .font(.footnote)
                             .foregroundColor(AppTheme.Colors.textSecondary)
@@ -114,30 +122,54 @@ struct ApplicationTrackerCard: View {
                     RoundedRectangle(cornerRadius: AppTheme.Radius.medium)
                         .stroke(AppTheme.Colors.danger.opacity(0.3), lineWidth: 1)
                 )
-                
+
+                // Apply Again
                 Button {
                     onCorrectApplication?()
                 } label: {
-                    HStack {
-                        Spacer()
-                        Image(systemName: "arrow.counterclockwise")
-                        Text("Apply Again")
-                            .font(.subheadline.bold())
-                        Spacer()
-                    }
-                    .foregroundColor(.white)
-                    .padding()
-                    .background(AppTheme.Colors.primary)
-                    .cornerRadius(AppTheme.Radius.medium)
+                    Label("Apply Again", systemImage: "arrow.counterclockwise")
+                        .font(.subheadline.bold())
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(AppTheme.Colors.primary)
+                        .cornerRadius(AppTheme.Radius.medium)
+                }
+                .buttonStyle(.plain)
+
+                // Close — instant local dismiss, then background server sync
+                Button {
+                    viewModel.locallyDismiss(application)
+                    Task { try? await viewModel.syncDismissToServer(application) }
+                } label: {
+                    Label("Close", systemImage: "xmark.circle")
+                        .font(.subheadline.bold())
+                        .foregroundColor(AppTheme.Colors.danger)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.clear)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.Radius.medium)
+                                .stroke(AppTheme.Colors.danger.opacity(0.5), lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
             }
-            
+
             Divider()
-            
-            NavigationLink {
-                ChatScreen(applicationId: application.id, viewModel: viewModel)
-            } label: {
+
+            // ── Chat row — uses a hidden NavigationLink so the Button
+            //    above is never swallowed by the link's gesture area ──
+            NavigationLink(
+                destination: ChatScreen(applicationId: application.id,
+                                        viewModel: viewModel),
+                isActive: $navigateToChat
+            ) { EmptyView() }
+                .accessibilityHidden(true)
+                .frame(width: 0, height: 0)
+                .hidden()
+
+            Button { navigateToChat = true } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "bubble.left.and.bubble.right.fill")
                         .font(.footnote)
@@ -156,6 +188,8 @@ struct ApplicationTrackerCard: View {
     }
 }
 
+// MARK: - Track Step Row
+
 struct TrackStepRow: View {
     let step: ApplicationTrackStep
     let isFirst: Bool
@@ -163,9 +197,8 @@ struct TrackStepRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            // Timeline node column
+            // Timeline node
             VStack(spacing: 0) {
-                // Dot
                 Group {
                     switch step.status {
                     case .completed:
@@ -185,32 +218,32 @@ struct TrackStepRow: View {
                     }
                 }
                 .frame(width: 20, height: 20)
-                
-                // Connecting line to next step
+
                 if !isLast {
                     Rectangle()
-                        .fill(step.status == .completed ? AppTheme.Colors.success.opacity(0.5) : AppTheme.Colors.textSecondary.opacity(0.2))
+                        .fill(step.status == .completed
+                              ? AppTheme.Colors.success.opacity(0.5)
+                              : AppTheme.Colors.textSecondary.opacity(0.2))
                         .frame(width: 2)
                         .frame(minHeight: 24)
                 }
             }
-            
-            // Content column
+
+            // Content
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     Text(step.title)
                         .font(.subheadline.weight(step.status == .inProgress ? .bold : .semibold))
-                        .foregroundColor(step.status == .pending ? AppTheme.Colors.textSecondary : AppTheme.Colors.textPrimary)
-                    
+                        .foregroundColor(step.status == .pending
+                                         ? AppTheme.Colors.textSecondary
+                                         : AppTheme.Colors.textPrimary)
                     Spacer()
-                    
                     if let date = step.date {
-                        Text(formatDate(date))
+                        Text(date, format: .dateTime.day().month(.abbreviated).year())
                             .font(.caption2)
                             .foregroundColor(AppTheme.Colors.textSecondary)
                     }
                 }
-                
                 Text(step.description)
                     .font(.caption)
                     .foregroundColor(AppTheme.Colors.textSecondary)
@@ -218,11 +251,5 @@ struct TrackStepRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-    
-    private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM dd, yyyy"
-        return formatter.string(from: date)
     }
 }

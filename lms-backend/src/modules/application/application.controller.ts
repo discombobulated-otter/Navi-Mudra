@@ -643,6 +643,51 @@ export class ApplicationController {
       new ApiResponse(HTTP_CODES.OK, 'Application documents retrieved', resolvedDocs)
     );
   });
+
+  dismissApplication = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+    const { id } = req.params;
+
+    const borrower = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!borrower) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: { id, borrowerId: borrower.id, status: 'rejected' },
+      include: { documents: true }
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Rejected application not found');
+    }
+
+    const currentRemarks = application.remarks || "";
+    if (currentRemarks.includes("[DISMISSED]")) {
+      return res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application already dismissed', {
+        ...application,
+        trackingSteps: getTrackingSteps(application)
+      }));
+    }
+
+    const updated = await prisma.loanApplication.update({
+      where: { id },
+      data: {
+        remarks: currentRemarks ? `${currentRemarks} [DISMISSED]` : "[DISMISSED]",
+      },
+      include: {
+        documents: true
+      }
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application dismissed from dashboard', {
+      ...updated,
+      trackingSteps: getTrackingSteps(updated)
+    }));
+  });
 }
 
 export const applicationController = new ApplicationController();

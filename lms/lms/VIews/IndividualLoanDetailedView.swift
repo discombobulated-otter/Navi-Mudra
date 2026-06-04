@@ -730,11 +730,11 @@ struct IndividualLoanDetailedView: View {
             HStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12)
-                        .fill(AppTheme.Colors.success.opacity(0.12))
+                        .fill(AppTheme.Colors.primaryLight)
                         .frame(width: 44, height: 44)
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 18))
-                        .foregroundColor(AppTheme.Colors.success)
+                        .foregroundColor(AppTheme.Colors.primary)
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
@@ -756,7 +756,7 @@ struct IndividualLoanDetailedView: View {
                         .foregroundColor(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
-                        .background(AppTheme.Colors.success)
+                        .background(AppTheme.Colors.primary)
                         .cornerRadius(16)
                 }
                 .buttonStyle(.plain)

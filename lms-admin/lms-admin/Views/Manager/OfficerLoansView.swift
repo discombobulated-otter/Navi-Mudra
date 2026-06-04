@@ -2,10 +2,12 @@ import SwiftUI
 
 struct OfficerLoansView: View {
     @State var viewModel: ManagerViewModel
+    @State var apiViewModel = ManagerApplicationAPIViewModel()
     var officer: BankEmployee
     
-    var officerLoans: [ApplicationSummary] {
-        viewModel.applications(forOfficer: officer.id)
+    var officerLoans: [PendingApprovalItem] {
+        let apps = apiViewModel.allApplications.filter { $0.assignedOfficerId?.lowercased() == officer.id.uuidString.lowercased() }
+        return apps.map { $0.toPendingApprovalItem() }
     }
     
     var body: some View {
@@ -23,12 +25,14 @@ struct OfficerLoansView: View {
             } else {
                 List {
                     ForEach(officerLoans) { loan in
-                        if let detailItem = viewModel.buildLoanDetail(for: loan.id) {
+                        if let serverApp = apiViewModel.allApplications.first(where: { $0.id.lowercased() == loan.id.uuidString.lowercased() }) {
+                            let detailItem = serverApp.toLoanDetailItem()
                             NavigationLink(destination: LoanDetailView(
                                 detail: detailItem,
-                                onApprove: { viewModel.processApplication(id: loan.id) },
-                                onReject: { viewModel.processApplication(id: loan.id) },
-                                onSendBack: { viewModel.processApplication(id: loan.id) }
+                                serverApplication: serverApp,
+                                applicationStatus: serverApp.status,
+                                apiViewModel: apiViewModel,
+                                serverApplicationId: serverApp.id
                             )) {
                                 loanRow(for: loan)
                             }
@@ -44,16 +48,19 @@ struct OfficerLoansView: View {
         .navigationBarTitleDisplayMode(.inline)
         .background(AppTheme.Colors.background.ignoresSafeArea())
         .scrollContentBackground(.hidden)
+        .task {
+            await apiViewModel.loadAllApplications()
+        }
     }
     
-    private func loanRow(for loan: ApplicationSummary) -> some View {
+    private func loanRow(for loan: PendingApprovalItem) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(loan.borrowerName)
                 .font(.headline)
                 .foregroundStyle(.primary)
             
             HStack {
-                Text(loan.loanType.replacingOccurrences(of: "_", with: " ").capitalized + " Loan")
+                Text(loan.loanType.replacingOccurrences(of: "_", with: " ").capitalized)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 
@@ -76,7 +83,7 @@ struct OfficerLoansView: View {
                 
                 Spacer()
                 
-                Text(loan.submittedDate, style: .date)
+                Text(loan.requestedDate, style: .date)
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
