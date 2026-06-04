@@ -631,6 +631,7 @@ private struct UploadDocumentsStepView: View {
                     ForEach(flowVM.requiredDocuments) { req in
                         DocumentUploadRowView(
                             req: req,
+                            borrowerVM: borrowerVM,
                             flowVM: flowVM,
                             accent: accent,
                             infoDocument: $infoDocument,
@@ -663,6 +664,48 @@ private struct UploadDocumentsStepView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 20)
+
+                // ── AI Suggested Rate ────────────────────────────
+                if flowVM.isFetchingRate {
+                    ProgressView("Calculating estimated rate...")
+                        .font(.footnote)
+                        .padding()
+                        .frame(maxWidth: .infinity)
+                } else if let rate = flowVM.suggestedRate, let explanation = flowVM.suggestionExplanation {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Image(systemName: "sparkles")
+                                .foregroundStyle(AppTheme.Colors.primary)
+                            Text("AI Estimated Interest Rate")
+                                .font(.subheadline.bold())
+                            Spacer()
+                            Text(String(format: "%.1f%%", rate))
+                                .font(.title3.bold())
+                                .foregroundStyle(AppTheme.Colors.primary)
+                        }
+                        
+                        Text(explanation)
+                            .font(.caption)
+                            .foregroundStyle(Color(.secondaryLabel))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        LinearGradient(
+                            colors: [AppTheme.Colors.primary.opacity(0.1), AppTheme.Colors.primary.opacity(0.02)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(AppTheme.Colors.primary.opacity(0.2), lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 20)
+                }
 
                 // ── Error ─────────────────────────────────────────
                 if let err = flowVM.submissionError {
@@ -702,7 +745,7 @@ private struct UploadDocumentsStepView: View {
                         fileData: data
                     )
                     await MainActor.run {
-                        flowVM.attachDocument(item)
+                        flowVM.attachDocument(item, using: borrowerVM)
                         photosItem = nil
                         pickingFor = nil
                     }
@@ -738,7 +781,7 @@ private struct UploadDocumentsStepView: View {
                                 fileType: isPDF ? .pdf : .image,
                                 fileData: data
                             )
-                            flowVM.attachDocument(item)
+                            flowVM.attachDocument(item, using: borrowerVM)
                         }
                     }
                 }
@@ -746,6 +789,9 @@ private struct UploadDocumentsStepView: View {
                 break
             }
             pickingFor = nil
+        }
+        .task {
+            await flowVM.fetchSuggestedRate(using: borrowerVM)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
@@ -1094,6 +1140,7 @@ private extension String {
 
 private struct DocumentUploadRowView: View {
     let req: LoanDocumentRequirement
+    let borrowerVM: BorrowerViewModel
     let flowVM: LoanApplicationFlowViewModel
     let accent: Color
     @Binding var infoDocument: LoanDocumentRequirement?
@@ -1166,7 +1213,7 @@ private struct DocumentUploadRowView: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            flowVM.removeDocument(for: req)
+                            flowVM.removeDocument(for: req, using: borrowerVM)
                         } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 14))

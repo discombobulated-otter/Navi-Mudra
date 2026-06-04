@@ -7,6 +7,8 @@ const router = Router();
 router.use(authenticate);
 router.use(authorize(['borrower']));
 
+router.post('/suggest-rate', applicationController.suggestInterestRate);
+
 router.get('/', applicationController.getApplications);
 router.post('/', applicationController.createApplication);
 router.put('/:id/dismiss', applicationController.dismissApplication);

@@ -22,6 +22,7 @@ struct UploadedDocumentItem: Identifiable {
     var fileURL: URL
     var fileType: AttachedFileType
     var fileData: Data?  // Raw bytes for S3 upload; nil when item is a pre-existing remote URL
+    var isUploading: Bool = false
 }
 
 enum AttachedFileType {
@@ -228,6 +229,11 @@ final class LoanApplicationFlowViewModel {
 
     // Step 3 — Documents
     var uploadedDocuments: [UploadedDocumentItem] = []
+    
+    // AI Suggestion State
+    var suggestedRate: Double? = nil
+    var suggestionExplanation: String? = nil
+    var isFetchingRate: Bool = false
 
     // Derived
     let product: LoanProduct
@@ -320,19 +326,69 @@ final class LoanApplicationFlowViewModel {
 
     // MARK: - Document attach / remove
 
-    func attachDocument(_ item: UploadedDocumentItem) {
+    func attachDocument(_ item: UploadedDocumentItem, using vm: BorrowerViewModel) {
         // Replace if same document type already attached
+        var newItem = item
         if let idx = uploadedDocuments.firstIndex(where: {
             $0.requiredType.documentType == item.requiredType.documentType
         }) {
-            uploadedDocuments[idx] = item
+            uploadedDocuments[idx] = newItem
         } else {
-            uploadedDocuments.append(item)
+            uploadedDocuments.append(newItem)
+        }
+
+        // Start uploading to S3 in background if it's local
+        if !newItem.fileURL.absoluteString.hasPrefix("http") {
+            if let idx = uploadedDocuments.firstIndex(where: { $0.id == newItem.id }) {
+                uploadedDocuments[idx].isUploading = true
+            }
+
+            Task {
+                do {
+                    let dataToUpload = newItem.fileData ?? (try? Data(contentsOf: newItem.fileURL))
+                    if let fileData = dataToUpload {
+                        let mimeType = newItem.fileType == .pdf ? "application/pdf" : "image/jpeg"
+                        let remoteUrl = try await vm.uploadMediaToS3(
+                            fileData: fileData,
+                            filename: newItem.fileName,
+                            mimeType: mimeType
+                        )
+
+                        await MainActor.run {
+                            if let idx = self.uploadedDocuments.firstIndex(where: { $0.id == newItem.id }) {
+                                self.uploadedDocuments[idx].fileURL = remoteUrl
+                                self.uploadedDocuments[idx].isUploading = false
+                                self.uploadedDocuments[idx].fileData = nil // clear local bytes
+                            }
+
+                            // Trigger AI rate suggestion calculation
+                            Task {
+                                await self.fetchSuggestedRate(using: vm)
+                            }
+                        }
+                    }
+                } catch {
+                    print("Failed to upload document to S3: \(error.localizedDescription)")
+                    await MainActor.run {
+                        if let idx = self.uploadedDocuments.firstIndex(where: { $0.id == newItem.id }) {
+                            self.uploadedDocuments[idx].isUploading = false
+                        }
+                    }
+                }
+            }
+        } else {
+            // Already uploaded, just fetch suggested rate
+            Task {
+                await self.fetchSuggestedRate(using: vm)
+            }
         }
     }
 
-    func removeDocument(for requirement: LoanDocumentRequirement) {
+    func removeDocument(for requirement: LoanDocumentRequirement, using vm: BorrowerViewModel) {
         uploadedDocuments.removeAll { $0.requiredType.documentType == requirement.documentType }
+        Task {
+            await fetchSuggestedRate(using: vm)
+        }
     }
 
     func uploadedItem(for requirement: LoanDocumentRequirement) -> UploadedDocumentItem? {
@@ -470,6 +526,35 @@ final class LoanApplicationFlowViewModel {
     }
 
     // MARK: - Navigation helpers
+
+    @MainActor
+    func fetchSuggestedRate(using vm: BorrowerViewModel) async {
+        guard !isFetchingRate else { return }
+        isFetchingRate = true
+        defer { isFetchingRate = false }
+
+        do {
+            let docs = uploadedDocuments.compactMap { item -> BorrowerViewModel.RiskProfileDocument? in
+                guard item.fileURL.absoluteString.hasPrefix("http") else { return nil }
+                return BorrowerViewModel.RiskProfileDocument(
+                    documentType: item.requiredType.documentType,
+                    name: item.fileName,
+                    documentUrl: item.fileURL.absoluteString
+                )
+            }
+
+            let response = try await vm.getSuggestedInterestRate(
+                productId: product.id,
+                amount: requestedAmount,
+                documents: docs.isEmpty ? nil : docs
+            )
+            self.suggestedRate = response.suggestedRate
+            self.suggestionExplanation = response.explanation
+        } catch {
+            print("Failed to fetch suggested rate: \(error.localizedDescription)")
+            self.submissionError = "Failed to fetch AI rate: \(error.localizedDescription)"
+        }
+    }
 
     func goNext() {
         switch currentStep {

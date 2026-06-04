@@ -8,6 +8,7 @@ import { ApplicationStatus } from '@prisma/client';
 import { auditService } from '../audit/audit.service';
 import { uploadService } from '../upload/upload.service';
 import { randomUUID } from 'crypto';
+import { suggestInterestRate as suggestInterestRateFromService } from '../../services/ai.service';
 
 // Helper function to build tracking steps dynamically based on status
 const getTrackingSteps = (app: any) => {
@@ -687,6 +688,56 @@ export class ApplicationController {
       ...updated,
       trackingSteps: getTrackingSteps(updated)
     }));
+  });
+
+  // POST /api/v1/applications/suggest-rate
+  suggestInterestRate = asyncHandler(async (req: Request, res: Response) => {
+    const { productId, amount, documents } = req.body;
+    const userId = req.user!.userId;
+
+    const borrower = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: {
+        kycProfile: true,
+      },
+    });
+
+    if (!borrower) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const loanProduct = await prisma.loanProduct.findUnique({
+      where: { id: productId }
+    });
+
+    if (!loanProduct) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Loan product not found');
+    }
+
+    const creditScore = borrower.kycProfile?.creditScore || 700;
+    const riskScore = Math.max(0, Math.min(100, Math.round((900 - creditScore) / 6)));
+    
+    const profile = {
+      loanType: loanProduct.name,
+      amount: Number(amount) || 0,
+      creditScore: creditScore,
+      incomeStability: borrower.kycProfile?.occupation || 'Stable',
+      repaymentHistory: 'Good',
+      debtToIncomeRatio: borrower.kycProfile?.existingDebts && borrower.kycProfile?.monthlyIncome 
+        ? borrower.kycProfile.existingDebts / borrower.kycProfile.monthlyIncome 
+        : 0.35,
+      existingLoans: borrower.kycProfile?.existingDebts ? 1 : 0,
+      riskScore: riskScore,
+      productBaseRate: loanProduct.interestRate || 8.0,
+      penaltyRate: loanProduct.penaltyRate || 2.0,
+      documents: documents || [],
+    };
+
+    const aiSuggestion = await suggestInterestRateFromService(profile);
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Suggested rate generated', aiSuggestion)
+    );
   });
 }
 
