@@ -137,7 +137,10 @@ struct LoanView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: "EMI Calculator")
 
-                        EMICalculatorView()
+                        EMICalculatorView(
+                            selectedProduct: selectedProduct,
+                            allProducts: viewModel.loanProducts
+                        )
                     }
                 }
                 .padding(.horizontal, 16)

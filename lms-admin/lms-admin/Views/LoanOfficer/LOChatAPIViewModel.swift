@@ -253,31 +253,33 @@ class LOChatWebSocketService {
         guard let task = webSocketTask else { return }
         
         task.receive { [weak self] result in
-            guard let self = self else { return }
-            
-            switch result {
-            case .failure(let error):
-                print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
-                self.isConnected = false
-                // Auto-reconnect after 3 seconds
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    self.connect()
-                }
+            Task { @MainActor in
+                guard let self = self else { return }
                 
-            case .success(let message):
-                switch message {
-                case .string(let text):
-                    self.handleIncomingText(text)
-                case .data(let data):
-                    if let text = String(data: data, encoding: .utf8) {
-                        self.handleIncomingText(text)
+                switch result {
+                case .failure(let error):
+                    print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
+                    self.isConnected = false
+                    // Auto-reconnect after 3 seconds
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        self.connect()
                     }
-                @unknown default:
-                    break
+                    
+                case .success(let message):
+                    switch message {
+                    case .string(let text):
+                        self.handleIncomingText(text)
+                    case .data(let data):
+                        if let text = String(data: data, encoding: .utf8) {
+                            self.handleIncomingText(text)
+                        }
+                    @unknown default:
+                        break
+                    }
+                    
+                    // Keep listening for next message
+                    self.listenForMessages()
                 }
-                
-                // Keep listening for next message
-                self.listenForMessages()
             }
         }
     }

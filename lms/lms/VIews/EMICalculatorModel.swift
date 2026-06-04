@@ -4,36 +4,6 @@
 import Foundation
 import SwiftUI
 
-// MARK: - BLR Configuration
-
-struct BLRConfig {
-    static let baseRate: Double = 8.50
-
-    static func spread(for loanType: LoanType) -> Double {
-        switch loanType {
-        case .home:       return  0.25
-        case .vehicle:    return  0.50
-        case .education:  return  0.40
-        case .government: return  0.15
-        case .personal:   return  2.50
-        case .quick:      return  3.50
-        case .business:   return  1.50
-        case .gold:       return  0.75
-        case .insurance:  return  1.00
-        case .taxation:   return  2.00
-        }
-    }
-
-    static func marginRange(for loanType: LoanType) -> ClosedRange<Double> {
-        let s = spread(for: loanType)
-        return max(0, s - 0.50)...(s + 1.50)
-    }
-
-    static func effectiveRate(base: Double, margin: Double) -> Double {
-        max(1.0, base + margin)
-    }
-}
-
 // MARK: - Interest Type
 
 enum InterestType: String, CaseIterable {
@@ -144,23 +114,60 @@ struct EMIEngine {
 @Observable
 final class EMICalculatorViewModel {
 
-    // Inputs
+    // MARK: Inputs
+
     var selectedLoanType: LoanType = .home
+    var selectedProduct: LoanProduct? {
+        didSet { onProductChanged() }
+    }
+    /// Full list of active backend products — used to find the right product when loan type changes.
+    var allProducts: [LoanProduct] = []
+
     var loanAmount: Double = 500_000
     var tenureMonths: Int = 24
     var interestType: InterestType = .flat
-    var customMargin: Double
 
-    init() {
-        self.customMargin = BLRConfig.spread(for: .home)
+    // MARK: Rate Computations — sourced from backend product
+
+    /// The product's interest rate (from backend). Used as the first component in the hero breakdown.
+    var interestRate: Double {
+        selectedProduct?.interestRate ?? defaultFallbackRate
     }
 
-    // MARK: Rate Computations
+    /// The product's penalty rate (from backend). Used as the second component in the hero breakdown.
+    var penaltyRate: Double {
+        selectedProduct?.penaltyRate ?? 0.0
+    }
 
-    var defaultMargin: Double { BLRConfig.spread(for: selectedLoanType) }
-    var marginRange: ClosedRange<Double> { BLRConfig.marginRange(for: selectedLoanType) }
-    var appliedMargin: Double { customMargin }
-    var effectiveRate: Double { BLRConfig.effectiveRate(base: BLRConfig.baseRate, margin: appliedMargin) }
+    /// Effective annual rate = interest rate + penalty rate. This is the rate used for EMI calculation.
+    var effectiveRate: Double {
+        max(1.0, interestRate + penaltyRate)
+    }
+
+    // MARK: Fallback defaults when no backend product is selected yet
+
+    private var defaultFallbackRate: Double {
+        switch selectedLoanType {
+        case .home:       return 8.75
+        case .vehicle:    return 9.00
+        case .education:  return 9.40
+        case .government: return 8.65
+        case .personal:   return 11.00
+        case .quick:      return 12.00
+        case .business:   return 10.00
+        case .gold:       return 9.25
+        case .insurance:  return 9.50
+        case .taxation:   return 10.50
+        }
+    }
+
+    private func onProductChanged() {
+        guard let p = selectedProduct else { return }
+        selectedLoanType = p.loanType
+        let clampedTenure = Double(tenureMonths).clamped(to: tenureRange)
+        tenureMonths = Int(clampedTenure)
+        loanAmount = loanAmount.clamped(to: amountRange)
+    }
 
     // MARK: EMI Computations
 
@@ -170,25 +177,16 @@ final class EMICalculatorViewModel {
 
     var totalPayable: Double  { monthlyEMI * Double(tenureMonths) }
     var totalInterest: Double { max(0, totalPayable - loanAmount) }
-    var processingFee: Double { loanAmount * 0.005 }
+    var processingFee: Double { selectedProduct?.processingFee ?? loanAmount * 0.005 }
 
     var schedule: [EMIScheduleRow] {
         EMIEngine.schedule(principal: loanAmount, annualRate: effectiveRate, months: tenureMonths, type: interestType)
     }
 
-    // MARK: Loan-type–specific Options
-
-    var quickTenureOptions: [Int] {
-        switch selectedLoanType {
-        case .home, .education:                return [60, 120, 180, 240, 300, 360]
-        case .vehicle, .business, .government: return [12, 24, 36, 48, 60]
-        case .personal, .quick:                return [6, 12, 18, 24, 36]
-        case .gold:                            return [6, 12, 18, 24]
-        case .insurance, .taxation:            return [6, 12, 18, 24]
-        }
-    }
+    // MARK: Ranges (derived from selected product when available)
 
     var tenureRange: ClosedRange<Double> {
+        if let p = selectedProduct { return Double(p.minimumTenure)...Double(p.maximumTenure) }
         switch selectedLoanType {
         case .home:      return 12...360
         case .vehicle:   return 12...84
@@ -199,6 +197,7 @@ final class EMICalculatorViewModel {
     }
 
     var amountRange: ClosedRange<Double> {
+        if let p = selectedProduct { return p.minimumAmount...p.maximumAmount }
         switch selectedLoanType {
         case .home:      return 500_000...50_000_000
         case .vehicle:   return 100_000...5_000_000
@@ -212,8 +211,14 @@ final class EMICalculatorViewModel {
 
     // MARK: Actions
 
+    /// Called when the user picks a different loan type from the picker.
+    /// Finds the matching LoanProduct in `allProducts` and selects it.
     func onLoanTypeChanged() {
-        customMargin = defaultMargin
+        if let match = allProducts.first(where: { $0.loanType == selectedLoanType }) {
+            selectedProduct = match
+        } else {
+            selectedProduct = nil
+        }
         let clampedTenure = Double(tenureMonths).clamped(to: tenureRange)
         tenureMonths = Int(clampedTenure)
         loanAmount = loanAmount.clamped(to: amountRange)

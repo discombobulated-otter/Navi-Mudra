@@ -108,6 +108,7 @@ public struct AdminLoanConfig: Identifiable {
     public var maxTenureMonths: Int
     public var minMonthlySalary: Double  // ₹
     public var minCreditScore: Int
+    public var maxDtiRatio: Double       // %
     public var isActive: Bool
 }
 
@@ -455,6 +456,7 @@ public final class AdminViewModel {
             let maximumTenure: Int
             let minimumSalary: Double
             let minimumCreditScore: Int
+            let maxDtiRatio: Double
             let isActive: Bool
         }
 
@@ -493,6 +495,7 @@ public final class AdminViewModel {
                         maxTenureMonths: p.maximumTenure,
                         minMonthlySalary: p.minimumSalary,
                         minCreditScore: p.minimumCreditScore,
+                        maxDtiRatio: p.maxDtiRatio,
                         isActive: p.isActive
                     )
                 }
@@ -837,6 +840,7 @@ public final class AdminViewModel {
                     let maximumTenure: Int
                     let minimumSalary: Double
                     let minimumCreditScore: Int
+                    let maxDtiRatio: Double
                     let isActive: Bool
                 }
                 let body = UpdateBody(
@@ -849,6 +853,7 @@ public final class AdminViewModel {
                     maximumTenure: config.maxTenureMonths,
                     minimumSalary: config.minMonthlySalary,
                     minimumCreditScore: config.minCreditScore,
+                    maxDtiRatio: config.maxDtiRatio,
                     isActive: config.isActive
                 )
                 let _: NetworkService.EmptyData = try await NetworkService.shared.request(

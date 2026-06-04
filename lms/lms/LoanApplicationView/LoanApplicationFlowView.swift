@@ -316,7 +316,15 @@ private struct LoanDetailsStepView: View {
                                      highlight: true,
                                      color: loanAccentColor(product.loanType))
                         Divider()
-                        EMISummaryRow(label: "Interest rate", value: "\(String(format: "%.1f", product.interestRate))% p.a.")
+                        EMISummaryRow(label: "Interest rate", value: "\(String(format: "%.2f", product.interestRate))% p.a.")
+                        if product.penaltyRate > 0 {
+                            Divider()
+                            EMISummaryRow(label: "Penalty rate", value: "+\(String(format: "%.2f", product.penaltyRate))% p.a.",
+                                         color: .orange)
+                            Divider()
+                            EMISummaryRow(label: "Effective rate",
+                                         value: "\(String(format: "%.2f", product.interestRate + product.penaltyRate))% p.a.")
+                        }
                         Divider()
                         EMISummaryRow(label: "Processing fee", value: "₹\(Int(product.processingFee).inrFormatted)")
                         Divider()
@@ -480,19 +488,42 @@ private struct PersonalDetailsStepView: View {
                         Divider().padding(.leading, 44)
                         FormRow(label: "Existing EMIs/month (₹)", icon: "arrow.triangle.2.circlepath",
                                 text: $flowVM.existingDebts, placeholder: "0 if none", keyboard: .numberPad)
+                        Divider().padding(.leading, 44)
+                        FormRow(label: "Credit score", icon: "speedometer",
+                                text: $flowVM.creditScoreText, placeholder: "e.g. 750", keyboard: .numberPad,
+                                showError: showValidation && flowVM.creditScoreText.trimmed.isEmpty,
+                                errorMsg: "Required")
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 16)
-
-                .padding(.horizontal, 16).padding(.bottom, 32)
+                
+                // ── Eligibility Error ─────────────────────────────────────
+                if showValidation, let error = flowVM.eligibilityErrorText {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Text(error)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .background(Color.red.opacity(0.1))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal, 16).padding(.bottom, 16)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 32)
         }
         .safeAreaInset(edge: .bottom) {
             FlowContinueButton(title: "Continue to documents",
                                accentColor: loanAccentColor(flowVM.product.loanType)) {
-                showValidation = true
-                guard flowVM.isPersonalDetailsValid else { return }
-                withAnimation { flowVM.goNext() }
+                withAnimation { 
+                    showValidation = true
+                    if flowVM.isPersonalDetailsValid && flowVM.isEligible {
+                        flowVM.goNext() 
+                    }
+                }
             }
         }
     }

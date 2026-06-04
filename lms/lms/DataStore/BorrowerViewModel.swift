@@ -86,7 +86,8 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            await MainActor.run { self.loanProducts = products }
+            let activeProducts = products.filter { $0.isActive && !$0.isClosed }
+            await MainActor.run { self.loanProducts = activeProducts }
         } catch {
             print("Failed to fetch loan products: \(error)")
         }
@@ -441,7 +442,7 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            dataStore.products = fetchedProducts
+            dataStore.products = fetchedProducts.filter { $0.isActive && !$0.isClosed }
         } catch {
             print("Failed to fetch products: \(error)")
         }

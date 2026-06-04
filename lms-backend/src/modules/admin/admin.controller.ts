@@ -321,7 +321,7 @@ export class AdminController {
       select: {
         id: true, name: true, loanType: true, interestRate: true, processingFee: true,
         penaltyRate: true, minimumAmount: true, maximumAmount: true, minimumTenure: true,
-        maximumTenure: true, minimumSalary: true, minimumCreditScore: true,
+        maximumTenure: true, minimumSalary: true, minimumCreditScore: true, maxDtiRatio: true,
         isActive: true, isClosed: true, createdAt: true, updatedAt: true,
       },
     });
@@ -333,7 +333,7 @@ export class AdminController {
     const { id } = req.params;
     const {
       interestRate, processingFee, penaltyRate, minimumAmount, maximumAmount,
-      minimumTenure, maximumTenure, minimumSalary, minimumCreditScore, isActive,
+      minimumTenure, maximumTenure, minimumSalary, minimumCreditScore, maxDtiRatio, isActive,
     } = req.body;
 
     const product = await prisma.loanProduct.update({
@@ -348,12 +348,13 @@ export class AdminController {
         ...(maximumTenure !== undefined && { maximumTenure: Number(maximumTenure) }),
         ...(minimumSalary !== undefined && { minimumSalary: Number(minimumSalary) }),
         ...(minimumCreditScore !== undefined && { minimumCreditScore: Number(minimumCreditScore) }),
+        ...(maxDtiRatio !== undefined && { maxDtiRatio: Number(maxDtiRatio) }),
         ...(isActive !== undefined && { isActive: Boolean(isActive) }),
       },
       select: {
         id: true, name: true, loanType: true, interestRate: true, processingFee: true,
         penaltyRate: true, minimumAmount: true, maximumAmount: true, minimumTenure: true,
-        maximumTenure: true, minimumSalary: true, minimumCreditScore: true, isActive: true, updatedAt: true,
+        maximumTenure: true, minimumSalary: true, minimumCreditScore: true, maxDtiRatio: true, isActive: true, updatedAt: true,
       },
     });
 

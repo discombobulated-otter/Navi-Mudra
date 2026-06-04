@@ -493,16 +493,16 @@ struct ReportsView: View {
             )
             hasLoadedOnce = true
         }
-        .onChange(of: datePeriod) { newValue in
+        .onChange(of: datePeriod) {
             triggerLoad()
         }
-        .onChange(of: selectedOfficerFilter) { newValue in
+        .onChange(of: selectedOfficerFilter) {
             triggerLoad()
         }
-        .onChange(of: startDate) { newValue in
+        .onChange(of: startDate) {
             triggerLoad()
         }
-        .onChange(of: endDate) { newValue in
+        .onChange(of: endDate) {
             triggerLoad()
         }
         #if os(iOS)
