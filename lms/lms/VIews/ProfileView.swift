@@ -1387,50 +1387,63 @@ private struct KYCTrackingDetailsSheet: View {
 struct ApplicationDetailsSheet: View {
     let application: LoanApplication
     let onCorrect: () -> Void
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List {
-            Section("Application") {
-                detail("Application ID", "APP\(application.id.uuidString.prefix(7).uppercased())")
-                detail("Loan type", application.loanType.rawValue.capitalized)
-                detail("Status", application.status.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
-                detail("Requested amount", "₹\(Int(application.requestedAmount).formatted())")
-                detail("Tenure", "\(application.tenureMonths) months")
-                detail("Applied on", Self.date(application.applicationDate))
-            }
+        NavigationStack {
+            List {
+                Section("Application") {
+                    detail("Application ID", "APP\(application.id.uuidString.prefix(7).uppercased())")
+                    detail("Loan type", application.loanType.rawValue.capitalized)
+                    detail("Status", application.status.rawValue.replacingOccurrences(of: "_", with: " ").capitalized)
+                    detail("Requested amount", "₹\(Int(application.requestedAmount).formatted())")
+                    detail("Tenure", "\(application.tenureMonths) months")
+                    detail("Applied on", Self.date(application.applicationDate))
+                }
 
-            Section("Decision") {
-                detail("Approved amount", application.approvedAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
-                detail("Interest rate", application.interestRate.map { "\($0)%" } ?? "Pending")
-                detail("EMI", application.emiAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
-                if let rejectionReason = application.rejectionReason {
-                    detail("Rejection reason", rejectionReason)
-                }
-                if let officerRemarks = application.officerRemarks {
-                    detail("Officer remarks", officerRemarks)
-                }
-                if let managerRemarks = application.managerRemarks {
-                    detail("Manager remarks", managerRemarks)
+                Section("Decision") {
+                    detail("Approved amount", application.approvedAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
+                    detail("Interest rate", application.interestRate.map { "\($0)%" } ?? "Pending")
+                    detail("EMI", application.emiAmount.map { "₹\(Int($0).formatted())" } ?? "Pending")
+                    if let rejectionReason = application.rejectionReason {
+                        detail("Rejection reason", rejectionReason)
+                    }
+                    if let officerRemarks = application.officerRemarks {
+                        detail("Officer remarks", officerRemarks)
+                    }
+                    if let managerRemarks = application.managerRemarks {
+                        detail("Manager remarks", managerRemarks)
+                    }
                 }
             }
-        }
-        .navigationTitle("Application Details")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil) {
-                ToolbarItem(placement: .bottomBar) {
+            .navigationTitle("Application Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        onCorrect()
+                        dismiss()
                     } label: {
-                        Text("Correct Application")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(AppTheme.Colors.primary)
-                            .cornerRadius(12)
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.gray)
+                            .font(.system(size: 24))
                     }
-                    .padding()
+                }
+                
+                if application.status == .draft && (application.officerRemarks != nil || application.managerRemarks != nil) {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button {
+                            onCorrect()
+                        } label: {
+                            Text("Correct Application")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(AppTheme.Colors.primary)
+                                .cornerRadius(12)
+                        }
+                        .padding()
+                    }
                 }
             }
         }

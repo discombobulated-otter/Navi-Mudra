@@ -38,6 +38,22 @@ class ManagerApplicationAPIViewModel {
         allApplications.filter { $0.status == "escalated" }.count
     }
 
+    var totalCollectionAmount: Double {
+        allApplications.compactMap { $0.activeLoans?.first?.totalRepaidAmount }.reduce(0, +)
+    }
+
+    var collectionText: String {
+        if totalCollectionAmount >= 100_000 {
+            let inLakhs = totalCollectionAmount / 100_000
+            return "₹\(String(format: "%.1f", inLakhs))L"
+        } else if totalCollectionAmount >= 1_000 {
+            let inK = totalCollectionAmount / 1_000
+            return "₹\(String(format: "%.1f", inK))K"
+        } else {
+            return "₹\(Int(totalCollectionAmount))"
+        }
+    }
+
     // MARK: - Fetch Reports Data from API
 
     func loadReportsData(
@@ -117,6 +133,7 @@ class ManagerApplicationAPIViewModel {
             self.allApplications = response
             self.hasLoadedOnce = true
         } catch {
+            print("Failed to load all applications: \(error)")
             // Fallback: use escalated list if all-apps endpoint not available
             self.allApplications = self.escalatedApplications
         }
