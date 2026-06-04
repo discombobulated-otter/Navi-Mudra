@@ -166,7 +166,7 @@ struct LOServerApplication: Codable, Identifiable {
     let borrower: LOServerBorrower?
     let loanProduct: LOServerLoanProduct?
     let documents: [LOServerDocument]?
-    let assignedOfficerId: String?
+    var assignedOfficerId: String?
     let assignedOfficer: LOServerOfficerBasic?
     let assignedManager: LOServerOfficerBasic?
     let activeLoans: [LOServerActiveLoan]?
