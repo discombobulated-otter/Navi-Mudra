@@ -1,12 +1,15 @@
 import { Router } from "express";
+import { ApiError } from "./ApiError";
+import { HTTP_CODES } from "../constants/http-codes";
+import { logger } from "../config/logger";
 
 const utilityRouter = Router();
 
-utilityRouter.get('/pincode/:code', async (req, res) => {
+utilityRouter.get('/pincode/:code', async (req, res, next) => {
   const { code } = req.params;
 
   if (!/^\d{6}$/.test(code)) {
-    return res.status(400).json({ error: 'Invalid pincode. Must be 6 digits.' });
+    return next(new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid pincode. Must be exactly 6 digits.'));
   }
 
   try {
@@ -28,10 +31,10 @@ utilityRouter.get('/pincode/:code', async (req, res) => {
       });
     }
 
-    return res.status(404).json({ error: 'Pincode not found' });
+    return next(new ApiError(HTTP_CODES.NOT_FOUND, 'Pincode not found. Please check the pincode and try again.'));
   } catch (err) {
-    console.error('Pincode lookup error:', err);
-    return res.status(500).json({ error: 'Failed to lookup pincode' });
+    logger.warn({ err }, 'Pincode lookup failed');
+    return next(new ApiError(HTTP_CODES.INTERNAL_SERVER_ERROR, 'Failed to lookup pincode. Please try again later.'));
   }
 });
 

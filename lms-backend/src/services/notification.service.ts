@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { NotificationType } from '@prisma/client';
 import { socketService } from './socket.service';
 import { pushNotificationService } from './push.service';
+import { logger } from '../config/logger';
 
 // ─── Transporter (shared with email.service) ────────────────────────────────
 
@@ -126,7 +127,7 @@ export async function createNotification(opts: CreateNotificationOptions): Promi
       });
     }
   } catch (err) {
-    console.error(`[NotificationService] Failed to send push notification to user ${recipientId}:`, err);
+    logger.warn({ recipientId }, '[NotificationService] Failed to send push notification');
   }
 
   // 2. Send email if we have an address
@@ -144,7 +145,7 @@ export async function createNotification(opts: CreateNotificationOptions): Promi
       });
     } catch (err) {
       // Log but never throw — email is best-effort
-      console.error(`[NotificationService] Failed to send email to ${recipientEmail}:`, err);
+      logger.warn({ recipientEmail }, '[NotificationService] Failed to send email');
     }
   }
 }

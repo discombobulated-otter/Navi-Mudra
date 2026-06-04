@@ -441,7 +441,7 @@ export class ApplicationController {
     await prisma.loanApplication.delete({ where: { id } });
 
     auditService.log({
-      action: 'loan_application_deleted',
+      action: 'loan_application_deleted' as any,
       actorId: userId,
       actorName: borrower.firstName + ' ' + borrower.lastName,
       actorRole: 'borrower',

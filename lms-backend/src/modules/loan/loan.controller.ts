@@ -7,6 +7,7 @@ import { HTTP_CODES } from '../../constants/http-codes';
 import { EMIStatus, ActiveLoanStatus } from '@prisma/client';
 import { auditService } from '../audit/audit.service';
 import { buildEMIReceipt, createRazorpayOrder, getRazorpayConfig, verifyRazorpayPayment } from '../../services/razorpay.service';
+import { logger } from '../../config/logger';
 import PDFDocument from 'pdfkit';
 export class LoanController {
   private async recordEMIPayment(
@@ -111,7 +112,7 @@ export class LoanController {
   createRazorpayOrder = asyncHandler(async (req: Request, res: Response) => {
     const userId = req.user!.userId;
     const { loanId, emiNumber, amount } = req.body;
-    console.log('[EMI-Razorpay] createRazorpayOrder start', { userId, loanId, emiNumber, amount, headers: req.headers });
+    logger.debug({ userId, loanId, emiNumber, amount }, '[Razorpay] createRazorpayOrder start');
 
     const borrower = await prisma.borrowerProfile.findUnique({
       where: { userId },
@@ -141,7 +142,7 @@ export class LoanController {
     }
 
     const paymentAmount = Number(amount || emi.pendingAmount || emi.amount);
-    console.log('[EMI-Razorpay] resolved payment amount', { paymentAmount, emiAmount: emi.amount, pendingAmount: emi.pendingAmount, emiStatus: emi.status });
+    logger.debug({ paymentAmount, emiStatus: emi.status }, '[Razorpay] Resolved payment amount');
     if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'A valid EMI amount is required.');
     }
@@ -155,7 +156,7 @@ export class LoanController {
         userId,
       });
 
-      console.log('[EMI-Razorpay] order created', { orderId: order?.id, receipt: order?.receipt, amount: order?.amount });
+      logger.debug({ orderId: order?.id, receipt: order?.receipt }, '[Razorpay] Order created');
       res.status(HTTP_CODES.OK).json(
         new ApiResponse(HTTP_CODES.OK, 'Razorpay order created successfully', {
           order,
@@ -165,7 +166,7 @@ export class LoanController {
         })
       );
     } catch (error) {
-      console.error('[EMI-Razorpay] order creation failed', error);
+      logger.error({ err: error }, '[Razorpay] Order creation failed');
       throw error;
     }
   });

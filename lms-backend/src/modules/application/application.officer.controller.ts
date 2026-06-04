@@ -7,6 +7,7 @@ import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus, SanctionLetterStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
 import { auditService } from '../audit/audit.service';
+import { logger } from '../../config/logger';
 import { sendSanctionLetterEmail } from '../../services/email.service';
 
 export class ApplicationOfficerController {
@@ -577,7 +578,7 @@ export class ApplicationOfficerController {
           sanctionLetter.pdfUrl || undefined
         );
       } catch (emailErr) {
-        console.error('Failed to send sanction letter email:', emailErr);
+        logger.warn({ applicationId: sanctionLetter.applicationId }, 'Failed to send sanction letter email');
       }
     }
 
