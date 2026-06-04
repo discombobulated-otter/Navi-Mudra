@@ -660,6 +660,9 @@ enum AuditAction {
   branch_updated
   branch_deleted
   loan_config_updated
+  loan_doc_added
+  loan_doc_removed
+  loan_docs_seeded
   user_suspended
   user_reactivated
   user_deactivation_requested
