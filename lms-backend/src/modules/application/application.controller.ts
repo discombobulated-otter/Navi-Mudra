@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { HTTP_CODES } from '../../constants/http-codes';
 import { ApplicationStatus } from '@prisma/client';
 import { auditService } from '../audit/audit.service';
+import { uploadService } from '../upload/upload.service';
 import { randomUUID } from 'crypto';
 
 // Helper function to build tracking steps dynamically based on status
@@ -452,6 +453,85 @@ export class ApplicationController {
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Draft application deleted successfully', {}));
+  });
+
+  // GET /api/v1/applications/:id/documents
+  getApplicationDocuments = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+    const { id } = req.params;
+
+    const borrower = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: {
+        kycProfile: { include: { documents: true } }
+      }
+    });
+
+    if (!borrower) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    // Ensure the application belongs to this borrower
+    const application = await prisma.loanApplication.findFirst({
+      where: { id, borrowerId: borrower.id },
+      include: { documents: true },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
+    }
+
+    const isApprovedState = ['approved', 'sanctioned', 'disbursed', 'active', 'closed'].includes(application.status);
+
+    if (borrower.kycProfile) {
+      const kyc = borrower.kycProfile;
+      if (kyc.documents) {
+        for (const doc of kyc.documents) {
+          // Map KYCDocument to look like LoanDocument so it appears in the same UI list
+          application.documents.push({
+            id: doc.id,
+            applicationId: application.id,
+            documentType: doc.documentType,
+            name: doc.filename || doc.documentType,
+            documentUrl: doc.documentUrl,
+            uploadedBy: application.borrowerId,
+            uploadedAt: doc.uploadedAt,
+            verified: isApprovedState || doc.verificationStatus === 'approved',
+            verifiedBy: doc.verifiedBy,
+            remarks: doc.officerNotes
+          } as any);
+        }
+      }
+    }
+
+    // Resolve signed S3 URLs for each document
+    const resolvedDocs = await Promise.all(
+      application.documents.map(async (doc) => {
+        let url = doc.documentUrl;
+        if (url) {
+          let key = url;
+          if (url.includes('.amazonaws.com/')) {
+            key = url.split('.amazonaws.com/')[1].split('?')[0];
+          }
+          if (key && !key.startsWith('http://') && !key.startsWith('https://')) {
+            try {
+              url = await uploadService.getS3SignedUrl(key);
+            } catch {
+              // Fall back to raw url if signing fails
+            }
+          }
+        }
+        return { 
+          ...doc, 
+          documentUrl: url,
+          verified: isApprovedState ? true : doc.verified
+        };
+      })
+    );
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Application documents retrieved', resolvedDocs)
+    );
   });
 }
 

@@ -11,6 +11,7 @@ router.get('/', applicationController.getApplications);
 router.post('/', applicationController.createApplication);
 router.put('/:id', applicationController.updateApplication);
 router.delete('/:id', applicationController.deleteApplication);
+router.get('/:id/documents', applicationController.getApplicationDocuments);
 router.post('/:id/documents', applicationController.addDocument);
 
 export default router;

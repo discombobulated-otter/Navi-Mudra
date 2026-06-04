@@ -91,6 +91,9 @@ struct IndividualLoanDetailedView: View {
                         // ── Loan Sanction Letter Card
                         sanctionLetterCard(loan: loan)
                         
+                        // ── Uploaded Documents Card
+                        uploadedDocumentsCard(loan: loan)
+
                         // ── Chat with Officer Card
                         chatSectionCard(loan: loan)
  
@@ -759,6 +762,52 @@ struct IndividualLoanDetailedView: View {
             .background(AppTheme.Colors.surface)
             .cornerRadius(AppTheme.Radius.card)
             .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    // MARK: - Uploaded Documents Card
+    @ViewBuilder
+    private func uploadedDocumentsCard(loan: ActiveLoan) -> some View {
+        if let app = application {
+            let docCount = app.documents.count
+            NavigationLink {
+                BorrowerDocumentListView(applicationId: app.id, viewModel: viewModel)
+            } label: {
+                HStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(AppTheme.Colors.primaryLight)
+                            .frame(width: 44, height: 44)
+                        Image(systemName: "folder.fill")
+                            .font(.system(size: 18))
+                            .foregroundColor(AppTheme.Colors.primary)
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Uploaded Documents")
+                            .font(.subheadline.bold())
+                            .foregroundColor(AppTheme.Colors.textPrimary)
+                        Text(docCount > 0 ? "\(docCount) document\(docCount == 1 ? "" : "s") submitted" : "Documents submitted with application")
+                            .font(.caption)
+                            .foregroundColor(AppTheme.Colors.textSecondary)
+                    }
+
+                    Spacer()
+
+                    Text("View")
+                        .font(.caption.bold())
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(AppTheme.Colors.primary)
+                        .cornerRadius(16)
+                }
+                .padding(16)
+                .background(AppTheme.Colors.surface)
+                .cornerRadius(AppTheme.Radius.card)
+                .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 3)
+            }
+            .buttonStyle(.plain)
         }
     }
 }
