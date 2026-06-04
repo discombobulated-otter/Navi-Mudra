@@ -153,6 +153,45 @@ class ManagerApplicationAPIViewModel {
         }
     }
     
+    // MARK: - Reassign Officer
+    
+    func reassignOfficer(applicationId: String, newOfficerId: String) async -> Bool {
+        do {
+            struct ReassignBody: Codable {
+                let newOfficerId: String
+            }
+            let body = ReassignBody(newOfficerId: newOfficerId)
+            
+            struct ReassignResponse: Codable {
+                let success: Bool
+                let message: String
+            }
+            
+            let _: ReassignResponse = try await NetworkService.shared.request(
+                path: "manager/applications/\(applicationId)/reassign",
+                method: "PATCH",
+                body: body
+            )
+            
+            // Update local state to reflect the change immediately
+            await MainActor.run {
+                if let index = allApplications.firstIndex(where: { $0.id == applicationId }) {
+                    allApplications[index].assignedOfficerId = newOfficerId
+                }
+                if let index = escalatedApplications.firstIndex(where: { $0.id == applicationId }) {
+                    escalatedApplications[index].assignedOfficerId = newOfficerId
+                }
+            }
+            
+            return true
+        } catch {
+            await MainActor.run {
+                self.errorMessage = "Failed to reassign officer: \(error.localizedDescription)"
+            }
+            return false
+        }
+    }
+    
     // MARK: - Disburse Application
     
     func disburseApplication(applicationId: String, approvedAmount: Double, interestRate: Double, remarks: String) async -> Bool {

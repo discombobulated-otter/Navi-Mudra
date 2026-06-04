@@ -119,7 +119,7 @@ public struct ApplicationSummary: Codable, Identifiable {
     public let loanType: String
     public let requestedAmount: Double
     public var status: String
-    public let assignedOfficerId: UUID?
+    public var assignedOfficerId: UUID?
     public var assignedManagerId: UUID?
     public let submittedDate: Date
     public var lastUpdated: Date

@@ -8,6 +8,7 @@ import { ApplicationStatus, ActiveLoanStatus, EMIStatus } from '@prisma/client';
 import { uploadService } from '../upload/upload.service';
 import { auditService } from '../audit/audit.service';
 import { suggestInterestRate as suggestInterestRateFromService } from '../../services/ai.service';
+import { createNotification } from '../../services/notification.service';
 
 export class ApplicationManagerController {
 
@@ -1102,6 +1103,93 @@ export class ApplicationManagerController {
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Suggested rate generated', aiSuggestion)
     );
+  });
+
+  // ── Reassign application to a different officer ─────────────────────────
+  reassignOfficer = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params; // application id
+    const { newOfficerId } = req.body;
+    const managerId = req.user!.userId;
+
+    if (!newOfficerId) {
+      res.status(HTTP_CODES.BAD_REQUEST).json(new ApiResponse(HTTP_CODES.BAD_REQUEST, 'newOfficerId is required', null));
+      return;
+    }
+
+    const manager = await prisma.bankEmployee.findUnique({
+      where: { userId: managerId },
+    });
+    if (!manager) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Manager not found');
+    }
+
+    // Find the application and ensure it belongs to the manager's branch
+    const application = await prisma.loanApplication.findUnique({
+      where: { id },
+      include: {
+        borrower: { include: { user: true } },
+        loanProduct: true,
+      }
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found');
+    }
+
+    // Verify manager permission
+    const isEscalatedToManager = application.assignedManagerId === manager.id;
+    const isSameBranch = application.ifscCode === manager.ifscCode;
+    
+    if (!isEscalatedToManager && !isSameBranch) {
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'You do not have permission to reassign this application');
+    }
+
+    // Verify the new officer
+    const newOfficer = await prisma.bankEmployee.findUnique({
+      where: { id: newOfficerId },
+      include: { user: true }
+    });
+
+    if (!newOfficer || newOfficer.role !== 'officer') {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Invalid new officer ID or the employee is not a loan officer');
+    }
+
+    // Don't allow assignment to officer in another branch unless it's a regional manager maybe, 
+    // but for now let's just assert they are in the same branch or reporting to this manager.
+    if (newOfficer.ifscCode !== manager.ifscCode && newOfficer.managerId !== manager.id) {
+       throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Cannot assign to an officer outside your branch/purview');
+    }
+
+    // Reassign
+    const updated = await prisma.loanApplication.update({
+      where: { id },
+      data: {
+        assignedOfficerId: newOfficer.id,
+      },
+    });
+
+    // Notify the new officer
+    await createNotification({
+      recipientId: newOfficer.userId,
+      type: 'loan_update',
+      title: 'New Application Assigned',
+      message: `A loan application (APP-${application.id.slice(0, 8).toUpperCase()}) for ${application.borrower?.firstName || 'Borrower'} has been reassigned to you.`,
+      recipientEmail: newOfficer.user.email,
+      recipientName: newOfficer.name
+    });
+
+    auditService.log({
+      action: 'application_reassigned',
+      actorId: managerId,
+      actorName: manager.name,
+      actorRole: 'manager',
+      entityType: 'loan_application',
+      entityId: application.id,
+      details: `Application reassigned from ${application.assignedOfficerId || 'None'} to ${newOfficer.id}`,
+      req
+    });
+
+    res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'Application reassigned successfully', updated));
   });
 }
 
