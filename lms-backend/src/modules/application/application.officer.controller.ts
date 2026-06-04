@@ -41,8 +41,14 @@ export class ApplicationOfficerController {
           { assignedOfficerId: officer.id },
           { ifscCode: officer.ifscCode },
         ],
-        // Officers see all non-draft applications
-        status: { in: ['submitted', 'under_review', 'escalated', 'approved', 'rejected', 'disbursed'] as ApplicationStatus[] },
+        AND: [
+          {
+            OR: [
+              { status: { in: ['submitted', 'under_review', 'escalated', 'approved', 'rejected', 'disbursed'] as ApplicationStatus[] } },
+              { status: 'draft', assignedOfficerId: { not: null } }
+            ]
+          }
+        ]
       },
       include: {
         borrower: {
@@ -134,10 +140,10 @@ export class ApplicationOfficerController {
         doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
       }
     }
-    
+
     if (application.borrower?.kycProfile) {
       const kyc = application.borrower.kycProfile;
-      
+
       // Decrypt secured fields for the officer to view
       const { decrypt } = require('../../utils/crypto');
       if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
@@ -181,7 +187,7 @@ export class ApplicationOfficerController {
           if (doc.documentUrl) {
             doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
           }
-          
+
           // Map KYCDocument to look like LoanDocument so it appears in the same UI list
           application.documents.push({
             id: doc.id,
@@ -226,10 +232,20 @@ export class ApplicationOfficerController {
           { ifscCode: officer.ifscCode },
         ],
       },
+      include: { documents: true },
     });
 
     if (!application) {
       throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    // Ensure all documents are verified before escalating
+    const unverifiedDocs = application.documents.filter((doc: any) => !doc.verified);
+    if (unverifiedDocs.length > 0) {
+      throw new ApiError(
+        HTTP_CODES.BAD_REQUEST,
+        `Cannot escalate: ${unverifiedDocs.length} document(s) are not yet verified. Please verify all documents first.`
+      );
     }
 
     // Find a manager from the same branch
@@ -506,13 +522,13 @@ export class ApplicationOfficerController {
     const tenure = Number(tenureMonths || application.tenureMonths);
 
     const r = (rate / 100.0) / 12.0;
-    const emi = r > 0 
+    const emi = r > 0
       ? (amount * r * Math.pow(1 + r, tenure)) / (Math.pow(1 + r, tenure) - 1)
       : amount / tenure;
 
     const totalRepayable = emi * tenure;
-    const fee = application.loanProduct.processingFee 
-      ? (application.loanProduct.processingFee / 100.0) * amount 
+    const fee = application.loanProduct.processingFee
+      ? (application.loanProduct.processingFee / 100.0) * amount
       : 0.01 * amount;
 
     // Create SanctionLetter

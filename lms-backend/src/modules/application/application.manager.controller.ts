@@ -122,16 +122,16 @@ export class ApplicationManagerController {
 
       let totalAssigned = 0;
       let approvedCount = 0;
-      
+
       stats.forEach(s => {
         totalAssigned += s._count;
         if (s.status === 'approved' || s.status === 'disbursed' || s.status === 'escalated') {
-           approvedCount += s._count;
+          approvedCount += s._count;
         }
       });
-      
+
       const approvalRate = totalAssigned > 0 ? (approvedCount / totalAssigned) * 100 : 0;
-      
+
       return {
         ...officer,
         handledApplications: totalAssigned,

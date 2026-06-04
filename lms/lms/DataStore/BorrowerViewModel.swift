@@ -403,7 +403,7 @@ public final class BorrowerViewModel {
         applicationId: UUID,
         documentType: String,
         name: String,
-        documentUrl: URL
+        documentUrl: String
     ) async throws {
         isLoading = true
         defer { isLoading = false }
@@ -413,7 +413,7 @@ public final class BorrowerViewModel {
             let name: String
             let documentUrl: String
         }
-        let body = DocBody(documentType: documentType, name: name, documentUrl: documentUrl.absoluteString)
+        let body = DocBody(documentType: documentType, name: name, documentUrl: documentUrl)
         let _: NetworkService.EmptyData = try await NetworkService.shared.request(
             path: "applications/\(applicationId.uuidString)/documents",
             method: "POST",

@@ -30,6 +30,7 @@ struct LoanDetailView: View {
     @State private var selectedTab   = 0
     @State private var remarks       = ""
     @State private var showSendBack  = false
+    @State private var showReject    = false
     @State private var showDisburse  = false
     @State private var disburseAmount = ""
     @State private var disburseRate   = ""
@@ -189,6 +190,21 @@ struct LoanDetailView: View {
                 infoRow("Employer",       kyc?.companyName ?? "N/A")
                 Divider()
                 infoRow("Monthly Income", "₹\(Int(kyc?.monthlyIncome ?? detail.monthlyIncome).formatted())")
+            }
+            .managerCard()
+
+            // Application Details
+            VStack(alignment: .leading, spacing: 14) {
+                SectionLabel(text: "Application Details")
+                infoRow("Status",          applicationStatus.capitalized)
+                Divider()
+                if let appDate = currentServerApp?.applicationDate ?? currentServerApp?.createdAt {
+                    infoRow("Applied On",      formattedDate(appDate))
+                    Divider()
+                }
+                infoRow("Assigned Officer", currentServerApp?.assignedOfficer?.name ?? "N/A")
+                Divider()
+                infoRow("Assigned Manager", currentServerApp?.assignedManager?.name ?? "N/A")
             }
             .managerCard()
 
@@ -425,29 +441,31 @@ struct LoanDetailView: View {
         if normalizedStatus != "disbursed" && normalizedStatus != "rejected" && normalizedStatus != "active" {
             VStack(spacing: 14) {
                 if normalizedStatus == "escalated" {
-                    // Escalated: show full Reject + Disburse actions
+                    // Escalated: show Accept, Reject, Send Back actions
                     HStack(spacing: 14) {
                         // Reject
                         Button {
-                            showSendBack = true
+                            showReject = true
                         } label: {
                             Text("Reject")
-                                .font(.system(size: 16, weight: .bold))
+                                .font(.headline)
                                 .foregroundStyle(Color.red)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                                .background(Color.red.opacity(0.12))
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 25)
+                                        .stroke(Color.red, lineWidth: 1.5)
+                                )
                         }
                         .disabled(isSubmitting)
 
-                        // Disburse
+                        // Accept
                         Button {
                             disburseAmount = "\(Int(detail.amount))"
                             disburseRate   = String(format: "%.1f", detail.interestRate)
                             showDisburse   = true
                         } label: {
-                            Text("Disburse")
+                            Text("Accept")
                                 .font(.headline)
                                 .foregroundStyle(.white)
                                 .frame(maxWidth: .infinity)
@@ -490,6 +508,7 @@ struct LoanDetailView: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 10)
             .sheet(isPresented: $showSendBack) { sendBackSheet }
+            .sheet(isPresented: $showReject) { rejectSheet }
             .sheet(isPresented: $showDisburse) { disburseSheet }
         }
     }
@@ -523,6 +542,44 @@ struct LoanDetailView: View {
                 .font(.headline).foregroundStyle(.white)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
                 .background(Color(red: 0.48, green: 0.18, blue: 0.95)).clipShape(RoundedRectangle(cornerRadius: 25))
+            }
+        }
+        .padding(24).padding(.top, 10)
+        .presentationDetents([.height(360)])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(30)
+    }
+
+    private var rejectSheet: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Reject Loan Application").font(.title3.bold())
+            Text("Please provide a reason for rejecting this application.")
+                .font(.subheadline).foregroundStyle(.secondary)
+            TextField("Rejection reason...", text: $remarks, axis: .vertical)
+                .lineLimit(5...10)
+                .padding(16)
+                .background(Color(uiColor: .systemGray6))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+            Spacer()
+            HStack(spacing: 14) {
+                Button("Cancel") { showReject = false }
+                    .font(.headline).foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
+                Button("Confirm Rejection") {
+                    showReject = false
+                    if let api = apiViewModel, let sid = serverApplicationId {
+                        Task {
+                            isSubmitting = true
+                            let ok = await api.rejectApplication(applicationId: sid, remarks: remarks)
+                            isSubmitting = false
+                            if ok { successMessage = "Application has been rejected."; showSuccess = true }
+                        }
+                    } else { onReject(); dismiss() }
+                }
+                .font(.headline).foregroundStyle(.white)
+                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                .background(Color.red).clipShape(RoundedRectangle(cornerRadius: 25))
             }
         }
         .padding(24).padding(.top, 10)
