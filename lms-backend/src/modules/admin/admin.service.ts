@@ -190,17 +190,9 @@ export class AdminService {
       throw new ApiError(HTTP_CODES.FORBIDDEN, 'Cannot delete an admin account');
     }
 
-    // Block if active loans exist
+    // Admins are not allowed to delete borrower accounts
     if (user.borrowerProfile) {
-      const activeLoans = await prisma.activeLoan.count({
-        where: { borrowerId: user.borrowerProfile.id, loanStatus: 'active' },
-      });
-      if (activeLoans > 0) {
-        throw new ApiError(
-          HTTP_CODES.CONFLICT,
-          'Cannot delete account: borrower has active outstanding loans. Close all loans first.'
-        );
-      }
+      throw new ApiError(HTTP_CODES.FORBIDDEN, 'Admins cannot delete borrower accounts. Only the borrower can delete their own account.');
     }
 
     const anonymousEmail = `deleted_${user.id}@deleted.lms`;

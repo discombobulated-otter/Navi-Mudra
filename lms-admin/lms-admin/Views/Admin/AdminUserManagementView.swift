@@ -579,8 +579,8 @@ struct AdminUserDetailView: View {
                         .font(.subheadline)
                 }
             }
-            // ── Danger Zone (for deactivated/deactivation-pending accounts)
-            if currentUser.status == .deactivated || currentUser.isBorrower {
+            // ── Danger Zone (for deactivated accounts, but NOT borrowers)
+            if currentUser.status == .deactivated && !currentUser.isBorrower {
                 Section {
                     Button(role: .destructive) {
                         showDeleteConfirmation = true
@@ -621,11 +621,13 @@ struct AdminUserDetailView: View {
                             Label("Deactivate", systemImage: "xmark.circle")
                         }
                     }
-                    Divider()
-                    Button(role: .destructive) {
-                        showDeleteConfirmation = true
-                    } label: {
-                        Label("Delete Account Permanently", systemImage: "trash.fill")
+                    if !currentUser.isBorrower {
+                        Divider()
+                        Button(role: .destructive) {
+                            showDeleteConfirmation = true
+                        } label: {
+                            Label("Delete Account Permanently", systemImage: "trash.fill")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
