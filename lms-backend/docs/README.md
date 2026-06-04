@@ -1,11 +1,14 @@
 # 📖 LMS Backend Documentation
 
-Welcome to the **LMS Backend** repository.
+Welcome to the LMS Backend repository.
 
-This `docs/` folder contains all the documentation you need to understand, run, and extend the backend services.
+This docs/ folder contains the backend API reference and supporting route documentation.
 
-- **[API Documentation](api.md)** – Detailed description of every public endpoint, authentication flow, request/response schemas, and example `curl` commands.
-- **Project Overview** – Architecture, folder structure, and environment setup.
-- **Contribution Guide** – How to add new features, run tests, and follow coding standards.
+- [API Documentation Index](api.md)
+- [Authentication and Borrower Access](authentication.md)
+- [Borrower Portal Routes](borrower-portal.md)
+- [Admin, Audit, and User Management](admin-operations.md)
+- [Officer and Manager Operations](officer-manager.md)
+- [Utility, Upload, and Support Routes](utility-and-uploads.md)
 
-Feel free to explore the files and keep this folder updated as the code evolves.
+Keep this folder updated as the backend grows.
