@@ -13,8 +13,8 @@ class SocketService {
   // Map of userId -> Set of WebSockets
   private userSockets: Map<string, Set<AuthWebSocket>> = new Map();
 
-  public init(httpServer: HttpServer) {
-    this.wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  public init(wss: WebSocketServer) {
+    this.wss = wss;
 
     this.wss.on('connection', (ws: AuthWebSocket, req) => {
       // Expect token in query string: ?token=XYZ

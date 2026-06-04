@@ -6,7 +6,7 @@
 // Covers: completed EMIs, overdue EMIs, active + closed loans.
 
 import SwiftUI
-
+import UIKit
 struct HistoryView: View {
 
     var viewModel: BorrowerViewModel
@@ -64,7 +64,7 @@ struct HistoryView: View {
                     VStack(spacing: 10) {
                         switch selectedSegment {
                         case .payment:
-                            PaymentHistorySection(items: allEMIHistory)
+                            PaymentHistorySection(items: allEMIHistory, viewModel: viewModel)
                         case .loan:
                             LoanHistorySection(items: loanHistory) { app in
                                 selectedApplication = app
@@ -97,6 +97,7 @@ struct HistoryView: View {
 // MARK: - Payment History Section
 private struct PaymentHistorySection: View {
     let items: [(emi: EMIEntry, loan: ActiveLoan, application: LoanApplication?)]
+    let viewModel: BorrowerViewModel
 
     var body: some View {
         if items.isEmpty {
@@ -116,7 +117,7 @@ private struct PaymentHistorySection: View {
             )
 
             ForEach(items, id: \.emi.id) { item in
-                PaymentRow(emi: item.emi, application: item.application)
+                PaymentRow(emi: item.emi, application: item.application, viewModel: viewModel)
             }
         }
     }
@@ -125,6 +126,11 @@ private struct PaymentHistorySection: View {
 private struct PaymentRow: View {
     let emi: EMIEntry
     let application: LoanApplication?
+    let viewModel: BorrowerViewModel
+    
+    @State private var isDownloading = false
+    @State private var downloadedURL: URL? = nil
+    @State private var showError = false
 
     private var loanTypeName: String {
         (application?.loanType.rawValue.capitalized ?? "Loan") + " EMI"
@@ -189,10 +195,80 @@ private struct PaymentRow: View {
                 Text("P: ₹\(Int(emi.principalAmount).formatted())")
                     .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textSecondary)
+                
+                if emi.status == .paid {
+                    Button(action: {
+                        downloadReceipt()
+                    }) {
+                        if isDownloading {
+                            ProgressView()
+                                .scaleEffect(0.7)
+                        } else {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.down.doc")
+                                Text("Receipt")
+                            }
+                            .font(.caption2.bold())
+                            .foregroundColor(AppTheme.Colors.primary)
+                        }
+                    }
+                    .padding(.top, 4)
+                    .disabled(isDownloading)
+                }
             }
         }
         .cardStyle()
+        .sheet(item: Binding<URLWrapper?>(
+            get: { downloadedURL.map { URLWrapper(url: $0) } },
+            set: { downloadedURL = $0?.url }
+        )) { wrapper in
+            if #available(iOS 16.0, *) {
+                // For simplicity we use standard ShareSheet to save/view PDF
+                ShareSheet(items: [wrapper.url])
+            } else {
+                ShareSheet(items: [wrapper.url])
+            }
+        }
+        .alert("Download Failed", isPresented: $showError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Failed to download the receipt. Please try again.")
+        }
     }
+    
+    private func downloadReceipt() {
+        let loanId = emi.loanId
+        let emiId = emi.id
+        isDownloading = true
+        Task {
+            do {
+                let url = try await viewModel.downloadEmiReceipt(loanId: loanId, emiId: emiId)
+                await MainActor.run {
+                    self.downloadedURL = url
+                    self.isDownloading = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.isDownloading = false
+                    self.showError = true
+                }
+            }
+        }
+    }
+}
+
+// Wrapper to make URL Identifiable for sheet
+struct URLWrapper: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    var items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
 // MARK: - Loan History Section

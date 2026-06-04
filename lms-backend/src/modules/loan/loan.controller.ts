@@ -7,7 +7,7 @@ import { HTTP_CODES } from '../../constants/http-codes';
 import { EMIStatus, ActiveLoanStatus } from '@prisma/client';
 import { auditService } from '../audit/audit.service';
 import { buildEMIReceipt, createRazorpayOrder, getRazorpayConfig, verifyRazorpayPayment } from '../../services/razorpay.service';
-
+import PDFDocument from 'pdfkit';
 export class LoanController {
   private async recordEMIPayment(
     tx: any,
@@ -405,6 +405,89 @@ export class LoanController {
     });
 
     res.status(HTTP_CODES.OK).json(new ApiResponse(HTTP_CODES.OK, 'EMI paid successfully', updatedLoan));
+  });
+
+  downloadEmiReceipt = asyncHandler(async (req: Request, res: Response) => {
+    const userId = req.user!.userId;
+    const { loanId, emiId } = req.params;
+
+    const borrower = await prisma.borrowerProfile.findUnique({
+      where: { userId },
+      include: { user: true },
+    });
+
+    if (!borrower) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Borrower profile not found');
+    }
+
+    const loan = await prisma.activeLoan.findFirst({
+      where: { id: loanId, borrowerId: borrower.id },
+      include: { application: true },
+    });
+
+    if (!loan) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Active loan not found');
+    }
+
+    const emi = await prisma.eMIEntry.findFirst({
+      where: { id: emiId, loanId },
+    });
+
+    if (!emi) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'EMI entry not found');
+    }
+
+    if (emi.status !== 'paid') {
+      throw new ApiError(HTTP_CODES.BAD_REQUEST, 'Receipt is only available for paid EMIs');
+    }
+
+    // Generate PDF
+    const doc = new PDFDocument({ margin: 50 });
+    
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="EMI_Receipt_${emi.emiNumber}.pdf"`);
+    
+    doc.pipe(res);
+
+    // Header
+    doc.fontSize(20).text('EMI Payment Receipt', { align: 'center' });
+    doc.moveDown(2);
+
+    // Borrower Details
+    doc.fontSize(12).text('Borrower Details', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(10).text(`Name: ${borrower.firstName} ${borrower.lastName}`);
+    doc.text(`Email: ${borrower.user.email}`);
+    if (borrower.phone) doc.text(`Phone: ${borrower.phone}`);
+    doc.moveDown(1.5);
+
+    // Loan Details
+    doc.fontSize(12).text('Loan Details', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(10).text(`Loan ID: ${loan.id}`);
+    doc.text(`Application ID: ${loan.applicationId}`);
+    doc.text(`Loan Type: ${loan.application.loanType.toUpperCase()}`);
+    doc.moveDown(1.5);
+
+    // EMI Details
+    doc.fontSize(12).text('Payment Details', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(10).text(`EMI Number: ${emi.emiNumber}`);
+    doc.text(`Amount Paid: ₹${Intl.NumberFormat('en-IN').format(emi.paidAmount)}`);
+    doc.text(`Principal Component: ₹${Intl.NumberFormat('en-IN').format(emi.principalAmount)}`);
+    doc.text(`Interest Component: ₹${Intl.NumberFormat('en-IN').format(emi.interestAmount)}`);
+    if (emi.lateFee > 0) doc.text(`Late Fee Paid: ₹${Intl.NumberFormat('en-IN').format(emi.lateFee)}`);
+    
+    const paidDate = emi.paidDate ? new Date(emi.paidDate).toLocaleString() : 'N/A';
+    doc.text(`Paid Date: ${paidDate}`);
+    if (emi.transactionId) doc.text(`Transaction ID: ${emi.transactionId}`);
+    if (emi.paymentMethod) doc.text(`Payment Method: ${emi.paymentMethod.toUpperCase()}`);
+    
+    doc.moveDown(3);
+    doc.fontSize(10).text('Thank you for your payment.', { align: 'center' });
+    doc.fontSize(8).text('This is a computer generated receipt and does not require a signature.', { align: 'center' });
+
+    doc.end();
   });
 }
 

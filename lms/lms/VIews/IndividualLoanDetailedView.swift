@@ -168,17 +168,6 @@ struct IndividualLoanDetailedView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let loan = loan {
-                    NavigationLink {
-                        ChatScreen(applicationId: loan.applicationId, viewModel: viewModel)
-                    } label: {
-                        Image(systemName: "message")
-                    }
-                }
-            }
-        }
         .task {
             await viewModel.fetchSanctionLetters()
         }

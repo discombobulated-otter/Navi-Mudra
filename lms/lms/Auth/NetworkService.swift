@@ -80,7 +80,7 @@ public final class NetworkService {
         } else {
             url = baseURL.appendingPathComponent(path)
         }
-        var urlRequest = URLRequest(url: url)
+        var urlRequest = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30.0)
         urlRequest.httpMethod = method
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -183,6 +183,35 @@ public final class NetworkService {
         }
         
         return try decodeResponse(data: data, statusCode: httpResponse.statusCode)
+    }
+    
+    public func downloadData(
+        path: String,
+        requiresAuth: Bool = true
+    ) async throws -> Data {
+        let url = baseURL.appendingPathComponent(path)
+        var urlRequest = URLRequest(url: url)
+        urlRequest.httpMethod = "GET"
+        
+        if requiresAuth, let token = TokenManager.shared.accessToken {
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        
+        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw NetworkError.noData
+        }
+        
+        if httpResponse.statusCode >= 200 && httpResponse.statusCode < 300 {
+            return data
+        } else {
+            if let errorString = String(data: data, encoding: .utf8) {
+                throw NetworkError.apiError(errorString)
+            } else {
+                throw NetworkError.apiError("HTTP status code \(httpResponse.statusCode)")
+            }
+        }
     }
     
     private func decodeResponse<T: Codable>(data: Data, statusCode: Int) throws -> T {
