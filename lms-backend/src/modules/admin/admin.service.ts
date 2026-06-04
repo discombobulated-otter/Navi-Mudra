@@ -195,6 +195,26 @@ export class AdminService {
       throw new ApiError(HTTP_CODES.FORBIDDEN, 'Admins cannot delete borrower accounts. Only the borrower can delete their own account.');
     }
 
+    // Explicitly check if the employee has any assigned applications before deleting
+    // If we don't, the database throws a messy foreign key constraint error.
+    if (user.bankEmployee) {
+      const assignedCount = await prisma.loanApplication.count({
+        where: {
+          OR: [
+            { assignedOfficerId: user.bankEmployee.id },
+            { assignedManagerId: user.bankEmployee.id },
+          ],
+        },
+      });
+
+      if (assignedCount > 0) {
+        throw new ApiError(
+          HTTP_CODES.BAD_REQUEST, 
+          `Cannot delete this ${user.bankEmployee.role}. They still have ${assignedCount} loan application(s) assigned to them. Please reassign them before deletion.`
+        );
+      }
+    }
+
     const anonymousEmail = `deleted_${user.id}@deleted.lms`;
     const anonymousPassword = await bcrypt.hash(Math.random().toString(36), 10);
     const originalEmail = user.email;

@@ -92,6 +92,13 @@ public enum AdminUserStatus: String, CaseIterable {
     }
 }
 
+/// A single document requirement entry for a loan product.
+public struct AdminProductDocument: Identifiable, Codable, Equatable {
+    public let id: String       // DB UUID
+    public var documentType: String
+    public var isMandatory: Bool
+}
+
 public struct AdminLoanConfig: Identifiable {
     public let id: UUID
     public var serverId: String          // real DB UUID string for PATCH
@@ -110,6 +117,7 @@ public struct AdminLoanConfig: Identifiable {
     public var minCreditScore: Int
     public var maxDtiRatio: Double       // %
     public var isActive: Bool
+    public var requiredDocuments: [AdminProductDocument] = []
 }
 
 public enum AuditEntityType: String, CaseIterable {
@@ -458,6 +466,7 @@ public final class AdminViewModel {
             let minimumCreditScore: Int
             let maxDtiRatio: Double
             let isActive: Bool
+            let requiredDocuments: [AdminProductDocument]?
         }
 
         do {
@@ -497,7 +506,8 @@ public final class AdminViewModel {
                         minMonthlySalary: p.minimumSalary,
                         minCreditScore: p.minimumCreditScore,
                         maxDtiRatio: p.maxDtiRatio,
-                        isActive: p.isActive
+                        isActive: p.isActive,
+                        requiredDocuments: p.requiredDocuments ?? []
                     )
                 }
             }
@@ -871,6 +881,62 @@ public final class AdminViewModel {
                 await self.loadLoanProducts()
                 DispatchQueue.main.async {
                     self.showToastMessage("❌ Failed to save — changes reverted")
+                }
+            }
+        }
+    }
+
+    // MARK: - Document Checklist
+
+    /// Adds a new required document to a loan product. Updates the local list
+    /// optimistically so the UI is instant, then persists to the server.
+    public func addProductDocument(to config: AdminLoanConfig, documentType: String, isMandatory: Bool) {
+        struct AddBody: Codable {
+            let documentType: String
+            let isMandatory: Bool
+        }
+        Task {
+            do {
+                let doc: AdminProductDocument = try await NetworkService.shared.request(
+                    path: "admin/loan-products/\(config.serverId)/documents",
+                    method: "POST",
+                    body: AddBody(documentType: documentType, isMandatory: isMandatory)
+                )
+                await MainActor.run {
+                    if let idx = loanConfigs.firstIndex(where: { $0.id == config.id }) {
+                        loanConfigs[idx].requiredDocuments.append(doc)
+                    }
+                    showToastMessage("✅ '\(documentType)' added")
+                }
+            } catch {
+                await MainActor.run {
+                    showToastMessage("❌ Failed to add document: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    /// Removes a required document from a loan product. Updates local state
+    /// optimistically and then calls the server to persist.
+    public func deleteProductDocument(docId: String, from config: AdminLoanConfig) {
+        // Optimistic removal
+        if let configIdx = loanConfigs.firstIndex(where: { $0.id == config.id }) {
+            loanConfigs[configIdx].requiredDocuments.removeAll { $0.id == docId }
+        }
+        Task {
+            do {
+                let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                    path: "admin/loan-products/\(config.serverId)/documents/\(docId)",
+                    method: "DELETE"
+                )
+                await MainActor.run {
+                    showToastMessage("✅ Document removed")
+                }
+            } catch {
+                // Reload to restore server truth
+                await loadLoanProducts()
+                await MainActor.run {
+                    showToastMessage("❌ Remove failed — reverted")
                 }
             }
         }

@@ -241,7 +241,20 @@ final class LoanApplicationFlowViewModel {
     var existingApplicationId: UUID?
 
     var requiredDocuments: [LoanDocumentRequirement] {
-        LoanDocumentRequirement.requirements(for: product.loanType)
+        if product.requiredDocuments.isEmpty {
+            return LoanDocumentRequirement.requirements(for: product.loanType)
+        }
+        
+        let hardcoded = LoanDocumentRequirement.requirements(for: product.loanType)
+        return product.requiredDocuments.map { sDoc in
+            let match = hardcoded.first(where: { $0.documentType == sDoc.documentType })
+            return LoanDocumentRequirement(
+                documentType: sDoc.documentType,
+                displayName: match?.displayName ?? sDoc.documentType,
+                hint: match?.hint ?? "",
+                isMandatory: sDoc.isMandatory
+            )
+        }
     }
 
     var mandatoryDocuments: [LoanDocumentRequirement] {
@@ -281,7 +294,22 @@ final class LoanApplicationFlowViewModel {
 
             // Pre-fill documents from the previous application regardless of status,
             // but only map loan documents (not KYC docs injected by the server).
-            let requirements = LoanDocumentRequirement.requirements(for: product.loanType)
+            let hardcoded = LoanDocumentRequirement.requirements(for: product.loanType)
+            let requirements: [LoanDocumentRequirement]
+            if product.requiredDocuments.isEmpty {
+                requirements = hardcoded
+            } else {
+                requirements = product.requiredDocuments.map { sDoc in
+                    let match = hardcoded.first(where: { $0.documentType == sDoc.documentType })
+                    return LoanDocumentRequirement(
+                        documentType: sDoc.documentType,
+                        displayName: match?.displayName ?? sDoc.documentType,
+                        hint: match?.hint ?? "",
+                        isMandatory: sDoc.isMandatory
+                    )
+                }
+            }
+
             self.uploadedDocuments = existing.documents.compactMap { doc in
                 guard let req = requirements.first(where: { $0.documentType == doc.documentType }) else { return nil }
                 let fileType: AttachedFileType = doc.documentUrl.lowercased().hasSuffix(".pdf") ? .pdf : .image
