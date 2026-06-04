@@ -245,11 +245,11 @@ export class ApplicationOfficerController {
     }
 
     // If already calculated, return it
-    if (application.riskScore !== null && application.aiRiskExplanation !== null) {
+    if ((application as any).riskScore !== null && (application as any).aiRiskExplanation !== null) {
       return res.status(HTTP_CODES.OK).json(
         new ApiResponse(HTTP_CODES.OK, 'Risk assessment retrieved', {
-          riskScore: application.riskScore,
-          explanation: application.aiRiskExplanation
+          riskScore: (application as any).riskScore,
+          explanation: (application as any).aiRiskExplanation
         })
       );
     }
@@ -283,7 +283,7 @@ export class ApplicationOfficerController {
 
     const aiDocs = application.documents.map(d => ({
       documentType: d.documentType,
-      name: d.filename || d.documentType,
+      name: d.name || d.documentType,
       documentUrl: d.documentUrl
     }));
 
@@ -305,7 +305,7 @@ export class ApplicationOfficerController {
       data: {
         riskScore: assessment.riskScore,
         aiRiskExplanation: assessment.explanation
-      }
+      } as any
     });
 
     res.status(HTTP_CODES.OK).json(
