@@ -178,6 +178,8 @@ public class ManagerViewModel {
                 let phone: String?
                 let status: String
                 let createdAt: String
+                let handledApplications: Int?
+                let approvalRate: Double?
             }
             
             let response: [ServerOfficer] = try await NetworkService.shared.request(
@@ -190,7 +192,7 @@ public class ManagerViewModel {
                     let firstName = nameParts.first ?? serverOff.name
                     let lastName = nameParts.dropFirst().joined(separator: " ")
                     
-                    return BankEmployee(
+                    var employee = BankEmployee(
                         userId: UUID(uuidString: serverOff.userId) ?? UUID(),
                         employeeCode: serverOff.employeeCode ?? "EMP-000",
                         firstName: firstName,
@@ -202,6 +204,9 @@ public class ManagerViewModel {
                         region: "Region",
                         role: .officer
                     )
+                    employee.handledApplications = serverOff.handledApplications ?? 0
+                    employee.approvalRate = serverOff.approvalRate ?? 0
+                    return employee
                 }
             }
             
