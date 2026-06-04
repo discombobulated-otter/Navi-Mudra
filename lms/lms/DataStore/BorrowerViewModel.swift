@@ -448,6 +448,31 @@ public final class BorrowerViewModel {
         )
         session.applications.removeAll { $0.id == application.id }
     }
+    
+    /// Instantly hides a rejected application from the borrower's dashboard
+    /// by stamping [DISMISSED] into the local remarks field. This is synchronous
+    /// so the card disappears the moment the user taps Close.
+    public func locallyDismiss(_ application: LoanApplication) {
+        guard application.status == .rejected else { return }
+        if let idx = session.applications.firstIndex(where: { $0.id == application.id }) {
+            let current = session.applications[idx].remarks ?? ""
+            guard !current.contains("[DISMISSED]") else { return }
+            session.applications[idx].remarks = current.isEmpty
+                ? "[DISMISSED]"
+                : "\(current) [DISMISSED]"
+        }
+    }
+
+    /// Persists the dismiss to the server. Call after locallyDismiss so the
+    /// UI update is instant. Errors are intentionally ignored — the local
+    /// state has already been updated.
+    public func syncDismissToServer(_ application: LoanApplication) async throws {
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(application.id.uuidString.lowercased())/dismiss",
+            method: "PUT",
+            requiresAuth: true
+        )
+    }
 
     /// Fetches all documents for a specific loan application with signed S3 URLs.
     public func fetchApplicationDocuments(applicationId: UUID) async throws -> [LoanDocument] {

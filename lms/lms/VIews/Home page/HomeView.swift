@@ -17,7 +17,6 @@ struct HomeView: View {
     @State private var showProfile       = false
     @State private var showLoanDetail    = false
     @State private var showKYCForm       = false
-    @State private var showCorrectApplication = false
     @State private var selectedAppToCorrect: LoanApplication? = nil
 
     private var session:    BorrowerSession  { viewModel.session }
@@ -27,7 +26,10 @@ struct HomeView: View {
 
     private var underReviewApplication: LoanApplication? {
         session.applications.first {
-            $0.status == .underReview ||
+            if $0.status == .rejected && ($0.remarks ?? "").contains("[DISMISSED]") {
+                return false
+            }
+            return $0.status == .underReview ||
             $0.status == .submitted ||
             $0.status == .escalated ||
             $0.status == .approved ||
@@ -99,7 +101,6 @@ struct HomeView: View {
                     if let underReviewApp = underReviewApplication {
                         ApplicationTrackerCard(application: underReviewApp, viewModel: viewModel) {
                             selectedAppToCorrect = underReviewApp
-                            showCorrectApplication = true
                         }
                     }
 
@@ -149,7 +150,6 @@ struct HomeView: View {
                             if app.status == .draft {
                                 Button {
                                     selectedAppToCorrect = app
-                                    showCorrectApplication = true
                                 } label: {
                                     ApplicationStatusCard(application: app)
                                 }
@@ -200,33 +200,18 @@ struct HomeView: View {
             .navigationDestination(for: UUID.self) { loanId in
                 IndividualLoanDetailedView(loanId: loanId, viewModel: viewModel)
             }
-            .fullScreenCover(isPresented: $showCorrectApplication) {
-                if let app = selectedAppToCorrect ?? session.currentApplication {
-                    // Look in both the network-fetched list and the datastore
-                    let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
-                        ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
-                    if let product = product {
-                        NavigationStack {
-                            if app.status == .rejected {
-                                LoanApplicationFlowView(product: product)
-                            } else {
-                                LoanApplicationFlowView(product: product, existingApplication: app)
-                            }
-                        }
-                        .environment(viewModel)
-                    } else {
-                        // Product not loaded yet — show a loading state and fetch
-                        VStack(spacing: 16) {
-                            ProgressView()
-                            Text("Loading application…")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .task {
-                            await viewModel.fetchLoanProducts()
-                        }
+            .fullScreenCover(item: $selectedAppToCorrect) { app in
+                // Look in both the network-fetched list and the datastore
+                let product = viewModel.loanProducts.first(where: { $0.id == app.loanProductId })
+                    ?? viewModel.dataStore.products.first(where: { $0.id == app.loanProductId })
+                if let product = product {
+                    NavigationStack {
+                        LoanApplicationFlowView(product: product, existingApplication: app)
                     }
+                    .environment(viewModel)
+                } else {
+                    // Product not loaded yet — show a loading state and fetch
+                    LoadingApplicationCover(viewModel: viewModel)
                 }
             }
             .navigationTitle("Dashboard")
@@ -257,3 +242,26 @@ struct HomeView: View {
 //#Preview("Application Under Review") { HomeView(viewModel: .previewUnderReview) }
 //#Preview("KYC Reupload Required")    { HomeView(viewModel: .previewKYCReupload) }
 //#Preview("Multiple Loans")           { HomeView(viewModel: .previewMultiLoan) }
+
+// MARK: - Loading cover shown when the loan product hasn't been fetched yet
+private struct LoadingApplicationCover: View {
+    var viewModel: BorrowerViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            AppTheme.Colors.background.ignoresSafeArea()
+            VStack(spacing: 20) {
+                ProgressView()
+                    .scaleEffect(1.4)
+                Text("Loading your application…")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.textSecondary)
+                Button("Cancel") { dismiss() }
+                    .font(.footnote.bold())
+                    .foregroundStyle(AppTheme.Colors.danger)
+            }
+        }
+        .task { await viewModel.fetchLoanProducts() }
+    }
+}
