@@ -64,6 +64,11 @@ export class ApplicationManagerController {
         assignedManager: {
           select: { name: true },
         },
+        activeLoans: {
+          include: {
+            emiSchedule: true
+          }
+        },
       },
       orderBy: { updatedAt: 'desc' },
     });

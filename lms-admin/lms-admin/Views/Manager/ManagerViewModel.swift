@@ -193,6 +193,7 @@ public class ManagerViewModel {
                     let lastName = nameParts.dropFirst().joined(separator: " ")
                     
                     var employee = BankEmployee(
+                        id: UUID(uuidString: serverOff.id) ?? UUID(),
                         userId: UUID(uuidString: serverOff.userId) ?? UUID(),
                         employeeCode: serverOff.employeeCode ?? "EMP-000",
                         firstName: firstName,

@@ -74,7 +74,9 @@ struct ManagerHomeScreen: View {
                         activeLoans: apiViewModel.activeLoansCount > 0
                             ? apiViewModel.activeLoansCount
                             : viewModel.activeLoansCount,
-                        collectionPercentage: viewModel.collectionText
+                        collectionPercentage: apiViewModel.hasLoadedOnce
+                            ? apiViewModel.collectionText
+                            : viewModel.collectionText
                     )
                     
                     // MARK: - KPI Metrics Row
@@ -159,7 +161,6 @@ struct ManagerHomeScreen: View {
                 .padding(.bottom, 30)
             }
             .task {
-                guard !apiViewModel.hasLoadedOnce else { return }
                 await apiViewModel.loadAllApplications()
                 await apiViewModel.loadEscalatedApplications()
                 await viewModel.fetchOfficersFromAPI()

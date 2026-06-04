@@ -38,6 +38,11 @@ struct IndividualLoanDetailedView: View {
         return (app.loanType.rawValue.capitalized) + " Loan"
     }
 
+    private var formattedLoanId: String {
+        guard let app = application else { return "#LMS-\(String(loanId.uuidString.prefix(8)).uppercased())" }
+        return "#LMS-\(String(app.id.uuidString.prefix(8)).uppercased())"
+    }
+
     private var progressFraction: Double {
         guard let l = loan, l.emiSchedule.count > 0 else { return 0 }
         return Double(l.totalEMIsPaid) / Double(l.emiSchedule.count)
@@ -215,7 +220,7 @@ struct IndividualLoanDetailedView: View {
                     .foregroundColor(AppTheme.Colors.textSecondary)
                     .kerning(0.5)
                 
-                Text(loan.id.uuidString)
+                Text(formattedLoanId)
                     .font(.caption2)
                     .foregroundColor(AppTheme.Colors.textPrimary)
                     .lineLimit(1)
@@ -224,7 +229,7 @@ struct IndividualLoanDetailedView: View {
                 Spacer()
                 
                 Button {
-                    UIPasteboard.general.string = loan.id.uuidString
+                    UIPasteboard.general.string = formattedLoanId
                     withAnimation(.spring()) {
                         copiedToClipboard = true
                     }

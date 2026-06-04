@@ -30,6 +30,7 @@ public struct BankEmployee: Codable, Identifiable {
     public var updatedAt: Date
     
     public init(
+        id: UUID? = nil,
         userId: UUID,
         employeeCode: String,
         firstName: String,
@@ -41,7 +42,7 @@ public struct BankEmployee: Codable, Identifiable {
         region: String,
         role: EmployeeRole
     ) {
-        self.id = UUID()
+        self.id = id ?? UUID()
         self.userId = userId
         self.employeeCode = employeeCode
         self.firstName = firstName
