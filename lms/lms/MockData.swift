@@ -541,8 +541,34 @@ extension BorrowerViewModel {
     }
 
     static var previewActiveLoanUser: BorrowerViewModel {
-        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: BorrowerDataStore())
+        let store = BorrowerDataStore()
+        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: store)
         vm.session = MockData.activeLoanSession
+        
+        // Seed mock sanction letters matching the active loans
+        for loan in vm.session.activeLoans {
+            let app = vm.session.applications.first { $0.id == loan.applicationId }
+            let letter = SanctionLetter(
+                id: UUID(),
+                applicationId: loan.applicationId,
+                borrowerId: loan.borrowerId,
+                sanctionAmount: loan.disbursedAmount,
+                sanctionInterestRate: app?.interestRate ?? 10.0,
+                tenureMonths: app?.tenureMonths ?? loan.emiSchedule.count,
+                monthlyEmi: app?.emiAmount ?? (loan.emiSchedule.first?.amount ?? (loan.disbursedAmount * 0.046)),
+                totalRepayableAmount: app?.totalRepayment ?? (loan.disbursedAmount * 1.15),
+                processingFee: 999.0,
+                sanctionDate: loan.disbursedDate,
+                validUntilDate: loan.disbursedDate.addingTimeInterval(7 * 24 * 3600),
+                status: .accepted,
+                pdfUrl: nil,
+                sentAt: loan.disbursedDate,
+                acceptedAt: loan.disbursedDate,
+                createdAt: loan.disbursedDate
+            )
+            store.sanctionLetters.append(letter)
+        }
+        
         return vm
     }
 
@@ -559,8 +585,34 @@ extension BorrowerViewModel {
     }
 
     static var previewMultiLoan: BorrowerViewModel {
-        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: BorrowerDataStore())
+        let store = BorrowerDataStore()
+        let vm = BorrowerViewModel(borrower: MockData.profile, dataStore: store)
         vm.session = MockData.multiLoanSession
+        
+        // Seed mock sanction letters matching the active loans
+        for loan in vm.session.activeLoans {
+            let app = vm.session.applications.first { $0.id == loan.applicationId }
+            let letter = SanctionLetter(
+                id: UUID(),
+                applicationId: loan.applicationId,
+                borrowerId: loan.borrowerId,
+                sanctionAmount: loan.disbursedAmount,
+                sanctionInterestRate: app?.interestRate ?? 10.0,
+                tenureMonths: app?.tenureMonths ?? loan.emiSchedule.count,
+                monthlyEmi: app?.emiAmount ?? (loan.emiSchedule.first?.amount ?? (loan.disbursedAmount * 0.046)),
+                totalRepayableAmount: app?.totalRepayment ?? (loan.disbursedAmount * 1.15),
+                processingFee: 999.0,
+                sanctionDate: loan.disbursedDate,
+                validUntilDate: loan.disbursedDate.addingTimeInterval(7 * 24 * 3600),
+                status: .accepted,
+                pdfUrl: nil,
+                sentAt: loan.disbursedDate,
+                acceptedAt: loan.disbursedDate,
+                createdAt: loan.disbursedDate
+            )
+            store.sanctionLetters.append(letter)
+        }
+        
         return vm
     }
 }
@@ -583,6 +635,7 @@ extension MockData.LoanTypeItem {
             penaltyRate: 2.0,
             minimumSalary: 15_000,
             minimumCreditScore: 650,
+            maxDtiRatio: 50,
             featuresJson: nil,
             isActive: true,
             createdAt: Date(),

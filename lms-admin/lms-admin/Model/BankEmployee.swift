@@ -247,6 +247,7 @@ public struct LoanProduct: Codable, Identifiable {
 
     public var minimumSalary: Double
     public var minimumCreditScore: Int
+    public var maxDtiRatio: Double
 
     public var featuresJson: String? // JSON blob
     public var isActive: Bool

@@ -420,6 +420,7 @@ public final class BorrowerDataStore {
                 penaltyRate: penalty,
                 minimumSalary: minSalary,
                 minimumCreditScore: minCredit,
+                maxDtiRatio: 50,
                 featuresJson: nil,
                 isActive: true,
                 createdAt: now,

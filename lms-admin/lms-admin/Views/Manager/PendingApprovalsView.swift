@@ -10,6 +10,7 @@ struct PendingApprovalsView: View {
     
     // API view model for real server data
     @State var apiViewModel = ManagerApplicationAPIViewModel()
+    @State private var hasLoadedOnce = false
     
     // The search text for filtering by borrower name
     @State private var searchText = ""
@@ -107,8 +108,10 @@ struct PendingApprovalsView: View {
         .navigationTitle("Applications")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
+            guard !hasLoadedOnce else { return }
             await apiViewModel.loadEscalatedApplications()
             await apiViewModel.loadAllApplications()
+            hasLoadedOnce = true
         }
         .sheet(isPresented: $showingFilterSheet) {
             ApplicationFilterSheet(

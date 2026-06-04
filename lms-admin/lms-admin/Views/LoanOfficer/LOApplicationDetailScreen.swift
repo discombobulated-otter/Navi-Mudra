@@ -14,6 +14,7 @@ struct LOApplicationDetailScreen: View {
     @State private var documents: [LOKYCDocument] = []
     @State private var selectedDocument: LOKYCDocument? = nil
     @State private var localServerApplication: LOServerApplication? = nil
+    @State private var showingSanctionSheet = false
     
     private var currentApplication: LOLoanApplication {
         localServerApplication?.toDisplayModel() ?? application
@@ -103,6 +104,21 @@ struct LOApplicationDetailScreen: View {
                     )
                 }
             }
+        }
+        .sheet(isPresented: $showingSanctionSheet) {
+            SanctionReviewSheet(
+                application: application,
+                apiViewModel: apiViewModel,
+                serverApplicationId: serverApplicationId,
+                onSuccess: {
+                    showingSanctionSheet = false
+                    if let api = apiViewModel {
+                        Task {
+                            await api.loadApplications()
+                        }
+                    }
+                }
+            )
         }
     }
 }
@@ -357,13 +373,39 @@ struct LORiskFactorBar: View {
 // MARK: - Action Buttons
 
 extension LOApplicationDetailScreen {
-
+ 
     var actionButtonsSection: some View {
         VStack(spacing: 12) {
             let status = currentApplication.backendStatus.lowercased()
             let hasResubmit = documents.contains(where: { $0.status == .resubmit })
             
-            if status != "escalated" && status != "approved" && status != "rejected" && status != "disbursed" && status != "active" && !hasResubmit {
+            if status == "escalated" {
+                VStack(spacing: 6) {
+                    LOPrimaryActionButton("Generate Sanction Letter", color: .gray)
+                        .disabled(true)
+                        .opacity(0.6)
+                    
+                    HStack(spacing: 4) {
+                        Image(systemName: "hourglass")
+                            .font(.caption)
+                        Text("Waiting for manager's final approval...")
+                            .font(.caption)
+                    }
+                    .foregroundColor(.orange)
+                }
+            } else if status == "approved" {
+                Button {
+                    showingSanctionSheet = true
+                } label: {
+                    LOPrimaryActionButton("Generate Sanction Letter", color: .teal)
+                }
+            } else if status == "sanctioned" || status == "disbursed" {
+                NavigationLink {
+                    LOSanctionLetterScreen(application: currentApplication)
+                } label: {
+                    LOPrimaryActionButton("View Sanction Letter", color: Color.indigoTwilight)
+                }
+            } else if status != "rejected" && status != "active" && !hasResubmit {
                 NavigationLink {
                     LORemarksApprovalScreen(
                         viewModel: viewModel,
@@ -374,14 +416,6 @@ extension LOApplicationDetailScreen {
                 } label: {
                     LOPrimaryActionButton("Final Review", color: AppTheme.Colors.primary)
                         .clipShape(Capsule())
-                }
-            }
-
-            if currentApplication.stage == .approved {
-                NavigationLink {
-                    LOSanctionLetterScreen(application: application)
-                } label: {
-                    LOPrimaryActionButton("Generate Sanction Letter", color: .teal)
                 }
             }
         }
@@ -401,4 +435,150 @@ extension LOApplicationDetailScreen {
         region: "West",
         role: .officer
     ), dataStore: BankDataStore()), application: loSampleApplications[0]) }
+}
+
+// MARK: - Sanction Letter Review Sheet
+
+struct SanctionReviewSheet: View {
+    let application: LOLoanApplication
+    let apiViewModel: LOApplicationAPIViewModel?
+    let serverApplicationId: String?
+    let onSuccess: () -> Void
+    
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var sanctionAmount: String = ""
+    @State private var interestRate: String = ""
+    @State private var tenureMonths: String = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String? = nil
+    
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text("Review and edit terms for the sanction letter before final generation.")
+                        .font(.subheadline)
+                        .foregroundColor(.gray)
+                        .padding(.bottom, 8)
+                    
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Borrower Details").font(.headline)
+                        LOInfoRow(label: "Name", value: application.borrower.name)
+                        LOInfoRow(label: "Application ID", value: application.id)
+                        LOInfoRow(label: "Loan Type", value: application.loanType.rawValue)
+                    }
+                    .cardStyle()
+                    
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("Sanction Parameters").font(.headline)
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Sanction Amount (₹)").font(.caption).foregroundColor(.gray)
+                            TextField("Amount", text: $sanctionAmount)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.numberPad)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Interest Rate (%)").font(.caption).foregroundColor(.gray)
+                            TextField("Interest Rate", text: $interestRate)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.decimalPad)
+                        }
+                        
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Tenure (Months)").font(.caption).foregroundColor(.gray)
+                            TextField("Tenure in Months", text: $tenureMonths)
+                                .textFieldStyle(.roundedBorder)
+                                .keyboardType(.numberPad)
+                        }
+                    }
+                    .cardStyle()
+                    
+                    if let errorMessage = errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                            .padding(.horizontal)
+                    }
+                    
+                    Button {
+                        Task {
+                            await submitSanction()
+                        }
+                    } label: {
+                        if isSubmitting {
+                            HStack {
+                                ProgressView().tint(.white)
+                                Text("Generating...")
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color.gray)
+                            .cornerRadius(12)
+                        } else {
+                            Text("Confirm & Generate Letter")
+                                .fontWeight(.bold)
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.teal)
+                                .cornerRadius(12)
+                        }
+                    }
+                    .disabled(isSubmitting || sanctionAmount.isEmpty || interestRate.isEmpty || tenureMonths.isEmpty)
+                    .opacity(sanctionAmount.isEmpty || interestRate.isEmpty || tenureMonths.isEmpty ? 0.6 : 1.0)
+                }
+                .padding()
+            }
+            .background(AppTheme.Colors.background)
+            .navigationTitle("Sanction Review")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                // Initialize default values
+                sanctionAmount = String(Int(application.amountValue))
+                interestRate = application.interestRate.replacingOccurrences(of: "%", with: "")
+                tenureMonths = application.tenure.replacingOccurrences(of: " Months", with: "")
+            }
+        }
+    }
+    
+    private func submitSanction() async {
+        guard let api = apiViewModel, let serverId = serverApplicationId else {
+            errorMessage = "API connection unavailable."
+            return
+        }
+        
+        guard let amtValue = Double(sanctionAmount),
+              let rateValue = Double(interestRate),
+              let tenureValue = Int(tenureMonths) else {
+            errorMessage = "Invalid input values."
+            return
+        }
+        
+        isSubmitting = true
+        errorMessage = nil
+        
+        let success = await api.generateSanctionLetter(
+            applicationId: serverId,
+            sanctionAmount: amtValue,
+            sanctionInterestRate: rateValue,
+            tenureMonths: tenureValue
+        )
+        
+        isSubmitting = false
+        if success {
+            onSuccess()
+        } else {
+            errorMessage = api.errorMessage ?? "Failed to generate sanction letter."
+        }
+    }
 }

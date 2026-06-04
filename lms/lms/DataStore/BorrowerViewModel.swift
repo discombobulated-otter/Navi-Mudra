@@ -9,16 +9,49 @@ public final class BorrowerViewModel {
     public var session: BorrowerSession
     public var isLoading: Bool = false
     public var error: BorrowerError?
-    
-    public struct Branch: Codable, Hashable {
+
+
+
+      public struct Branch: Codable, Hashable {
         public let name: String
         public let ifscCode: String
         public let city: String?
         public let state: String?
     }
-    public var availableBranches: [Branch] = []
+
+    public struct RazorpayOrderResponse: Codable {
+        public let order: RazorpayOrder
+        public let key: RazorpayKeyConfig
+        public let amount: Double
+        public let emi: EMIEntry
+    }
+
+    public struct RazorpayOrder: Codable {
+        public let id: String
+        public let amount: Int
+        public let currency: String
+        public let receipt: String?
+    }
+
+    public struct RazorpayKeyConfig: Codable {
+        public let keyId: String?
+        public let enabled: Bool
+    }
+
+    public struct RazorpayVerificationPayload: Codable {
+        public let loanId: String
+        public let emiNumber: Int
+        public let razorpay_order_id: String
+        public let razorpay_payment_id: String
+        public let razorpay_signature: String
+        public let amount: Double
+        public let paymentMethod: String?
+    }
+    
+    
     
     public let dataStore: BorrowerDataStore
+    public var availableBranches: [Branch] = []
     public var loanProducts: [LoanProduct] = []
     public var isLoadingProducts: Bool = false
     
@@ -53,7 +86,8 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            await MainActor.run { self.loanProducts = products }
+            let activeProducts = products.filter { $0.isActive && !$0.isClosed }
+            await MainActor.run { self.loanProducts = activeProducts }
         } catch {
             print("Failed to fetch loan products: \(error)")
         }
@@ -185,6 +219,45 @@ public final class BorrowerViewModel {
         
         try await saveSession()
     }
+
+
+    public func createRazorpayOrder(loanId: UUID, emiNumber: Int, amount: Double) async throws -> RazorpayOrderResponse {
+        struct CreateOrderBody: Codable {
+            let loanId: String
+            let emiNumber: Int
+            let amount: Double
+        }
+
+        let body = CreateOrderBody(loanId: loanId.uuidString, emiNumber: emiNumber, amount: amount)
+        return try await NetworkService.shared.request(
+            path: "loans/create-razorpay-order",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+    }
+
+    public func verifyRazorpayPayment(orderId: String, paymentId: String, signature: String, loanId: UUID, emiNumber: Int, amount: Double, paymentMethod: String?) async throws {
+        let body = RazorpayVerificationPayload(
+            loanId: loanId.uuidString,
+            emiNumber: emiNumber,
+            razorpay_order_id: orderId,
+            razorpay_payment_id: paymentId,
+            razorpay_signature: signature,
+            amount: amount,
+            paymentMethod: paymentMethod
+        )
+
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "loans/verify-razorpay-payment",
+            method: "POST",
+            body: body,
+            requiresAuth: true
+        )
+
+        await fetchActiveLoans()
+    }
+
     
     // MARK: - Loan Application Flow
     
@@ -362,6 +435,30 @@ public final class BorrowerViewModel {
         }
     }
 
+    /// Deletes a draft loan application from the server and removes it locally.
+    /// Only draft applications can be deleted by the borrower.
+    public func deleteDraftApplication(_ application: LoanApplication) async throws {
+        guard application.status == .draft else {
+            throw BorrowerError.applicationIncomplete
+        }
+        let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+            path: "applications/\(application.id.uuidString)",
+            method: "DELETE",
+            requiresAuth: true
+        )
+        session.applications.removeAll { $0.id == application.id }
+    }
+
+    /// Fetches all documents for a specific loan application with signed S3 URLs.
+    public func fetchApplicationDocuments(applicationId: UUID) async throws -> [LoanDocument] {
+        let docs: [LoanDocument] = try await NetworkService.shared.request(
+            path: "applications/\(applicationId.uuidString)/documents",
+            method: "GET",
+            requiresAuth: true
+        )
+        return docs
+    }
+
     public func fetchProducts() async {
         do {
             let fetchedProducts: [LoanProduct] = try await NetworkService.shared.request(
@@ -369,7 +466,7 @@ public final class BorrowerViewModel {
                 method: "GET",
                 requiresAuth: true
             )
-            dataStore.products = fetchedProducts
+            dataStore.products = fetchedProducts.filter { $0.isActive && !$0.isClosed }
         } catch {
             print("Failed to fetch products: \(error)")
         }
@@ -385,6 +482,36 @@ public final class BorrowerViewModel {
             session.activeLoans = fetchedLoans
         } catch {
             print("Failed to fetch active loans: \(error)")
+        }
+    }
+
+    // MARK: - Load Once Flag
+    /// Set to true after the first successful home dashboard load.
+    /// Prevents re-fetching when switching tabs.
+    public var hasLoadedHome = false
+
+    /// Convenience wrapper called by .refreshable and the initial .task.
+    public func refreshHome() async {
+        await refreshProfile()
+        await fetchApplications()
+        await fetchActiveLoans()
+        await fetchLoanProducts()
+        await fetchProducts()
+        hasLoadedHome = true
+    }
+    
+    public func fetchSanctionLetters() async {
+        do {
+            let fetchedLetters: [SanctionLetter] = try await NetworkService.shared.request(
+                path: "letters",
+                method: "GET",
+                requiresAuth: true
+            )
+            await MainActor.run {
+                self.dataStore.sanctionLetters = fetchedLetters
+            }
+        } catch {
+            print("Failed to fetch sanction letters: \(error)")
         }
     }
     
@@ -452,6 +579,30 @@ public final class BorrowerViewModel {
             )
             session.notifications = dataStore.notifications.filter { $0.recipientId == session.profile?.userId }
         }
+    }
+    
+    @MainActor
+    public func downloadEmiReceipt(loanId: UUID, emiId: UUID) async throws -> URL {
+        let isDemo = TokenManager.shared.accessToken == "demo_access_token"
+        
+        if isDemo {
+            // Generate a dummy PDF file for demo purposes
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("EMI_Receipt_Demo.pdf")
+            let pdfData = "Dummy PDF Content".data(using: .utf8)!
+            try pdfData.write(to: url)
+            return url
+        }
+        
+        let pdfData: Data = try await NetworkService.shared.downloadData(
+            path: "loans/\(loanId.uuidString.lowercased())/emi/\(emiId.uuidString.lowercased())/receipt",
+            requiresAuth: true
+        )
+        
+        let tempDir = FileManager.default.temporaryDirectory
+        let fileURL = tempDir.appendingPathComponent("EMI_Receipt_\(emiId.uuidString.prefix(8)).pdf")
+        try pdfData.write(to: fileURL)
+        
+        return fileURL
     }
     
     public func getEMISchedule(loanId: UUID) -> [EMIEntry]? {
@@ -636,6 +787,39 @@ public final class BorrowerViewModel {
             }
         }
     }
+
+    /// Requests account deactivation from the backend.
+    /// Throws `DeactivationError` if blocked due to active loans / pending applications.
+    public func requestDeactivation() async throws {
+        isLoading = true
+        defer { Task { @MainActor in isLoading = false } }
+
+        struct DeactivationResponse: Codable {
+            let status: String?
+        }
+
+        do {
+            let _: DeactivationResponse = try await NetworkService.shared.request(
+                path: "user/deactivate-request",
+                method: "POST",
+                requiresAuth: true
+            )
+        } catch let networkError as NetworkService.NetworkError {
+            // Map server error messages to typed DeactivationError
+            if case .apiError(let message) = networkError {
+                let lower = message.lowercased()
+                if lower.contains("active") && lower.contains("loan") {
+                    throw DeactivationError.activeLoans
+                } else if lower.contains("pending") || lower.contains("application") {
+                    throw DeactivationError.pendingApplications
+                }
+                throw DeactivationError.serverError(message)
+            }
+            throw DeactivationError.serverError(networkError.localizedDescription)
+        }
+    }
+
+
     
     
     // MARK: - Data Persistence

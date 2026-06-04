@@ -206,6 +206,12 @@ struct AdminUserManagementView: View {
         .navigationTitle("Users")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
+            guard !viewModel.hasLoadedUserManagement else { return }
+            await viewModel.loadEmployees()
+            await viewModel.loadBranches()
+            viewModel.hasLoadedUserManagement = true
+        }
+        .refreshable {
             await viewModel.loadEmployees()
             await viewModel.loadBranches()
         }
@@ -493,6 +499,9 @@ struct AdminUserDetailView: View {
         self._currentUser = State(wrappedValue: user)
     }
 
+    @State private var showDeleteConfirmation = false
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         List {
             // Avatar + Name header
@@ -571,6 +580,20 @@ struct AdminUserDetailView: View {
                         .font(.subheadline)
                 }
             }
+            // ── Danger Zone (for deactivated/deactivation-pending accounts)
+            if currentUser.status == .deactivated || currentUser.isBorrower {
+                Section {
+                    Button(role: .destructive) {
+                        showDeleteConfirmation = true
+                    } label: {
+                        Label("Permanently Delete Account", systemImage: "person.crop.circle.badge.xmark.fill")
+                            .foregroundStyle(Color.red)
+                    }
+                } footer: {
+                    Text("Deletes all personal data while retaining financial loan records as required by law. This cannot be undone.")
+                        .font(.caption)
+                }
+            }
         }
         .navigationTitle(currentUser.name)
         .toolbarTitleDisplayMode(.inlineLarge)
@@ -599,6 +622,12 @@ struct AdminUserDetailView: View {
                             Label("Deactivate", systemImage: "xmark.circle")
                         }
                     }
+                    Divider()
+                    Button(role: .destructive) {
+                        showDeleteConfirmation = true
+                    } label: {
+                        Label("Delete Account Permanently", systemImage: "trash.fill")
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.title3)
@@ -613,6 +642,17 @@ struct AdminUserDetailView: View {
                     .padding(.bottom, 24)
                     .animation(.spring(duration: 0.3), value: viewModel.showToast)
             }
+        }
+        .alert("Permanently Delete Account?", isPresented: $showDeleteConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                Task {
+                    await viewModel.deleteUser(id: currentUser.id)
+                    dismiss()
+                }
+            }
+        } message: {
+            Text("This will permanently erase \(currentUser.name)'s personal data. Financial and loan records will be retained for regulatory compliance. This action cannot be undone.")
         }
     }
 

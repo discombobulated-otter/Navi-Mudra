@@ -211,6 +211,8 @@ struct LOLoanApplication: Identifiable {
     let emiRecords: [LOEMIRecord]
     var queries: [LOBorrowerQuery]
     var officerRemarks: String
+    var recommendedRate: String?
+    var status: String = "under_review"
 }
 
 // MARK: - Sample Data Factory

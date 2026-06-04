@@ -8,6 +8,8 @@ class LOApplicationAPIViewModel {
     var applications: [LOServerApplication] = []
     var isLoading = false
     var errorMessage: String? = nil
+    /// True after the first successful fetch. Prevents re-fetching on tab switches.
+    var hasLoadedOnce = false
     
     // MARK: - Fetch Applications
     
@@ -20,6 +22,7 @@ class LOApplicationAPIViewModel {
                 path: "officer/applications"
             )
             self.applications = response
+            self.hasLoadedOnce = true
         } catch {
             self.errorMessage = "Failed to load applications: \(error.localizedDescription)"
         }
@@ -102,6 +105,38 @@ class LOApplicationAPIViewModel {
             return true
         } catch {
             self.errorMessage = "Failed to verify document: \(error.localizedDescription)"
+            return false
+        }
+    }
+    
+    // MARK: - Generate Sanction Letter
+    
+    func generateSanctionLetter(
+        applicationId: String,
+        sanctionAmount: Double,
+        sanctionInterestRate: Double,
+        tenureMonths: Int
+    ) async -> Bool {
+        do {
+            struct SanctionBody: Codable {
+                let sanctionAmount: Double
+                let sanctionInterestRate: Double
+                let tenureMonths: Int
+            }
+            let body = SanctionBody(
+                sanctionAmount: sanctionAmount,
+                sanctionInterestRate: sanctionInterestRate,
+                tenureMonths: tenureMonths
+            )
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "officer/applications/\(applicationId)/sanction",
+                method: "POST",
+                body: body
+            )
+            await loadApplications()
+            return true
+        } catch {
+            self.errorMessage = "Failed to generate sanction letter: \(error.localizedDescription)"
             return false
         }
     }
@@ -291,7 +326,9 @@ struct LOServerApplication: Codable, Identifiable {
             riskProfile: riskProfile,
             emiRecords: mappedEmiRecords,
             queries: [],
-            officerRemarks: officerRemarks ?? ""
+            officerRemarks: officerRemarks ?? "",
+            recommendedRate: nil,
+            status: status
         )
     }
     

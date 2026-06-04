@@ -9,6 +9,8 @@ class ManagerApplicationAPIViewModel {
     var allApplications: [LOServerApplication] = []
     var isLoading = false
     var errorMessage: String? = nil
+    /// True after the first successful dashboard load. Prevents re-fetching on tab switches.
+    var hasLoadedOnce = false
     
     // Reports API state
     var reportsData: ReportsResponseData? = nil
@@ -113,6 +115,7 @@ class ManagerApplicationAPIViewModel {
                 path: "manager/applications/all"
             )
             self.allApplications = response
+            self.hasLoadedOnce = true
         } catch {
             // Fallback: use escalated list if all-apps endpoint not available
             self.allApplications = self.escalatedApplications

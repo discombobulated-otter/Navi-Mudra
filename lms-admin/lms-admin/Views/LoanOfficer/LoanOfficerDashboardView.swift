@@ -53,6 +53,11 @@ struct LoanOfficerDashboardView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
+                guard !apiViewModel.hasLoadedOnce else { return }
+                await apiViewModel.loadApplications()
+                await notificationViewModel.refreshUnreadCount()
+            }
+            .refreshable {
                 await apiViewModel.loadApplications()
                 await notificationViewModel.refreshUnreadCount()
             }

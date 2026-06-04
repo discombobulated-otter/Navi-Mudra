@@ -233,10 +233,10 @@ export class ApplicationManagerController {
         doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
       }
     }
-    
+
     if (application.borrower?.kycProfile) {
       const kyc = application.borrower.kycProfile;
-      
+
       // Decrypt secured fields for the manager to view
       const { decrypt } = require('../../utils/crypto');
       if (kyc.panNumber) kyc.panNumber = decrypt(kyc.panNumber);
@@ -252,7 +252,7 @@ export class ApplicationManagerController {
           documentUrl: kyc.userPhotoUrl,
           uploadedBy: application.borrower.userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         } as any);
@@ -267,7 +267,7 @@ export class ApplicationManagerController {
           documentUrl: kyc.digitalSignatureUrl,
           uploadedBy: application.borrower.userId,
           uploadedAt: kyc.updatedAt,
-          verified: kyc.overallStatus === 'verified' || kyc.overallStatus === 'approved',
+          verified: kyc.overallStatus === 'verified' || (kyc.overallStatus as string) === 'approved',
           verifiedBy: kyc.officerAssignedId,
           remarks: null
         } as any);
@@ -277,7 +277,7 @@ export class ApplicationManagerController {
           if (doc.documentUrl) {
             doc.documentUrl = (await this.getSignedUrlSafe(doc.documentUrl)) || doc.documentUrl;
           }
-          
+
           // Map KYCDocument to look like LoanDocument so it appears in the same UI list
           application.documents.push({
             id: doc.id,
@@ -412,15 +412,17 @@ export class ApplicationManagerController {
 
     // Notify the borrower
     const { createNotification } = require('../../services/notification.service');
-    await createNotification({
-      recipientId: application.borrower.userId,
-      type: 'disbursement',
-      title: 'Loan Disbursed! 🎉',
-      message: `Your loan of ₹${amount.toLocaleString('en-IN')} has been disbursed. Monthly EMI: ₹${Math.round(emiAmount).toLocaleString('en-IN')}.`,
-      metadata: { applicationId: id, loanId: activeLoan.id } as any,
-      recipientEmail: application.borrower.user.email,
-      recipientName: application.borrower.user.name || application.borrower.firstName,
-    });
+    if (application.borrower) {
+      await createNotification({
+        recipientId: application.borrower.userId,
+        type: 'disbursement',
+        title: 'Loan Disbursed! 🎉',
+        message: `Your loan of ₹${amount.toLocaleString('en-IN')} has been disbursed. Monthly EMI: ₹${Math.round(emiAmount).toLocaleString('en-IN')}.`,
+        metadata: { applicationId: id, loanId: activeLoan.id } as any,
+        recipientEmail: application.borrower.user.email,
+        recipientName: application.borrower.user.name || application.borrower.firstName,
+      });
+    }
 
     const result = await prisma.activeLoan.findUnique({
       where: { id: activeLoan.id },
@@ -491,15 +493,17 @@ export class ApplicationManagerController {
 
     // Notify the borrower
     const { createNotification } = require('../../services/notification.service');
-    await createNotification({
-      recipientId: application.borrower.userId,
-      type: 'rejection',
-      title: 'Loan Application Rejected',
-      message: `Your loan application has been rejected. ${managerRemarks ? `Reason: ${managerRemarks}` : ''}`,
-      metadata: { applicationId: id } as any,
-      recipientEmail: application.borrower.user.email,
-      recipientName: application.borrower.user.name || application.borrower.firstName,
-    });
+    if (application.borrower) {
+      await createNotification({
+        recipientId: application.borrower.userId,
+        type: 'rejection',
+        title: 'Loan Application Rejected',
+        message: `Your loan application has been rejected. ${managerRemarks ? `Reason: ${managerRemarks}` : ''}`,
+        metadata: { applicationId: id } as any,
+        recipientEmail: application.borrower.user.email,
+        recipientName: application.borrower.user.name || application.borrower.firstName,
+      });
+    }
 
     // Audit
     auditService.log({
@@ -678,7 +682,7 @@ export class ApplicationManagerController {
     let totalOutstanding = 0;
     let npaCount = 0;
     let loansAtRisk = 0;
-    
+
     // Delinquency aging buckets
     let delCurrent = { count: 0, amount: 0 };
     let del1to30 = { count: 0, amount: 0 };
@@ -709,10 +713,10 @@ export class ApplicationManagerController {
         // Check EMIs for delinquency
         const emiSchedule = activeLoan.emiSchedule || [];
         const overdueEMIs = emiSchedule.filter(emi => emi.status === 'overdue');
-        
+
         if (overdueEMIs.length > 0) {
           loansAtRisk++;
-          
+
           // Calculate oldest overdue age in days
           const nowTime = new Date().getTime();
           let maxOverdueDays = 0;
@@ -825,7 +829,7 @@ export class ApplicationManagerController {
       }
 
       stat.assigned++;
-      
+
       if (app.status === 'disbursed' || app.status === 'approved' || app.status === 'rejected') {
         stat.closed++;
         totalClosedApps++;
@@ -896,12 +900,12 @@ export class ApplicationManagerController {
     }
 
     const typeDisbMap = new Map();
-    
+
     for (const app of applications) {
       if (app.status === 'disbursed' && app.disbursementDate) {
         const dDate = new Date(app.disbursementDate);
         const amt = app.disbursedAmount || app.approvedAmount || app.requestedAmount;
-        
+
         if (dDate.getFullYear() === now.getFullYear() && dDate.getMonth() === now.getMonth()) {
           disbursedThisMonth += amt;
         }
@@ -924,7 +928,7 @@ export class ApplicationManagerController {
           }
         }
 
-        const fee = app.loanProduct?.processingFee 
+        const fee = app.loanProduct?.processingFee
           ? (app.loanProduct.processingFee / 100) * amt
           : 0.015 * amt;
         expectedProcessingFees += fee;

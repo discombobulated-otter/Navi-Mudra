@@ -11,6 +11,7 @@ struct OfficerView: View {
     @State var viewModel: ManagerViewModel
     
     var isPresentedAsTab: Bool = false
+    @State private var hasLoadedOnce = false
     
     @State private var showingAddSheet = false
     @State private var newFirstName = ""
@@ -48,6 +49,11 @@ struct OfficerView: View {
         .navigationTitle("Officers")
         .toolbarTitleDisplayMode(.inlineLarge)
         .task {
+            guard !hasLoadedOnce else { return }
+            await viewModel.fetchOfficersFromAPI()
+            hasLoadedOnce = true
+        }
+        .refreshable {
             await viewModel.fetchOfficersFromAPI()
         }
     }

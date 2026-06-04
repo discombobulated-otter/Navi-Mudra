@@ -7,6 +7,7 @@ import SwiftUI
 struct LOApplicationsListScreen: View {
     var viewModel: LoanOfficerViewModel
     @State var apiViewModel = LOApplicationAPIViewModel()
+    @State private var hasLoadedOnce = false
 
     @State private var searchText       = ""
     @State private var showFilterSheet  = false
@@ -186,6 +187,11 @@ struct LOApplicationsListScreen: View {
             )
         }
         .task {
+            guard !hasLoadedOnce else { return }
+            await apiViewModel.loadApplications()
+            hasLoadedOnce = true
+        }
+        .refreshable {
             await apiViewModel.loadApplications()
         }
     }

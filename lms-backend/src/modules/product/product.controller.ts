@@ -66,6 +66,7 @@ export class ProductController {
             penaltyRate: penalty,
             minimumSalary: minSalary,
             minimumCreditScore: minCredit,
+            maxDtiRatio: 50.0,
             isActive: true,
             isClosed: false,
           },

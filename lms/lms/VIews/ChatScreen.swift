@@ -140,7 +140,7 @@ struct ChatScreen: View {
 
             Spacer()
 
-            Text(chatViewModel.applicationInfo?.borrowerName ?? "Loan Officer")
+            Text(chatViewModel.applicationInfo?.officerName ?? "Loan Officer")
                 .font(.system(size: 17, weight: .bold))
                 .foregroundColor(AppTheme.Colors.textPrimary)
 

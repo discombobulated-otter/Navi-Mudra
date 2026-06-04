@@ -223,6 +223,7 @@ final class LoanApplicationFlowViewModel {
     var companyName: String = ""
     var monthlyIncome: String = ""
     var existingDebts: String = ""
+    var creditScoreText: String = ""
     var loanPurpose: String = ""
 
     // Step 3 — Documents
@@ -250,9 +251,10 @@ final class LoanApplicationFlowViewModel {
     var uploadedCount: Int { uploadedDocuments.count }
     var totalDocCount: Int { requiredDocuments.count }
 
-    // EMI estimate (reducing balance approximation)
+    // EMI estimate (reducing balance, using effective rate = interestRate + penaltyRate)
     var estimatedMonthlyEMI: Double {
-        let r = (product.interestRate / 100.0) / 12.0
+        let effectiveRate = product.interestRate + product.penaltyRate
+        let r = (effectiveRate / 100.0) / 12.0
         let n = Double(tenureMonths)
         guard r > 0, n > 0 else { return requestedAmount / Double(tenureMonths) }
         return requestedAmount * r * pow(1 + r, n) / (pow(1 + r, n) - 1)
@@ -306,6 +308,7 @@ final class LoanApplicationFlowViewModel {
 
         if let inc  = profile.monthlyIncome  { monthlyIncome = String(format: "%.0f", inc) }
         if let debt = profile.existingDebts  { existingDebts = String(format: "%.0f", debt) }
+        if let score = profile.creditScore   { creditScoreText = String(score) }
     }
 
     // MARK: - Document attach / remove
@@ -334,7 +337,48 @@ final class LoanApplicationFlowViewModel {
     var isPersonalDetailsValid: Bool {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty &&
         !lastName.trimmingCharacters(in: .whitespaces).isEmpty &&
-        !monthlyIncome.trimmingCharacters(in: .whitespaces).isEmpty
+        !monthlyIncome.trimmingCharacters(in: .whitespaces).isEmpty &&
+        !creditScoreText.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    
+    var creditScore: Int {
+        Int(creditScoreText.filter { $0.isNumber }) ?? 0
+    }
+    
+    var isEligible: Bool {
+        // 1. Check absolute credit score minimum
+        guard creditScore >= product.minimumCreditScore else { return false }
+        
+        let income = Double(monthlyIncome) ?? 0.0
+        
+        // 2. Check absolute salary minimum
+        guard income >= product.minimumSalary else { return false }
+        
+        // 3. Check dynamic DTI ratio
+        let debts = Double(existingDebts) ?? 0.0
+        let maxDti = product.maxDtiRatio / 100.0 // e.g. 50.0 -> 0.50
+        
+        guard income > 0 else { return false }
+        let proposedTotalEMI = estimatedMonthlyEMI + debts
+        
+        return (proposedTotalEMI / income) <= maxDti
+    }
+    
+    var eligibilityErrorText: String? {
+        if creditScore < product.minimumCreditScore {
+            return "Your credit score (\(creditScore)) is below the minimum required (\(product.minimumCreditScore))."
+        }
+        let income = Double(monthlyIncome) ?? 0.0
+        if income < product.minimumSalary {
+            return "Your monthly income is below the minimum required (₹\(Int(product.minimumSalary).inrFormatted))."
+        }
+        let debts = Double(existingDebts) ?? 0.0
+        let maxDti = product.maxDtiRatio / 100.0
+        let proposedTotalEMI = estimatedMonthlyEMI + debts
+        if income > 0 && (proposedTotalEMI / income) > maxDti {
+            return "Your Debt-to-Income ratio exceeds the maximum allowed (\(Int(product.maxDtiRatio))%). Lower the loan amount or tenure."
+        }
+        return nil
     }
 
     // MARK: - Submit
@@ -345,7 +389,24 @@ final class LoanApplicationFlowViewModel {
         defer { isSubmitting = false }
 
         do {
-            // 1. Get or create application on server
+            // 1. Persist any edits the user made in Step 2 back to the KYC profile FIRST
+            // This is critical because creating the application on the server validates
+            // minimum salary based on the KYC profile.
+            if var updatedProfile = vm.session.profile {
+                updatedProfile.occupation   = occupation.isEmpty ? updatedProfile.occupation : occupation
+                updatedProfile.companyName  = companyName.isEmpty ? updatedProfile.companyName : companyName
+                updatedProfile.monthlyIncome = Double(monthlyIncome)
+                updatedProfile.existingDebts = Double(existingDebts)
+                updatedProfile.creditScore   = creditScore
+                updatedProfile.currentAddressLine1 = addressLine1.isEmpty ? updatedProfile.currentAddressLine1 : addressLine1
+                updatedProfile.currentAddressLine2 = addressLine2.isEmpty ? updatedProfile.currentAddressLine2 : addressLine2
+                updatedProfile.currentCity    = city.isEmpty    ? updatedProfile.currentCity    : city
+                updatedProfile.currentState   = state.isEmpty   ? updatedProfile.currentState   : state
+                updatedProfile.currentPincode = pincode.isEmpty ? updatedProfile.currentPincode : pincode
+                try? await vm.updateProfile(updatedProfile)
+            }
+
+            // 2. Get or create application on server
             var app: LoanApplication
             if let existingId = existingApplicationId,
                let existingApp = vm.session.applications.first(where: { $0.id == existingId }) {
@@ -356,20 +417,6 @@ final class LoanApplicationFlowViewModel {
                     requestedAmount: requestedAmount,
                     tenureMonths: tenureMonths
                 )
-            }
-
-            // 2. Persist any edits the user made in Step 2 back to the KYC profile
-            if var updatedProfile = vm.session.profile {
-                updatedProfile.occupation   = occupation.isEmpty ? updatedProfile.occupation : occupation
-                updatedProfile.companyName  = companyName.isEmpty ? updatedProfile.companyName : companyName
-                updatedProfile.monthlyIncome = Double(monthlyIncome)
-                updatedProfile.existingDebts = Double(existingDebts)
-                updatedProfile.currentAddressLine1 = addressLine1.isEmpty ? updatedProfile.currentAddressLine1 : addressLine1
-                updatedProfile.currentAddressLine2 = addressLine2.isEmpty ? updatedProfile.currentAddressLine2 : addressLine2
-                updatedProfile.currentCity    = city.isEmpty    ? updatedProfile.currentCity    : city
-                updatedProfile.currentState   = state.isEmpty   ? updatedProfile.currentState   : state
-                updatedProfile.currentPincode = pincode.isEmpty ? updatedProfile.currentPincode : pincode
-                try? await vm.updateProfile(updatedProfile)
             }
 
             // 3. Upload documents to S3 then attach to application

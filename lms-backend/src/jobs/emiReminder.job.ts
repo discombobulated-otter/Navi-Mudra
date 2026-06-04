@@ -71,6 +71,8 @@ export const initEmiReminderJob = () => {
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
         
         const borrower = emi.loan.borrower;
+        // Skip if borrower account has been anonymized/deleted
+        if (!borrower) continue;
         const user = borrower.user;
         const loanProduct = emi.loan.application.loanProduct;
         const maskedId = maskLoanId(emi.loan.id);

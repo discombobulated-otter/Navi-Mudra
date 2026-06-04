@@ -12,10 +12,14 @@ struct LOKYCReviewScreen: View {
     @State private var selectedDocument: LOKYCDocument? = nil
     @State private var showSuccessAlert = false
     @State private var showReuploadSuccessAlert = false
+    @State private var localStatus: LOKYCStatus? = nil
+    @State private var isSubmitting = false
 
     var verifiedCount: Int { documents.filter { $0.status == .verified }.count }
     var allReviewed: Bool  { !documents.contains { $0.status == .pending } }
     var hasRejected: Bool  { documents.contains { $0.status == .rejected || $0.status == .missing || $0.status == .resubmit } }
+
+    var currentStatus: LOKYCStatus { localStatus ?? profile.status }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -79,66 +83,77 @@ struct LOKYCReviewScreen: View {
 
             // Fixed bottom button
             VStack(spacing: 0) {
-                Button { showApproveAlert = true } label: {
+                if currentStatus == .verified {
                     HStack(spacing: 8) {
-                        if allReviewed && !hasRejected { Image(systemName: "checkmark.shield.fill") }
-                        else if allReviewed && hasRejected { Image(systemName: "exclamationmark.triangle.fill") }
-                        
-                        Text(allReviewed ? (hasRejected ? "Request Re-upload" : "Approve All KYC") : "Verify Remaining")
+                        Image(systemName: "checkmark.shield.fill")
+                        Text("KYC Approved")
                     }
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .background(allReviewed ? (hasRejected ? AppTheme.Colors.warning : AppTheme.Colors.success) : AppTheme.Colors.primary)
-                    .clipShape(Capsule())
+                    .background(AppTheme.Colors.success)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .cornerRadius(50)
+                    .padding()
+                } else if currentStatus == .reuploadRequired {
+                    HStack(spacing: 8) {
+                        Image(systemName: "clock.fill")
+                        Text("Re-upload Requested")
+                    }
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(AppTheme.Colors.warning)
+                    .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                    .cornerRadius(50)
+                    .padding()
+                } else {
+                    Button {
+                        if !allReviewed {
+                            showApproveAlert = true
+                        } else if hasRejected {
+                            requestReupload()
+                        } else {
+                            approveKYC()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if isSubmitting {
+                                ProgressView().tint(.white)
+                                Text("Processing...")
+                            } else {
+                                if allReviewed && !hasRejected { Image(systemName: "checkmark.shield.fill") }
+                                else if allReviewed && hasRejected { Image(systemName: "exclamationmark.triangle.fill") }
+                                
+                                Text(allReviewed ? (hasRejected ? "Request Re-upload" : "Approve All KYC") : "Verify Remaining")
+                            }
+                        }
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(allReviewed ? (hasRejected ? AppTheme.Colors.warning : AppTheme.Colors.success) : AppTheme.Colors.primary)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.medium))
+                        .cornerRadius(50)
+                    }
+                    .padding()
+                    .disabled(isSubmitting)
                 }
-                .padding()
             }
         }
         .background(AppTheme.Colors.background)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { documents = profile.documents }
+        .onAppear { 
+            documents = profile.documents 
+            localStatus = profile.status
+        }
         .alert("KYC Verification", isPresented: $showApproveAlert) {
-            if allReviewed {
-                if hasRejected {
-                    Button("Request Re-upload") {
-                        Task {
-                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reupload_required")
-                            if success { 
-                                await MainActor.run { showReuploadSuccessAlert = true }
-                            }
-                        }
-                    }
-                } else {
-                    Button("Approve KYC") {
-                        Task {
-                            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "verified")
-                            if success { 
-                                await MainActor.run { showSuccessAlert = true }
-                            }
-                        }
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } else {
-                Button("OK") {}
-            }
+            Button("OK") {}
         } message: {
-            Text(allReviewed
-                 ? (hasRejected ? "Some documents were rejected. Request the borrower to re-upload them?" : "All KYC documents have been verified. Approve KYC?")
-                 : "Not all documents are verified yet. Please review all documents before making a decision.")
-        }
-        .alert("KYC Approved", isPresented: $showSuccessAlert) {
-            Button("OK") { dismiss() }
-        } message: {
-            Text("KYC has been successfully approved.")
-        }
-        .alert("Re-upload Requested", isPresented: $showReuploadSuccessAlert) {
-            Button("OK") { dismiss() }
-        } message: {
-            Text("Successfully requested re-upload from borrower.")
+            Text("Not all documents are verified yet. Please review all documents before making a decision.")
         }
         .sheet(item: $selectedDocument) { doc in
             if let idx = documents.firstIndex(where: { $0.id == doc.id }) {
@@ -159,6 +174,33 @@ struct LOKYCReviewScreen: View {
             }
         }
     }
+
+    private func approveKYC() {
+        isSubmitting = true
+        Task {
+            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "verified")
+            await MainActor.run {
+                isSubmitting = false
+                if success {
+                    localStatus = .verified
+                }
+            }
+        }
+    }
+
+    private func requestReupload() {
+        isSubmitting = true
+        Task {
+            let success = await viewModel.updateOverallStatus(kycId: profile.id, status: "reupload_required")
+            await MainActor.run {
+                isSubmitting = false
+                if success {
+                    localStatus = .reuploadRequired
+                }
+            }
+        }
+    }
+
 
     @ViewBuilder
     func documentRow(_ doc: LOKYCDocument) -> some View {

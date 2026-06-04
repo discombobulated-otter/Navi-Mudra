@@ -26,6 +26,7 @@ struct ReportsView: View {
     
     // Segmented tab state
     @State private var activeReport = 0 // 0 = Portfolio Health, 1 = Officer Performance, 2 = Disbursement & Revenue
+    @State private var hasLoadedOnce = false
     
     // Global filter states
     @State private var datePeriod = "This Month"
@@ -399,8 +400,15 @@ struct ReportsView: View {
                         }
                     }
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 30)
+                .refreshable {
+                    await viewModel.fetchOfficersFromAPI()
+                    await apiViewModel.loadReportsData(
+                        datePeriod: datePeriod,
+                        officerFilter: selectedOfficerFilter,
+                        startDate: startDate,
+                        endDate: endDate
+                    )
+                }
             }
             .background(AppTheme.Colors.background.ignoresSafeArea())
             
@@ -471,6 +479,7 @@ struct ReportsView: View {
             }
         }
         .task {
+            guard !hasLoadedOnce else { return }
             await viewModel.fetchOfficersFromAPI()
             await apiViewModel.loadReportsData(
                 datePeriod: datePeriod,
@@ -478,17 +487,18 @@ struct ReportsView: View {
                 startDate: startDate,
                 endDate: endDate
             )
+            hasLoadedOnce = true
         }
-        .onChange(of: datePeriod) { newValue in
+        .onChange(of: datePeriod) {
             triggerLoad()
         }
-        .onChange(of: selectedOfficerFilter) { newValue in
+        .onChange(of: selectedOfficerFilter) {
             triggerLoad()
         }
-        .onChange(of: startDate) { newValue in
+        .onChange(of: startDate) {
             triggerLoad()
         }
-        .onChange(of: endDate) { newValue in
+        .onChange(of: endDate) {
             triggerLoad()
         }
         #if os(iOS)

@@ -76,7 +76,7 @@ struct HomeView: View {
                             
                             // ── Next EMI due card (primary loan)
                             if let loan = activeLoan, let next = loan.nextDueEMI {
-                                NextEMICard(emi: next)
+                                NextEMICard(emi: next, loanId: loan.id, viewModel: viewModel)
                             }
                             
                             // ── EMIPills progress section (overall)
@@ -232,10 +232,11 @@ struct HomeView: View {
             .navigationTitle("Dashboard")
             .toolbarTitleDisplayMode(.inlineLarge)
             .task {
-                await viewModel.refreshProfile()
-                await viewModel.fetchApplications()
-                await viewModel.fetchActiveLoans()
-                await viewModel.fetchLoanProducts()
+                guard !viewModel.hasLoadedHome else { return }
+                await viewModel.refreshHome()
+            }
+            .refreshable {
+                await viewModel.refreshHome()
             }
         }
     }

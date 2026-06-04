@@ -68,38 +68,15 @@ class LOChatAPIViewModel {
     // MARK: - Send Message
     
     func sendMessage(applicationId: String, text: String) async -> Bool {
+        guard let ws = webSocketService, ws.isConnected else {
+            self.errorMessage = "Connection is currently offline. Please wait or try again."
+            return false
+        }
         isSending = true
         defer { isSending = false }
         
-        // Attempt WebSocket send first
-        if let ws = webSocketService, ws.sendMessage(text: text) {
-            return true
-        }
-        
-        // Fallback to HTTP POST
-        do {
-            struct SendBody: Codable {
-                let message: String
-                let messageType: String
-            }
-            let body = SendBody(message: text, messageType: "text")
-            let newMsg: LOChatServerMessage = try await NetworkService.shared.request(
-                path: "officer/messages/\(applicationId)",
-                method: "POST",
-                body: body
-            )
-            if !self.currentMessages.contains(where: { $0.id == newMsg.id }) {
-                self.currentMessages.append(newMsg)
-            }
-            // Update the conversation list with latest message
-            if let idx = conversations.firstIndex(where: { $0.id == applicationId }) {
-                conversations[idx].messages = [newMsg]
-            }
-            return true
-        } catch {
-            self.errorMessage = "Failed to send message: \(error.localizedDescription)"
-            return false
-        }
+        _ = ws.sendMessage(text: text)
+        return true
     }
     
     func disconnectWebSocket() {
@@ -171,7 +148,7 @@ struct LOChatApplicationInfo: Codable {
 @MainActor
 class LOChatWebSocketService {
     private var webSocketTask: URLSessionWebSocketTask?
-    private var isConnected = false
+    private(set) var isConnected = false
     private let applicationId: String
     
     // Callback to notify the view model when a new message is received
@@ -205,8 +182,7 @@ class LOChatWebSocketService {
         
         print("DEBUG WebSocket: Connecting to \(url.absoluteString)")
         
-        let session = URLSession(configuration: .default)
-        webSocketTask = session.webSocketTask(with: url)
+        webSocketTask = URLSession.shared.webSocketTask(with: url)
         webSocketTask?.resume()
         
         isConnected = true
@@ -279,32 +255,33 @@ class LOChatWebSocketService {
         guard let task = webSocketTask else { return }
         
         task.receive { [weak self] result in
-            guard let self = self else { return }
-            
-            switch result {
-            case .failure(let error):
-                print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
-                self.isConnected = false
-                // Auto-reconnect after 3 seconds
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(3))
-                    self?.connect()
-                }
+            Task { @MainActor in
+                guard let self = self else { return }
                 
-            case .success(let message):
-                switch message {
-                case .string(let text):
-                    self.handleIncomingText(text)
-                case .data(let data):
-                    if let text = String(data: data, encoding: .utf8) {
-                        self.handleIncomingText(text)
+                switch result {
+                case .failure(let error):
+                    print("DEBUG WebSocket: Error receiving: \(error.localizedDescription)")
+                    self.isConnected = false
+                    // Auto-reconnect after 3 seconds
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                        self.connect()
                     }
-                @unknown default:
-                    break
+                    
+                case .success(let message):
+                    switch message {
+                    case .string(let text):
+                        self.handleIncomingText(text)
+                    case .data(let data):
+                        if let text = String(data: data, encoding: .utf8) {
+                            self.handleIncomingText(text)
+                        }
+                    @unknown default:
+                        break
+                    }
+                    
+                    // Keep listening for next message
+                    self.listenForMessages()
                 }
-                
-                // Keep listening for next message
-                self.listenForMessages()
             }
         }
     }
