@@ -995,6 +995,8 @@ struct KYCFormView: View {
             return
         }
         
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        
         isSubmitting = true
         errorMessage = nil
             

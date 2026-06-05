@@ -178,6 +178,7 @@ struct LORemarksApprovalScreen: View {
     }
     
     private func submitDecision() async {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         isSubmitting = true
         
         if let api = apiViewModel, let serverId = serverApplicationId {

@@ -688,6 +688,7 @@ struct IndividualLoanDetailedView: View {
 
     private func payEMI(_ emi: EMIEntry) {
         guard payingEmiNumber == nil else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
         payingEmiNumber = emi.emiNumber
 
