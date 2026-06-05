@@ -315,8 +315,8 @@ struct LoanDetailView: View {
         let rp = riskProfile
         let creditNorm = min(Double(max(rp.creditScore - 300, 0)) / 600.0, 1.0)
         let creditColor: Color = rp.creditScore >= 750 ? .green : rp.creditScore >= 650 ? .orange : .red
-        let incomeScore: Double = rp.incomeStability == "Very Stable" ? 0.95 : rp.incomeStability == "Stable" ? 0.75 : 0.45
-        let historyScore: Double = rp.repaymentHistory == "Excellent" ? 0.9 : rp.repaymentHistory == "Good" ? 0.7 : 0.5
+        let _: Double = rp.incomeStability == "Very Stable" ? 0.95 : rp.incomeStability == "Stable" ? 0.75 : 0.45
+        let _: Double = rp.repaymentHistory == "Excellent" ? 0.9 : rp.repaymentHistory == "Good" ? 0.7 : 0.5
 
         return VStack(spacing: 16) {
 
