@@ -39,21 +39,63 @@ class LOApplicationAPIViewModel {
             var app: LOServerApplication = try await NetworkService.shared.request(
                 path: "officer/applications/\(id)"
             )
-            // If risk score is not generated yet, auto-generate it
-            if app.riskScore == nil {
+            // If risk score is not generated yet or is the old mocked response, auto-generate it
+            if app.riskScore == nil || app.aiRiskExplanation?.contains("Mocked AI") == true {
                 if let riskAssessment: AssessRiskResponse = try? await NetworkService.shared.request(
                     path: "officer/applications/\(id)/assess-risk",
                     method: "POST",
                     body: NetworkService.EmptyData()
                 ) {
                     app.riskScore = riskAssessment.riskScore
-                    app.aiRiskExplanation = riskAssessment.explanation
+                    
+                    if riskAssessment.aiFailed == true {
+                        // Fallback to local Apple Intelligence
+                        let kyc = app.borrower?.kycProfile
+                        let localExplanation = try? await AppleIntelligenceService.shared.generateLocalRiskExplanation(
+                            creditScore: kyc?.creditScore ?? 0,
+                            dtiRatio: {
+                                let income = kyc?.monthlyIncome ?? 0
+                                return income > 0 ? Double(kyc?.existingDebts ?? 0) / income : 0.0
+                            }(),
+                            tenureMonths: app.tenureMonths,
+                            employmentType: kyc?.occupation ?? "Unknown",
+                            computedRiskScore: riskAssessment.riskScore
+                        )
+                        
+                        let finalExplanation = localExplanation ?? riskAssessment.explanation
+                        app.aiRiskExplanation = finalExplanation
+                        
+                        // Save local fallback to backend
+                        _ = await saveLocalRiskAssessment(applicationId: id, explanation: finalExplanation)
+                    } else {
+                        app.aiRiskExplanation = riskAssessment.explanation
+                    }
                 }
             }
             return app
         } catch {
             self.errorMessage = "Failed to load application details: \(error.localizedDescription)"
             return nil
+        }
+    }
+    
+    // MARK: - Save Local Risk Assessment
+    
+    func saveLocalRiskAssessment(applicationId: String, explanation: String) async -> Bool {
+        do {
+            struct SaveRiskBody: Codable {
+                let explanation: String
+            }
+            let body = SaveRiskBody(explanation: explanation)
+            let _: NetworkService.EmptyData = try await NetworkService.shared.request(
+                path: "officer/applications/\(applicationId)/save-local-risk",
+                method: "PATCH",
+                body: body
+            )
+            return true
+        } catch {
+            print("Failed to save local risk assessment: \(error)")
+            return false
         }
     }
     
@@ -160,11 +202,12 @@ class LOApplicationAPIViewModel {
 struct AssessRiskResponse: Codable {
     let riskScore: Int
     let explanation: String
+    let aiFailed: Bool?
 }
 
 struct LOServerApplication: Codable, Identifiable {
     let id: String
-    let borrowerId: String
+    let borrowerId: String?
     let loanProductId: String
     let loanType: String
     let status: String

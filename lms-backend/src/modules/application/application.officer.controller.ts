@@ -311,7 +311,8 @@ export class ApplicationOfficerController {
     res.status(HTTP_CODES.OK).json(
       new ApiResponse(HTTP_CODES.OK, 'Risk assessment generated', {
         riskScore: assessment.riskScore,
-        explanation: assessment.explanation
+        explanation: assessment.explanation,
+        aiFailed: assessment.aiFailed
       })
     );
   });
@@ -812,6 +813,46 @@ export class ApplicationOfficerController {
 
     res.status(HTTP_CODES.CREATED).json(
       new ApiResponse(HTTP_CODES.CREATED, 'Sanction letter generated successfully', sanctionLetter)
+    );
+  });
+
+  // PATCH /api/v1/officer/applications/:id/save-local-risk
+  saveLocalRiskAssessment = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { explanation } = req.body;
+    const officerId = req.user!.userId;
+
+    const officer = await prisma.bankEmployee.findUnique({
+      where: { userId: officerId },
+    });
+
+    if (!officer) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Bank employee profile not found');
+    }
+
+    const application = await prisma.loanApplication.findFirst({
+      where: {
+        id,
+        OR: [
+          { assignedOfficerId: officer.id },
+          { ifscCode: officer.ifscCode },
+        ],
+      },
+    });
+
+    if (!application) {
+      throw new ApiError(HTTP_CODES.NOT_FOUND, 'Application not found or not assigned to you');
+    }
+
+    await prisma.loanApplication.update({
+      where: { id: application.id },
+      data: {
+        aiRiskExplanation: explanation
+      } as any
+    });
+
+    res.status(HTTP_CODES.OK).json(
+      new ApiResponse(HTTP_CODES.OK, 'Local risk assessment saved', null)
     );
   });
 }

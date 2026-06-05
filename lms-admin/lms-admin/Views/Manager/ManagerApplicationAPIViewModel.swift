@@ -266,6 +266,7 @@ class ManagerApplicationAPIViewModel {
     struct AiSuggestionResponse: Codable {
         let suggestedRate: Double
         let explanation: String
+        let aiFailed: Bool?
     }
 
     func getSuggestedInterestRate(applicationId: String) async -> (Double, String)? {
@@ -273,6 +274,27 @@ class ManagerApplicationAPIViewModel {
             let response: AiSuggestionResponse = try await NetworkService.shared.request(
                 path: "manager/applications/\(applicationId)/suggest-rate"
             )
+            
+            if response.aiFailed == true {
+                // Find application to get KYC profile
+                let app = self.escalatedApplications.first(where: { $0.id == applicationId }) ?? self.allApplications.first(where: { $0.id == applicationId })
+                let kyc = app?.borrower?.kycProfile
+                
+                let localExplanation = try? await AppleIntelligenceService.shared.generateLocalInterestRateExplanation(
+                    suggestedRate: response.suggestedRate,
+                    creditScore: kyc?.creditScore ?? 0,
+                    dtiRatio: {
+                        let income = kyc?.monthlyIncome ?? 0
+                        return income > 0 ? Double(kyc?.existingDebts ?? 0) / income : 0.0
+                    }(),
+                    tenureMonths: app?.tenureMonths ?? 12,
+                    employmentType: kyc?.occupation ?? "Unknown",
+                    computedRiskScore: app?.riskScore ?? 50
+                )
+                
+                return (response.suggestedRate, localExplanation ?? response.explanation)
+            }
+            
             return (response.suggestedRate, response.explanation)
         } catch {
             print("Failed to fetch suggested rate: \(error.localizedDescription)")

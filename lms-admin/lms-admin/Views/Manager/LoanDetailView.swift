@@ -374,16 +374,7 @@ struct LoanDetailView: View {
             }
             .managerCard()
 
-            // Risk factor breakdown
-            VStack(alignment: .leading, spacing: 14) {
-                SectionLabel(text: "Risk Factor Breakdown")
-                LORiskFactorBar(label: "Credit Score",     value: creditNorm,    color: creditColor)
-                LORiskFactorBar(label: "Income Stability", value: incomeScore,   color: .green)
-                LORiskFactorBar(label: "Debt Ratio",       value: rp.debtToIncomeRatio,
-                                color: rp.debtToIncomeRatio > 0.4 ? .red : .green)
-                LORiskFactorBar(label: "Loan History",     value: historyScore,  color: .blue)
-            }
-            .managerCard()
+
         }
     }
 

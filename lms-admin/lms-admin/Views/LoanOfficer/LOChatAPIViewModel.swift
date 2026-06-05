@@ -255,7 +255,7 @@ class LOChatWebSocketService {
         guard let task = webSocketTask else { return }
         
         task.receive { [weak self] result in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 
                 switch result {
