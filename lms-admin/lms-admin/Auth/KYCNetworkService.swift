@@ -51,7 +51,7 @@ struct KYCSubmissionResponse: Codable, Identifiable {
     let createdAt: String?
     let updatedAt: String?
     let borrower: KYCBorrowerInfo
-    let documents: [KYCDocumentResponse]
+    var documents: [KYCDocumentResponse]
 }
 
 struct DocumentViewUrlResponse: Codable {
