@@ -557,6 +557,11 @@ final class LoanApplicationFlowViewModel {
 
     @MainActor
     func fetchSuggestedRate(using vm: BorrowerViewModel) async {
+        guard allMandatoryUploaded else {
+            self.suggestedRate = nil
+            self.suggestionExplanation = nil
+            return
+        }
         guard !isFetchingRate else { return }
         isFetchingRate = true
         defer { isFetchingRate = false }
