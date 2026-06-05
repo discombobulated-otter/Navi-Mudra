@@ -305,16 +305,7 @@ extension LOApplicationDetailScreen {
             }
             .cardStyle()
 
-            VStack(alignment: .leading, spacing: 14) {
-                SectionLabel(text: "Risk Factor Breakdown")
-                LORiskFactorBar(label: "Credit Score",    value: creditScoreNormalized,  color: creditScoreColor)
-                LORiskFactorBar(label: "Income Stability",value: incomeStabilityScore,   color: .green)
-                LORiskFactorBar(label: "Debt Ratio",
-                                value: currentApplication.riskProfile.debtToIncomeRatio,
-                                color: currentApplication.riskProfile.debtToIncomeRatio > 0.4 ? AppTheme.Colors.danger : AppTheme.Colors.success)
-                LORiskFactorBar(label: "Loan History",    value: loanHistoryScore,        color: .blue)
-            }
-            .cardStyle()
+
         }
     }
 
@@ -378,7 +369,7 @@ extension LOApplicationDetailScreen {
         VStack(spacing: 12) {
             let status = currentApplication.backendStatus.lowercased()
             let hasResubmit = documents.contains(where: { $0.status == .resubmit })
-            let hasPendingDocs = documents.contains(where: { $0.status == .pending || $0.status == .missing })
+            let _ = documents.contains(where: { $0.status == .pending || $0.status == .missing })
             let allDocsVerified = !documents.isEmpty && documents.allSatisfy { $0.status == .verified }
             
             if status == "escalated" {

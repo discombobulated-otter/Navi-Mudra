@@ -38,6 +38,7 @@ export interface RiskProfileData {
 export interface AiSuggestion {
   suggestedRate: number;
   explanation: string;
+  aiFailed?: boolean;
 }
 
 export const suggestInterestRate = async (profile: RiskProfileData): Promise<AiSuggestion> => {
@@ -59,7 +60,8 @@ export const suggestInterestRate = async (profile: RiskProfileData): Promise<AiS
     
     return {
       suggestedRate: mockRate,
-      explanation: `Mocked AI suggestion (API Key missing). Higher risk profile resulted in this rate within allowed product limits.${docExplanation}`,
+      explanation: `Based on standard heuristics, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
+      aiFailed: true
     };
   }
 
@@ -146,7 +148,8 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
     
     return {
       suggestedRate: mockRate,
-      explanation: `Mocked AI suggestion (API call failed). Higher risk profile resulted in this rate within allowed product limits.${docExplanation}`,
+      explanation: `Based on standard heuristics, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
+      aiFailed: true
     };
   }
 };
@@ -154,14 +157,29 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
 export interface AiRiskAssessment {
   riskScore: number;
   explanation: string;
+  aiFailed?: boolean;
 }
 
 export const assessRiskProfile = async (profile: Omit<RiskProfileData, 'riskScore' | 'productBaseRate' | 'penaltyRate'>): Promise<AiRiskAssessment> => {
   // 1. ALWAYS compute risk score using heuristics
+  // Base risk score centered around 50
   let computedRiskScore = 50;
-  if (profile.creditScore > 750) computedRiskScore -= 20;
-  if (profile.creditScore < 600) computedRiskScore += 20;
-  if (profile.debtToIncomeRatio > 0.4) computedRiskScore += 15;
+  
+  const safeCreditScore = profile.creditScore || 650;
+  const safeDti = profile.debtToIncomeRatio || 0.35;
+
+  // Dynamic Credit Score adjustment (Center ~675)
+  // Higher score = lower risk (subtracts from 50)
+  // Lower score = higher risk (adds to 50)
+  const creditDiff = 675 - safeCreditScore;
+  computedRiskScore += Math.round(creditDiff * 0.15);
+  
+  // Dynamic DTI adjustment (Center ~0.35)
+  // Higher DTI = higher risk
+  const dtiDiff = safeDti - 0.35;
+  computedRiskScore += Math.round(dtiDiff * 60);
+
+  // Apply floor and ceiling
   computedRiskScore = Math.min(Math.max(computedRiskScore, 0), 100);
 
   // 2. Prepare mock explanation fallback
@@ -173,7 +191,8 @@ export const assessRiskProfile = async (profile: Omit<RiskProfileData, 'riskScor
   if (!ai || !hasApiKey) {
     return {
       riskScore: computedRiskScore,
-      explanation: `Mocked AI risk assessment (API Key missing). Score is computed using basic heuristics.${docExplanation}`,
+      explanation: `Standard heuristic assessment based on the borrower's profile and financial indicators.${docExplanation}`,
+      aiFailed: true
     };
   }
 
@@ -252,7 +271,8 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
     console.error('Error generating AI risk explanation, falling back to mock:', error);
     return {
       riskScore: computedRiskScore,
-      explanation: `Mocked AI risk assessment (API call failed). Score is computed using basic heuristics.${docExplanation}`,
+      explanation: `Standard heuristic assessment based on the borrower's profile and financial indicators.${docExplanation}`,
+      aiFailed: true
     };
   }
 };

@@ -12,6 +12,9 @@ router.get('/:id', applicationOfficerController.getApplicationDetail);
 // POST /api/v1/officer/applications/:id/assess-risk
 router.post('/:id/assess-risk', applicationOfficerController.assessRisk);
 
+// PATCH /api/v1/officer/applications/:id/save-local-risk
+router.patch('/:id/save-local-risk', applicationOfficerController.saveLocalRiskAssessment);
+
 // PATCH /api/v1/officer/applications/:id/escalate
 router.patch('/:id/escalate', applicationOfficerController.escalateToManager);
 
