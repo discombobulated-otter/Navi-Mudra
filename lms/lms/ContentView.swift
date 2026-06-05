@@ -18,17 +18,20 @@ struct ContentView: View {
                 .tabItem {
                     Label("Dashboard", systemImage: "square.grid.2x2")
                 }
+                .accessibilityHint("Goes to the main dashboard")
                 .badge(viewModel.session.unreadNotificationCount)
 
             LoanView(viewModel: viewModel)
                 .tabItem {
                     Label("Loan", systemImage: "indianrupeesign.circle.fill")
                 }
+                .accessibilityHint("Views your loan details and applications")
 
             HistoryView(viewModel: viewModel)
                 .tabItem {
                     Label("History", systemImage: "clock.fill")
                 }
+                .accessibilityHint("Shows your past transactions and loan history")
         }
         .tint(AppTheme.Colors.primary)
     }

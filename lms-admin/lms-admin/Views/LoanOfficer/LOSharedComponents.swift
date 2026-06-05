@@ -190,6 +190,8 @@ struct ActivityRow: View {
             }
             Spacer()
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(subtitle)")
     }
 }
 
@@ -498,6 +500,8 @@ struct LONavigationTopBarActions: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Notifications, \(unreadCount) unread")
+            .accessibilityAddTraits(.isButton)
 
             Button(action: onProfile) {
                 Image(systemName: "person.circle")
@@ -505,6 +509,8 @@ struct LONavigationTopBarActions: View {
                     .foregroundStyle(.black)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Profile")
+            .accessibilityAddTraits(.isButton)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)

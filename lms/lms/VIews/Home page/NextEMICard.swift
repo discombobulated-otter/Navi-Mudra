@@ -62,6 +62,7 @@ struct NextEMICard: View {
             .cornerRadius(AppTheme.Radius.pill)
         }
         .cardStyle()
+        .accessibilityElement(children: .combine)
         .sheet(item: $paymentSheetData) { data in
             RazorpayCheckoutWebView(
                 razorpayKey: data.orderResponse.key.keyId ?? "",

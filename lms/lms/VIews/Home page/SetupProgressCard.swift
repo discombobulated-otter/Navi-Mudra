@@ -59,5 +59,8 @@ struct SetupProgressCard: View {
             }
         }
         .cardStyle()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Setup progress, \(doneCount) of \(steps.count) done")
+        .accessibilityValue(String(format: "%d percent", Int((Double(doneCount)/Double(steps.count))*100)))
     }
 }

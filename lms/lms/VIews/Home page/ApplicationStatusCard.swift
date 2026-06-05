@@ -54,5 +54,6 @@ struct ApplicationStatusCard: View {
             Circle().fill(statusColor).frame(width: 10, height: 10)
         }
         .cardStyle()
+        .accessibilityElement(children: .combine)
     }
 }

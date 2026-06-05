@@ -121,6 +121,7 @@ struct AdminProfileView: View {
                     }
                 }
                 .padding(.vertical, 8)
+                .accessibilityElement(children: .combine)
             }
 
             // MARK: Credentials
@@ -168,6 +169,8 @@ struct AdminProfileView: View {
             Text(value)
                 .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -219,6 +222,8 @@ struct BankOverviewHeroCard: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.7))
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -275,6 +280,8 @@ struct AdminStatsGrid: View {
         .background(AppTheme.Colors.surface)
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
         .shadow(color: .black.opacity(0.04), radius: 8, y: 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(stat.label), \(stat.value)")
     }
 }
 
@@ -342,6 +349,8 @@ struct AdminApplicationStatusCard: View {
                 .foregroundStyle(AppTheme.Colors.textPrimary)
                 .frame(width: 38, alignment: .trailing)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(count)")
     }
 }
 
@@ -390,6 +399,8 @@ struct AdminLoanTypeBreakdownCard: View {
         .background(AppTheme.Colors.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(item.name), \(item.count)")
     }
 }
 

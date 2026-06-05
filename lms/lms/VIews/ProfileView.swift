@@ -888,6 +888,8 @@ private struct TrackerStatusRow: View {
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(subtitle), \(status)")
     }
 }
 
@@ -1086,6 +1088,8 @@ private struct ProfileSection: View {
         .contentShape(Rectangle())
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(row.title), \(row.value)")
     }
 }
 

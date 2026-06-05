@@ -64,6 +64,7 @@ struct SignInView: View {
                                     .keyboardType(.emailAddress)
                                     .focused($focusedField, equals: .email)
                                     .submitLabel(.next)
+                                    .accessibilityLabel("Email Address")
                                     .onSubmit {
                                         focusedField = .password
                                     }
@@ -97,6 +98,7 @@ struct SignInView: View {
                                     TextField("••••••••", text: $password)
                                         .focused($focusedField, equals: .password)
                                         .submitLabel(.done)
+                                        .accessibilityLabel("Password")
                                         .onSubmit {
                                             performSignIn()
                                         }
@@ -104,6 +106,7 @@ struct SignInView: View {
                                     SecureField("••••••••", text: $password)
                                         .focused($focusedField, equals: .password)
                                         .submitLabel(.done)
+                                        .accessibilityLabel("Password")
                                         .onSubmit {
                                             performSignIn()
                                         }
@@ -179,6 +182,7 @@ struct SignInView: View {
                     .tint(AppTheme.Colors.primary)
                     .controlSize(.large)
                     .buttonBorderShape(.roundedRectangle(radius: 12))
+                    .accessibilityHint("Signs into your account")
                     .disabled(email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty || viewModel.isLoading)
                 }
                 .padding()
@@ -249,6 +253,9 @@ struct CheckboxToggleStyle: ToggleStyle {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
     }
 }
 

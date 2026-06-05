@@ -262,6 +262,8 @@ private struct LoanSlideCard: View {
         .cornerRadius(AppTheme.Radius.card)
         .shadow(color: Color.black.opacity(0.06), radius: 8, x: 0, y: 3)
         .frame(width: 280)  // fixed width so cards peek on scroll
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(loanTypeName), \(isOverdue ? "Overdue" : "Active"), Outstanding: \(outstandingStr), Next EMI: \(nextEMIStr)")
     }
 }
 

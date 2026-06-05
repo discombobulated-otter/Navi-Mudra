@@ -33,6 +33,8 @@ struct ApplicationTrackerCard: View {
                     .background(AppTheme.Colors.primaryLight)
                     .cornerRadius(8)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(application.loanType.rawValue.capitalized) Loan Status, ₹\(Int(application.requestedAmount).formatted())")
 
             // ── Timeline steps ────────────────────────────────────────
             VStack(alignment: .leading, spacing: 0) {
@@ -86,6 +88,7 @@ struct ApplicationTrackerCard: View {
                         .cornerRadius(AppTheme.Radius.medium)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
 
             // ── Rejected ──────────────────────────────────────────────
             } else if application.status == .rejected {
@@ -136,6 +139,7 @@ struct ApplicationTrackerCard: View {
                         .cornerRadius(AppTheme.Radius.medium)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
 
                 // Close — instant local dismiss, then background server sync
                 Button {
@@ -154,6 +158,7 @@ struct ApplicationTrackerCard: View {
                         )
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
             }
 
             Divider()
@@ -183,6 +188,7 @@ struct ApplicationTrackerCard: View {
                 .padding(.top, 4)
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(.isButton)
         }
         .cardStyle()
     }
@@ -251,5 +257,6 @@ struct TrackStepRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }

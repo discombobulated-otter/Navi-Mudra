@@ -41,6 +41,7 @@ struct LoanOfficerDashboardView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, -12)
+                    .accessibilityElement(children: .combine)
 
                     pipelineSection
                     recentActivitySection
@@ -166,6 +167,8 @@ extension LoanOfficerDashboardView {
                     .foregroundStyle(.white.opacity(0.9))
             }
             .frame(width: 90)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(percentInt)% Processed Tasks")
 
             // Divider
             RoundedRectangle(cornerRadius: 1)
@@ -232,6 +235,8 @@ extension LoanOfficerDashboardView {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(.white)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -277,6 +282,7 @@ extension LoanOfficerDashboardView {
                     .frame(height: 10)
                 }
                 .cardStyle()
+                .accessibilityElement(children: .combine)
 
                 // KPI grid
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
@@ -355,6 +361,8 @@ extension LoanOfficerDashboardView {
         .background(AppTheme.Colors.surface)
         .clipShape(RoundedRectangle(cornerRadius: AppTheme.Radius.card))
         .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 3)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 
     func miniProgressRow(label: String, value: String, fraction: Double, color: Color) -> some View {
@@ -376,6 +384,8 @@ extension LoanOfficerDashboardView {
             }
             .frame(height: 4)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
