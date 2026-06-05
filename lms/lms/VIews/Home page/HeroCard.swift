@@ -30,13 +30,17 @@ struct HeroCard: View {
                 .kerning(1.2)
 
             if !activeLoans.isEmpty {
-                Text("₹\(Int(totalBalance).formatted())")
-                    .font(.largeTitle.weight(.black))
-                    .foregroundColor(.white)
-                Text("Across \(activeLoans.count) active \(activeLoans.count == 1 ? "loan" : "loans")")
-                    .font(.footnote.bold())
-                    .foregroundColor(.white.opacity(0.8))
-                    .padding(.bottom, 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("₹\(Int(totalBalance).formatted())")
+                        .font(.largeTitle.weight(.black))
+                        .foregroundColor(.white)
+                    Text("Across \(activeLoans.count) active \(activeLoans.count == 1 ? "loan" : "loans")")
+                        .font(.footnote.bold())
+                        .foregroundColor(.white.opacity(0.8))
+                }
+                .padding(.bottom, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Total Outstanding Balance, ₹\(Int(totalBalance).formatted()), Across \(activeLoans.count) active \(activeLoans.count == 1 ? "loan" : "loans")")
                 HStack {
                     MetaItem(label: "TOTAL DISBURSED",
                              value: "₹\(Int(totalDisbursed).formatted())")
@@ -84,6 +88,9 @@ struct MetaItem: View {
         VStack(spacing: 4) {
             Text(label).font(.caption2.bold()).foregroundColor(.white.opacity(0.7))
             Text(value).font(.callout.bold()).foregroundColor(.white)
-        }.frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }

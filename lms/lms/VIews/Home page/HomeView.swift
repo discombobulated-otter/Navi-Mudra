@@ -56,6 +56,8 @@ struct HomeView: View {
                     }
                     .padding(.top, 16)
                     .padding(.bottom, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(greetingText) \(profile?.firstName ?? "") \(profile?.lastName ?? "")")
 
                     // ── Hero card
                     HeroCard(session: session)
@@ -175,6 +177,7 @@ struct HomeView: View {
                             Image(systemName: "bell.fill")
                                 .foregroundColor(AppTheme.Colors.textPrimary)
                         }
+                        .accessibilityLabel("Notifications")
                         
                         Button {
                             showProfile = true
@@ -183,6 +186,7 @@ struct HomeView: View {
                                 .font(.system(size: 20))
                                 .foregroundColor(AppTheme.Colors.textPrimary)
                         }
+                        .accessibilityLabel("Profile")
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)

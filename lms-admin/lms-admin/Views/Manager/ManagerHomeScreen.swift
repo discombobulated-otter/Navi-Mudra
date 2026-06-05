@@ -145,6 +145,8 @@ struct ManagerHomeScreen: View {
                                 .fill(Color(uiColor: .systemBackground))
                                 .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
                         )
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Weekly Disbursals Chart")
                     }
                     
 
@@ -220,6 +222,8 @@ struct ManagerHomeScreen: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(message), \(time)")
     }
 
     // Profile Sheet View
@@ -247,6 +251,7 @@ struct ManagerHomeScreen: View {
                     }
                 }
                 .padding(.vertical, 8)
+                .accessibilityElement(children: .combine)
             }
             
             Section("Contact Information") {
@@ -293,6 +298,8 @@ struct ManagerHomeScreen: View {
             Text(value)
                 .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 
     // MARK: - Header Section
@@ -311,6 +318,7 @@ struct ManagerHomeScreen: View {
                     .font(.system(size: 34, weight: .bold))
                     .foregroundStyle(AppTheme.Colors.textPrimary)
             }
+            .accessibilityElement(children: .combine)
             
             Spacer()
         }
