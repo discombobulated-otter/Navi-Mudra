@@ -101,7 +101,7 @@ struct EMICalculatorView: View {
                     EMIScheduleView(calcVM: calcVM)
                 }
             }
-            .background(Color.white)
+            .background(AppTheme.Colors.surface)
         }
         .onAppear {
             calcVM.allProducts = allProducts
@@ -126,7 +126,7 @@ struct EMICalculatorView: View {
                 calcVM.selectedProduct = refreshed
             }
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .background(AppTheme.Colors.background.ignoresSafeArea())
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .shadow(color: Color(hex: "7B5FFF").opacity(0.15), radius: 16, x: 0, y: 6)
         .onTapGesture { amountFocused = false }
@@ -207,7 +207,7 @@ struct EMICalculatorView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(cIconBg)
+                            .fill(Color(UIColor.tertiarySystemFill))
                             .frame(width: 40, height: 40)
                         Image(systemName: calcVM.selectedLoanType.iconName)
                             .font(.system(size: 16))
@@ -223,7 +223,7 @@ struct EMICalculatorView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(cBgTint)
+                .background(AppTheme.Colors.background)
                 .cornerRadius(12)
             }
             .buttonStyle(.plain)
@@ -244,7 +244,7 @@ struct EMICalculatorView: View {
                                     HStack(spacing: 12) {
                                         ZStack {
                                             Circle()
-                                                .fill(cIconBg)
+                                                .fill(Color(UIColor.tertiarySystemFill))
                                                 .frame(width: 36, height: 36)
                                             Image(systemName: product.loanType.iconName)
                                                 .font(.system(size: 15))
@@ -279,7 +279,7 @@ struct EMICalculatorView: View {
                                     HStack(spacing: 12) {
                                         ZStack {
                                             Circle()
-                                                .fill(cIconBg)
+                                                .fill(Color(UIColor.tertiarySystemFill))
                                                 .frame(width: 36, height: 36)
                                             Image(systemName: type.iconName)
                                                 .font(.system(size: 15))
