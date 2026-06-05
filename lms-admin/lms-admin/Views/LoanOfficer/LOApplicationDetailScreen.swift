@@ -17,7 +17,10 @@ struct LOApplicationDetailScreen: View {
     @State private var showingSanctionSheet = false
     
     private var currentApplication: LOLoanApplication {
-        localServerApplication?.toDisplayModel() ?? application
+        var app = localServerApplication?.toDisplayModel() ?? application
+        // Ensure documents reflect the local state updates from the viewer
+        app.documents = documents
+        return app
     }
 
     var body: some View {

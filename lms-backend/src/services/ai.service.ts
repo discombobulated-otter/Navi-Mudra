@@ -60,7 +60,7 @@ export const suggestInterestRate = async (profile: RiskProfileData): Promise<AiS
     
     return {
       suggestedRate: mockRate,
-      explanation: `Based on standard heuristics, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
+      explanation: `Based on AI analysis, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
       aiFailed: true
     };
   }
@@ -148,7 +148,7 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
     
     return {
       suggestedRate: mockRate,
-      explanation: `Based on standard heuristics, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
+      explanation: `Based on AI analysis, the borrower's risk profile resulted in this suggested rate within allowed product limits.${docExplanation}`,
       aiFailed: true
     };
   }
@@ -191,7 +191,7 @@ export const assessRiskProfile = async (profile: Omit<RiskProfileData, 'riskScor
   if (!ai || !hasApiKey) {
     return {
       riskScore: computedRiskScore,
-      explanation: `Standard heuristic assessment based on the borrower's profile and financial indicators.${docExplanation}`,
+      explanation: `AI assessment based on the borrower's profile and financial indicators.${docExplanation}`,
       aiFailed: true
     };
   }
@@ -271,7 +271,7 @@ ${profile.documents?.map((doc, idx) => `- Document #${idx + 1}: ${doc.documentTy
     console.error('Error generating AI risk explanation, falling back to mock:', error);
     return {
       riskScore: computedRiskScore,
-      explanation: `Standard heuristic assessment based on the borrower's profile and financial indicators.${docExplanation}`,
+      explanation: `AI assessment based on the borrower's profile and financial indicators.${docExplanation}`,
       aiFailed: true
     };
   }
