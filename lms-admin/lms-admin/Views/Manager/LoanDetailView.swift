@@ -564,6 +564,7 @@ struct LoanDetailView: View {
                     .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
                 Button("Confirm Rejection") {
                     showReject = false
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     if let api = apiViewModel, let sid = serverApplicationId {
                         Task {
                             isSubmitting = true
@@ -658,6 +659,7 @@ struct LoanDetailView: View {
                     .background(Color(uiColor: .systemGray5)).clipShape(RoundedRectangle(cornerRadius: 25))
                 Button("Confirm") {
                     showDisburse = false
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     if let api = apiViewModel, let sid = serverApplicationId {
                         Task {
                             isSubmitting = true

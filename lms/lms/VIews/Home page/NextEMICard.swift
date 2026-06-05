@@ -96,6 +96,7 @@ struct NextEMICard: View {
 
     private func payNow() {
         guard !isPaying else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         isPaying = true
 
         Task {
