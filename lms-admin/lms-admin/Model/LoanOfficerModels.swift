@@ -207,7 +207,7 @@ struct LOLoanApplication: Identifiable {
     let submissionDate: Date
     let tenure: String
     let interestRate: String
-    let documents: [LOKYCDocument]
+    var documents: [LOKYCDocument]
     let riskProfile: LORiskProfile
     let emiRecords: [LOEMIRecord]
     var queries: [LOBorrowerQuery]
