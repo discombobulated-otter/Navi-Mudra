@@ -173,7 +173,7 @@ struct HomeView: View {
                             showNotifications = true
                         } label: {
                             Image(systemName: "bell.fill")
-                                .foregroundColor(.black)
+                                .foregroundColor(AppTheme.Colors.textPrimary)
                         }
                         
                         Button {
@@ -181,12 +181,12 @@ struct HomeView: View {
                         } label: {
                             Image(systemName: "person.circle")
                                 .font(.system(size: 20))
-                                .foregroundColor(.black)
+                                .foregroundColor(AppTheme.Colors.textPrimary)
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
-                    .background(Color.white)
+                    .background(AppTheme.Colors.surface)
                     .clipShape(Capsule())
                 }
             }
