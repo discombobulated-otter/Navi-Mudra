@@ -62,6 +62,7 @@ struct NextEMICard: View {
             .cornerRadius(AppTheme.Radius.pill)
         }
         .cardStyle()
+        .accessibilityElement(children: .combine)
         .sheet(item: $paymentSheetData) { data in
             RazorpayCheckoutWebView(
                 razorpayKey: data.orderResponse.key.keyId ?? "",
@@ -96,6 +97,7 @@ struct NextEMICard: View {
 
     private func payNow() {
         guard !isPaying else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         isPaying = true
 
         Task {

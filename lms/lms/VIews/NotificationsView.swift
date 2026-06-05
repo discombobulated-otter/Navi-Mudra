@@ -27,6 +27,7 @@ struct NotificationsView: View {
                     Image(systemName: "bell.slash")
                         .font(.system(size: 40))
                         .foregroundColor(AppTheme.Colors.textSecondary.opacity(0.4))
+                        .accessibilityHidden(true)
                     Text("No notifications yet")
                         .font(.subheadline.bold())
                         .foregroundColor(AppTheme.Colors.textPrimary)
@@ -46,6 +47,7 @@ struct NotificationsView: View {
                             Text("\(unreadCount) unread")
                                 .font(.caption.bold())
                                 .foregroundColor(AppTheme.Colors.primary)
+                                .accessibilityLabel("\(unreadCount) unread notifications")
                             Spacer()
                             Button("Mark all read") {
                                 Task {
@@ -161,6 +163,7 @@ private struct NotificationRow: View {
                         .font(.system(size: 16))
                         .foregroundColor(iconFg)
                 }
+                .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(notification.title)
@@ -191,6 +194,10 @@ private struct NotificationRow: View {
             .background(notification.isRead ? AppTheme.Colors.surface : AppTheme.Colors.primaryLight.opacity(0.25))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(notification.title), \(notification.message)")
+        .accessibilityValue("\(timeLabel), \(notification.isRead ? "Read" : "Unread")")
+        .accessibilityHint("Marks notification as read")
     }
 }
 

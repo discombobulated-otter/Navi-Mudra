@@ -73,6 +73,8 @@ struct PortfolioOverviewCard: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.7))
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 

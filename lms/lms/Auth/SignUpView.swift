@@ -104,6 +104,7 @@ struct SignUpView: View {
                                 DatePicker("", selection: $dateOfBirth, displayedComponents: .date)
                                     .labelsHidden()
                                     .tint(AppTheme.Colors.primary)
+                                    .accessibilityLabel("Date of Birth")
                             }
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
@@ -149,6 +150,7 @@ struct SignUpView: View {
                                 }
                                 .pickerStyle(.menu)
                                 .tint(AppTheme.Colors.primary)
+                                .accessibilityLabel("Gender")
                             }
                             .padding(.leading, 16)
                             .padding(.trailing, 8)
@@ -257,6 +259,7 @@ struct SignUpView: View {
                         .tint(AppTheme.Colors.primary)
                         .controlSize(.large)
                         .buttonBorderShape(.roundedRectangle(radius: 34))
+                        .accessibilityHint("Creates your account")
                         .disabled(!isFormValid || viewModel.isLoading)
                         
                         // Link back to Sign In
@@ -425,6 +428,7 @@ struct SignUpView: View {
                                 TextField(placeholder, text: $text)
                                     .focused(focusedField, equals: field)
                                     .submitLabel(nextField == nil ? .done : .next)
+                                    .accessibilityLabel(title)
                                     .onSubmit {
                                         if let next = nextField {
                                             focusedField.wrappedValue = next
@@ -435,6 +439,7 @@ struct SignUpView: View {
                                 SecureField(placeholder, text: $text)
                                     .focused(focusedField, equals: field)
                                     .submitLabel(nextField == nil ? .done : .next)
+                                    .accessibilityLabel(title)
                                     .onSubmit {
                                         if let next = nextField {
                                             focusedField.wrappedValue = next
@@ -455,6 +460,7 @@ struct SignUpView: View {
                                 .textInputAutocapitalization(autoCapitalization)
                                 .focused(focusedField, equals: field)
                                 .submitLabel(nextField == nil ? .done : .next)
+                                .accessibilityLabel(title)
                                 .onSubmit {
                                     if let next = nextField {
                                         focusedField.wrappedValue = next
@@ -519,6 +525,7 @@ struct SignUpView: View {
                             TextField(placeholder, text: $text)
                                 .focused(focusedField, equals: field)
                                 .submitLabel(nextField == nil ? .done : .next)
+                                .accessibilityLabel(title)
                                 .onSubmit {
                                     if let next = nextField {
                                         focusedField.wrappedValue = next

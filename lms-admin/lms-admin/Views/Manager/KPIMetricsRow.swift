@@ -53,6 +53,8 @@ struct KPIMetricCard: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(Color(uiColor: .systemGray5), lineWidth: 1)
         )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(metric.label), \(metric.value)")
     }
 }
 

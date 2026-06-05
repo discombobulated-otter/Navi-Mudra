@@ -815,6 +815,7 @@ private struct UploadDocumentsStepView: View {
                     accentColor: accent,
                     isDisabled: !flowVM.allMandatoryUploaded || flowVM.isSubmitting
                 ) {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     Task { await flowVM.submit(using: borrowerVM) }
                 }
             }

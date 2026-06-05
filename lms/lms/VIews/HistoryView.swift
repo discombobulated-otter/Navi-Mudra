@@ -190,17 +190,21 @@ private struct PaymentRow: View {
                         .foregroundColor(AppTheme.Colors.danger)
                 }
             }
+            .accessibilityElement(children: .combine)
 
             Spacer()
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text("₹\(Int(displayAmount).formatted())")
-                    .font(.subheadline.bold())
-                    .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.success)
-                // Principal / Interest breakdown
-                Text("P: ₹\(Int(emi.principalAmount).formatted())")
-                    .font(.caption2)
-                    .foregroundColor(AppTheme.Colors.textSecondary)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("₹\(Int(displayAmount).formatted())")
+                        .font(.subheadline.bold())
+                        .foregroundColor(isOverdue ? AppTheme.Colors.danger : AppTheme.Colors.success)
+                    // Principal / Interest breakdown
+                    Text("P: ₹\(Int(emi.principalAmount).formatted())")
+                        .font(.caption2)
+                        .foregroundColor(AppTheme.Colors.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
                 
                 if emi.status == .paid {
                     Button(action: {
@@ -221,6 +225,7 @@ private struct PaymentRow: View {
                     }
                     .padding(.top, 4)
                     .disabled(isDownloading)
+                    .accessibilityLabel("Download Receipt")
                 }
             }
         }
@@ -465,6 +470,7 @@ private struct LoanRow: View {
             }
         }
         .cardStyle()
+        .accessibilityElement(children: .combine)
     }
 
     private func loanTypeIcon(_ type: LoanType) -> String {
@@ -506,6 +512,7 @@ private struct HistorySummaryRow: View {
                 .cornerRadius(AppTheme.Radius.pill)
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 

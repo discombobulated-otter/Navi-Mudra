@@ -291,6 +291,7 @@ private struct EMICalculatorCard: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 22)
             .background(AppTheme.Colors.primary)
+            .accessibilityElement(children: .combine)
 
             // ── WHITE BOTTOM: Controls
             VStack(spacing: 0) {
@@ -547,6 +548,8 @@ private struct ResultBreakdownItem: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label), \(value)")
     }
 }
 
@@ -588,8 +591,10 @@ private struct LoanTypeGrid: View {
                     .padding(14)
                     .background(AppTheme.Colors.surface)
                     .cornerRadius(AppTheme.Radius.card)
+                    .accessibilityElement(children: .combine)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
             }
         }
     }
@@ -642,8 +647,10 @@ private struct AllLoanCategoriesPage: View {
                             .padding(14)
                             .background(AppTheme.Colors.surface)
                             .cornerRadius(AppTheme.Radius.card)
+                            .accessibilityElement(children: .combine)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(.isButton)
                     }
                 }
             }
